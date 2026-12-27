@@ -1,0 +1,50 @@
+import type {
+  AirForecast,
+  FloodForecast,
+  GridForecast,
+  Locality,
+  ModelsForecast,
+  Place,
+  PointForecast,
+} from '@/shared/forecast'
+import { ApiError, type ApiErrorBody } from '@/shared/errors'
+import type { GridArea } from '@/shared/grid'
+
+/** The only place where the interface talks to the server. */
+
+async function getJson<T>(path: string, params: Record<string, string | number>): Promise<T> {
+  const query = new URLSearchParams(Object.entries(params).map(([key, value]) => [key, String(value)]))
+  let response: Response
+  try {
+    response = await fetch(`${path}?${query}`)
+  } catch {
+    throw new ApiError('network', 'Connexion au serveur impossible. Vérifiez votre accès à Internet.')
+  }
+  const body: unknown = await response.json().catch(() => null)
+  if (!response.ok) {
+    const error = (body as ApiErrorBody | null)?.error
+    throw new ApiError(error?.kind ?? 'http', error?.message ?? `Le serveur a répondu par une erreur (${response.status}).`)
+  }
+  return body as T
+}
+
+export interface Coordinates {
+  lat: number
+  lng: number
+}
+
+/** Same precision as the cache of the server, about ten metres. */
+function at({ lat, lng }: Coordinates) {
+  return { lat: lat.toFixed(4), lng: lng.toFixed(4) }
+}
+
+export const api = {
+  grid: ({ bounds, cols, rows, timeZone }: GridArea) =>
+    getJson<GridForecast>('/api/forecast/grid', { ...bounds, cols, rows, timeZone }),
+  point: (position: Coordinates) => getJson<PointForecast>('/api/forecast/point', at(position)),
+  models: (position: Coordinates) => getJson<ModelsForecast>('/api/forecast/models', at(position)),
+  airQuality: (position: Coordinates) => getJson<AirForecast>('/api/air-quality', at(position)),
+  flood: (position: Coordinates) => getJson<FloodForecast>('/api/flood', at(position)),
+  locality: (position: Coordinates) => getJson<Locality | null>('/api/places/reverse', at(position)),
+  searchPlaces: (query: string) => getJson<Place[]>('/api/places/search', { q: query }),
+}

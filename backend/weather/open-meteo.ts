@@ -1,0 +1,64 @@
+import 'server-only'
+import type { HourlySeries } from '@/shared/forecast'
+import { fetchJson } from '../http/fetch-json'
+
+const ENDPOINTS = {
+  forecast: 'https://api.open-meteo.com/v1/forecast',
+  air: 'https://air-quality-api.open-meteo.com/v1/air-quality',
+  flood: 'https://flood-api.open-meteo.com/v1/flood',
+  geocoding: 'https://geocoding-api.open-meteo.com/v1/search',
+} as const
+
+type RawSeries = Array<number | string | null>
+
+export interface RawLocation {
+  latitude: number
+  longitude: number
+  elevation: number
+  timezone?: string
+  hourly: Record<string, RawSeries | undefined>
+}
+
+export function callOpenMeteo<T>(
+  endpoint: keyof typeof ENDPOINTS,
+  params: Record<string, string | number>,
+  timeoutMs?: number,
+): Promise<T> {
+  const query = new URLSearchParams(Object.entries(params).map(([key, value]) => [key, String(value)]))
+  return fetchJson<T>(`${ENDPOINTS[endpoint]}?${query}`, { timeoutMs })
+}
+
+/** Numbers stay numbers, anything missing or unreadable becomes null (never zero). */
+export function toSeries(raw: RawSeries | undefined): HourlySeries {
+  return (raw ?? []).map((value) => {
+    if (value === null || value === '') return null
+    const numeric = Number(value)
+    return Number.isFinite(numeric) ? numeric : null
+  })
+}
+
+export function toTimes(raw: Record<string, RawSeries | undefined>): string[] {
+  return (raw.time ?? []).map(String)
+}
+
+export function pickSeries<K extends string>(
+  raw: Record<string, RawSeries | undefined>,
+  names: readonly K[],
+): Partial<Record<K, HourlySeries>> {
+  const result: Partial<Record<K, HourlySeries>> = {}
+  for (const name of names) if (raw[name]) result[name] = toSeries(raw[name])
+  return result
+}
+
+export function hasValues(series: HourlySeries | undefined): boolean {
+  return series?.some((value) => value !== null) ?? false
+}
+
+/** Four decimals (about 10 m): enough for the height correction, stable enough for the cache. */
+export function pointKey(lat: number, lng: number): string {
+  return `${lat.toFixed(4)},${lng.toFixed(4)}`
+}
+
+export function pointParams(lat: number, lng: number) {
+  return { latitude: lat.toFixed(4), longitude: lng.toFixed(4) }
+}

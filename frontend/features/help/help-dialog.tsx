@@ -1,0 +1,133 @@
+'use client'
+
+import type { ReactNode } from 'react'
+import { Dialog } from '@base-ui/react/dialog'
+import { X } from 'lucide-react'
+import { LAYERS, STACK_ORDER } from '@/frontend/domain/layers'
+import { PaletteBar } from '@/frontend/ui/palette-scale'
+
+const LINKS = [
+  { label: 'Open-Meteo', href: 'https://open-meteo.com/' },
+  { label: 'Géoplateforme IGN', href: 'https://geoservices.ign.fr/' },
+  { label: 'OpenStreetMap', href: 'https://www.openstreetmap.org/' },
+  { label: 'Mapterhorn', href: 'https://mapterhorn.com/' },
+  { label: 'CesiumJS', href: 'https://cesium.com/platform/cesiumjs/' },
+]
+
+function Topic({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <h3 className="mb-1 font-semibold">{title}</h3>
+      <div className="space-y-1.5 text-ink-2">{children}</div>
+    </section>
+  )
+}
+
+export function HelpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/25" />
+        <Dialog.Popup className="fixed left-1/2 top-1/2 z-50 flex max-h-[84vh] w-[600px] max-w-[94vw] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl bg-window shadow-menu outline-none">
+          <header className="flex items-center justify-between border-b border-line py-2.5 pl-5 pr-3">
+            <Dialog.Title className="text-base font-semibold">Sources, méthodes et limites</Dialog.Title>
+            <Dialog.Close
+              aria-label="Fermer l’aide"
+              className="grid size-7 place-items-center rounded-md text-ink-2 hover:bg-black/5"
+            >
+              <X className="size-4" aria-hidden />
+            </Dialog.Close>
+          </header>
+          <div className="space-y-5 overflow-y-auto px-5 py-4">
+            <Topic title="Prévisions affichées sur la carte">
+              <p>
+                Prévisions horaires d’Open-Meteo sur trois jours. Open-Meteo choisit le meilleur modèle selon le lieu :
+                en France, AROME et ARPEGE de Météo-France en priorité.
+              </p>
+              <p>
+                La carte interroge une grille de points qui suit la zone affichée et se resserre avec le zoom. Entre les
+                points, les couleurs sont interpolées : l’image est lissée, elle n’est pas plus précise que le modèle
+                (1,5 à 2,5 km pour AROME).
+              </p>
+            </Topic>
+
+            <Topic title="Couches">
+              <ul className="space-y-1.5">
+                {STACK_ORDER.map((id) => {
+                  const { name, summary, stops, domain } = LAYERS[id]
+                  return (
+                    <li key={id} className="flex gap-2.5">
+                      <PaletteBar stops={stops} domain={domain} className="mt-0.5 h-3.5 w-8 shrink-0" />
+                      <span>
+                        <span className="text-ink">{name}.</span> {summary}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </Topic>
+
+            <Topic title="Comparaison des modèles">
+              <p>
+                AROME HD (1,5 km), AROME (2,5 km), ICON-D2 (2 km) et ECMWF IFS (25 km) sont interrogés séparément. La
+                moyenne et l’écart n’utilisent que les modèles qui donnent une valeur, et demandent au moins deux
+                modèles. Les directions de vent sont moyennées en vecteurs. Hors d’Europe de l’Ouest, seul ECMWF couvre
+                le lieu.
+              </p>
+            </Topic>
+
+            <Topic title="Environnement">
+              <p>
+                Qualité de l’air, UV et pollens viennent de Copernicus CAMS, le débit des rivières de GloFAS. Les seuils
+                de couleur sont indicatifs : ils ne remplacent ni un avis médical, ni une vigilance officielle. Une
+                valeur absente est affichée comme absente, jamais remplacée par zéro.
+              </p>
+            </Topic>
+
+            <Topic title="Fonds de carte">
+              <p>
+                Le Plan IGN n’est détaillé qu’en France. À l’étranger, il devient flou ou blanc quand on zoome :
+                choisissez OpenStreetMap ou la photo aérienne.
+              </p>
+            </Topic>
+
+            <Topic title="Relief et globe">
+              <p>
+                Le relief vient de Mapterhorn sur la carte et d’ArcGIS World Elevation 3D sur le globe. À l’échelle × 1,
+                les altitudes sont réelles.
+              </p>
+              <p>
+                Sur le globe, le soleil et la lune sont placés selon l’heure choisie. Les nuages suivent la couverture
+                prévue, mais leurs altitudes (1,4, 4,8 et 9 km) et leur forme sont schématiques. Le clair de lune est une
+                simulation d’éclairage.
+              </p>
+            </Topic>
+
+            <Topic title="Clavier">
+              <p>
+                Espace lance ou arrête la lecture. P et S passent à l’heure précédente ou suivante, M revient à maintenant.
+                1, 2 et 3 changent de vue. / place le curseur dans la recherche.
+              </p>
+            </Topic>
+
+            <Topic title="Attributions">
+              <p>
+                Données Open-Meteo et Météo-France (CC BY 4.0). Fonds de carte © IGN Géoplateforme et © contributeurs
+                OpenStreetMap. Relief © Mapterhorn et © Esri.
+              </p>
+              <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                {LINKS.map(({ label, href }) => (
+                  <li key={href}>
+                    <a href={href} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                      {label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </Topic>
+          </div>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
+}

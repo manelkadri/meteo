@@ -1,0 +1,32 @@
+import type { ReactNode } from 'react'
+import { LoaderCircle } from 'lucide-react'
+import { Button } from './button'
+
+export function Loading({ children }: { children: ReactNode }) {
+  return (
+    <p role="status" className="flex items-center gap-2 py-4 text-sm text-ink-2">
+      <LoaderCircle className="size-4 animate-spin text-ink-3" aria-hidden />
+      {children}
+    </p>
+  )
+}
+
+interface FailureProps {
+  title: string
+  message: string
+  onRetry?: () => void
+}
+
+export function Failure({ title, message, onRetry }: FailureProps) {
+  return (
+    <div role="alert" className="rounded-lg bg-surface p-3 shadow-control">
+      <p className="text-sm font-medium">{title}</p>
+      <p className="mt-0.5 text-xs text-ink-2">{message}</p>
+      {onRetry && (
+        <Button className="mt-2" onClick={onRetry}>
+          Réessayer
+        </Button>
+      )}
+    </div>
+  )
+}

@@ -1,9 +1,5 @@
-import { WeatherApp } from '@/components/weather/weather-app'
+import { Workspace } from '@/frontend/workspace/workspace'
 
 export default function Page() {
-  return (
-    <main className="h-dvh w-full overflow-clip bg-background">
-      <WeatherApp />
-    </main>
-  )
+  return <Workspace />
 }

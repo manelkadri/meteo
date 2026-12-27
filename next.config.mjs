@@ -1,8 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  typescript: {
-    ignoreBuildErrors: true,
-  },
+  // The badge would cover the playback buttons.
+  devIndicators: false,
   images: {
     unoptimized: true,
   },
