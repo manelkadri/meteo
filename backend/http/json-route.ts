@@ -2,6 +2,9 @@ import 'server-only'
 import { ApiError, type ApiErrorBody, type ApiErrorKind } from '@/shared/errors'
 import { Query } from './query'
 
+/** Shorter than the server cache, so that a CDN does not add much to the age of a forecast. */
+export const FORECAST_SHARED_SECONDS = 15 * 60
+
 const STATUS: Record<ApiErrorKind, number> = {
   invalid: 400,
   unavailable: 404,

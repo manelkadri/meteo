@@ -3,6 +3,10 @@
 # dependencies
 /node_modules
 
+# copied by scripts/copy-assets.mjs
+/public/cesium
+/public/maplibre
+
 # next.js
 /.next/
 /out/

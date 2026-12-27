@@ -9,6 +9,11 @@ const ENDPOINTS = {
   geocoding: 'https://geocoding-api.open-meteo.com/v1/search',
 } as const
 
+/** The models are recomputed every three to six hours: asking more often would only spend the quota. */
+export const FORECAST_TTL_MS = 60 * 60 * 1000
+/** When the source fails, an expired forecast is still served for this long. */
+export const STALE_FORECAST_MS = 6 * 60 * 60 * 1000
+
 type RawSeries = Array<number | string | null>
 
 export interface RawLocation {

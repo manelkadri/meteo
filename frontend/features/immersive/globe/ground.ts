@@ -1,19 +1,15 @@
 import type { Cartesian2, TerrainProvider } from 'cesium'
 import type { BasemapId } from '@/frontend/domain/basemaps'
-import { ARCGIS_TERRAIN_URL, QUALITIES, type QualityMode } from '@/frontend/domain/immersion'
+import { QUALITIES, type QualityMode } from '@/frontend/domain/immersion'
 import { BASEMAP_TILES } from '@/frontend/domain/tiles'
 import type { LngLat } from '@/frontend/domain/topographic-profile'
-import type { CesiumLibrary, Globe } from './create-globe'
+import type { Globe } from './create-globe'
 
 export function setBasemap({ library, widget }: Globe, id: BasemapId) {
   const { url, maxZoom } = BASEMAP_TILES[id]
   widget.imageryLayers.removeAll()
   widget.imageryLayers.addImageryProvider(new library.UrlTemplateImageryProvider({ url, maximumLevel: maxZoom }))
   widget.scene.requestRender()
-}
-
-export function loadTerrain(library: CesiumLibrary): Promise<TerrainProvider> {
-  return library.ArcGISTiledElevationTerrainProvider.fromUrl(ARCGIS_TERRAIN_URL)
 }
 
 /** Null gives a smooth globe. */

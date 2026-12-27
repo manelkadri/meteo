@@ -106,7 +106,7 @@ export class CloudField {
 
     const { sheets } = this
     const covers = new Map(visible.map(({ id }) => [id, drawCover(grid, id, timeIndex)]))
-    const density = settings.density * QUALITIES[quality].cloudDensity
+    const density = QUALITIES[quality].cloudDensity
     const opacities = sheets.map(({ layer, material }) => {
       const level = LEVELS[layer]!
       const count = sheets.filter((sheet) => sheet.layer === layer).length

@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { MapPin, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { useAirForecast, useLocality, useModelsForecast, useRetryFailed } from '@/frontend/api/hooks'
 import { eaqiLevel } from '@/frontend/domain/environment'
 import { cardinal, formatCoordinates, formatNumber, formatQuantity } from '@/frontend/domain/format'
@@ -24,33 +24,9 @@ const TABS: Segment<AnalysisTab>[] = [
   { id: 'environment', label: 'Environnement' },
 ]
 
-/** Right panel: everything known about the selected point. */
-export function Inspector() {
-  const { point, setInspector } = useWorkspace()
-  return (
-    <aside
-      aria-label="Analyse du point"
-      className="flex w-[372px] max-w-full shrink-0 flex-col border-l border-line bg-window max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:shadow-float"
-    >
-      {point ? (
-        <PointAnalysis point={point} />
-      ) : (
-        <>
-          <div className="flex justify-end p-2">
-            <IconButton label="Fermer" icon={<X />} onClick={() => setInspector(false)} />
-          </div>
-          <div className="mt-24 px-10 text-center text-ink-2">
-            <MapPin className="mx-auto mb-2 size-6 text-ink-3" strokeWidth={1.5} aria-hidden />
-            Cliquez sur la carte ou recherchez un lieu pour voir ses prévisions.
-          </div>
-        </>
-      )}
-    </aside>
-  )
-}
-
-function PointAnalysis({ point }: { point: SelectedPoint }) {
-  const { analysisTab, openAnalysis, pointForecast, clearPoint, terrainAltitude } = useWorkspace()
+/** Right panel: everything known about the selected point. Closing it drops the point. */
+export function Inspector({ point }: { point: SelectedPoint }) {
+  const { analysisTab, setAnalysisTab, pointForecast, clearPoint, terrainAltitude } = useWorkspace()
   const locality = useLocality(point)
   const { data: forecast, error } = pointForecast
   const retry = useRetryFailed()
@@ -64,7 +40,10 @@ function PointAnalysis({ point }: { point: SelectedPoint }) {
   const needsForecast = analysisTab === 'hourly' || analysisTab === 'vertical'
 
   return (
-    <>
+    <aside
+      aria-label="Analyse du point"
+      className="flex w-[372px] max-w-full shrink-0 flex-col border-l border-line bg-window max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:shadow-float"
+    >
       <header className="border-b border-line px-4 pb-3 pt-3">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
@@ -96,7 +75,7 @@ function PointAnalysis({ point }: { point: SelectedPoint }) {
           label="Analyse"
           segments={TABS}
           value={analysisTab}
-          onChange={openAnalysis}
+          onChange={setAnalysisTab}
           stretch
           className="my-4"
         />
@@ -106,7 +85,7 @@ function PointAnalysis({ point }: { point: SelectedPoint }) {
         {analysisTab === 'models' && <ModelsTab point={point} />}
         {analysisTab === 'environment' && <EnvironmentTab point={point} forecast={forecast} />}
       </div>
-    </>
+    </aside>
   )
 }
 

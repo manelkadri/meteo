@@ -17,26 +17,26 @@ export function setClock({ library, widget }: Globe, instant: number) {
  */
 export function applyLight({ library, widget }: Globe, astronomy: AstronomyInfo, place: LngLat, settings: ImmersionSettings) {
   const { scene } = widget
-  const { sunIntensity, moonIntensity, ambient, contrast, shadows } = settings.lighting
+  const { sunIntensity, moonIntensity, ambient, shadows } = settings.lighting
   if (scene.sun) scene.sun.show = settings.sunEnabled
   if (scene.moon) scene.moon.show = settings.moonEnabled
   scene.globe.lambertDiffuseMultiplier = ambient
 
   const moonlight = estimateMoonlight(astronomy, place.lat, place.lng)
   if (astronomy.sun.position.altitudeDeg > SUN_BELOW) {
-    scene.light = new library.SunLight({ intensity: 2 * sunIntensity * contrast + 0.2 * ambient })
-  } else if (settings.moonLightEnabled && moonlight.active && moonIntensity > 0) {
+    scene.light = new library.SunLight({ intensity: 2 * sunIntensity + 0.2 * ambient })
+  } else if (moonlight.active && moonIntensity > 0) {
     const [x, y, z] = moonlight.toMoon
     scene.light = new library.DirectionalLight({
       direction: new library.Cartesian3(-x, -y, -z),
       color: library.Color.fromCssColorString('#c7d8ff'),
-      intensity: (0.35 + 1.6 * moonlight.intensity) * moonIntensity * (0.6 + 0.4 * contrast) + 0.18 * ambient,
+      intensity: (0.35 + 1.6 * moonlight.intensity) * moonIntensity + 0.18 * ambient,
     })
   } else {
     scene.light = new library.DirectionalLight({
       direction: new library.Cartesian3(0, 0, -1),
       color: library.Color.fromCssColorString('#6d86b8'),
-      intensity: 0.04 + 0.2 * ambient * (1.15 - 0.35 * contrast),
+      intensity: 0.04 + 0.16 * ambient,
     })
   }
 

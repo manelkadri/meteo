@@ -2,13 +2,20 @@ import 'server-only'
 import { ApiError } from '@/shared/errors'
 import { AIR_VARIABLES, FORECAST_DAYS, type AirForecast, type FloodForecast } from '@/shared/forecast'
 import { MemoryCache } from '../cache/memory-cache'
-import { callOpenMeteo, pickSeries, pointKey, pointParams, toSeries, toTimes, type RawLocation } from './open-meteo'
+import {
+  FORECAST_TTL_MS,
+  STALE_FORECAST_MS,
+  callOpenMeteo,
+  pickSeries,
+  pointKey,
+  pointParams,
+  toSeries,
+  toTimes,
+  type RawLocation,
+} from './open-meteo'
 
-export const AIR_TTL_SECONDS = 20 * 60
-export const FLOOD_TTL_SECONDS = 60 * 60
-
-const airCache = new MemoryCache<AirForecast>(AIR_TTL_SECONDS * 1000, 200)
-const floodCache = new MemoryCache<FloodForecast>(FLOOD_TTL_SECONDS * 1000, 200)
+const airCache = new MemoryCache<AirForecast>(FORECAST_TTL_MS, 200, STALE_FORECAST_MS)
+const floodCache = new MemoryCache<FloodForecast>(FORECAST_TTL_MS, 200, STALE_FORECAST_MS)
 
 /** Air quality, UV index and pollens (Copernicus CAMS). */
 export function getAirForecast(lat: number, lng: number): Promise<AirForecast> {
@@ -23,7 +30,6 @@ export function getAirForecast(lat: number, lng: number): Promise<AirForecast> {
       timeZone: raw.timezone ?? 'UTC',
       times: toTimes(raw.hourly),
       hourly: pickSeries(raw.hourly, AIR_VARIABLES),
-      fetchedAt: Date.now(),
     }
   })
 }
@@ -48,7 +54,6 @@ export function getFloodForecast(lat: number, lng: number): Promise<FloodForecas
       discharge: toSeries(raw.daily.river_discharge),
       dischargeMax: toSeries(raw.daily.river_discharge_max),
       unit: raw.daily_units?.river_discharge ?? 'm³/s',
-      fetchedAt: Date.now(),
     }
   })
 }

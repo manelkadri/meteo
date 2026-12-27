@@ -1,6 +1,12 @@
 import type { BasemapId } from './basemaps'
 
+/** Attribution required by the licences of the data and of the maps, on screen and in exported images. */
+export const MAP_CREDITS = 'Données Open-Meteo, Météo-France (CC BY 4.0), © IGN, © OpenStreetMap, © Mapterhorn'
+
 /** Map tiles used by both engines (MapLibre in 2D and relief, Cesium for the globe). */
+
+/** Heights written in the colours of the image (Terrarium encoding), 512 pixels a side. */
+export const TERRAIN_TILES = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'
 
 const OSM_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 

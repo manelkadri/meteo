@@ -12,9 +12,11 @@ const MIN_ZOOM = 4.2
 const MAX_ZOOM = 12
 const WHOLE_EARTH_METERS = 19_000_000
 
-export const REGIONAL_ZOOM = 6.5
-export const OBLIQUE_PITCH = -40
-export const VERTICAL_PITCH = -89
+const REGIONAL_ZOOM = 6.5
+const OBLIQUE_PITCH = -40
+const VERTICAL_PITCH = -89
+/** Steeper than this, the view counts as vertical. */
+const STEEP_PITCH = -70
 const DEFAULT_PITCH = -55
 
 interface Shot {
@@ -48,8 +50,10 @@ export class GlobeCamera {
     this.show(target, { range: target.distance / factor, heading, pitch, seconds: 0.4 })
   }
 
-  tilt(pitch: number) {
-    const { target, heading } = this.aim()
+  /** From above, or at an angle. */
+  toggleTilt() {
+    const { target, heading, pitch: current } = this.aim()
+    const pitch = current < STEEP_PITCH ? OBLIQUE_PITCH : VERTICAL_PITCH
     this.show(target, { range: target.distance, heading, pitch, seconds: 1 })
   }
 
@@ -65,8 +69,8 @@ export class GlobeCamera {
     const zoom = Math.max(MIN_ZOOM, this.zoomAt(target.distance, center.lat))
     // The horizon reaches further than a flat map.
     const degreesPerPixel = 360 / (TILE_PX * 2 ** zoom)
-    const halfWidth = clientWidth * degreesPerPixel * 0.65
-    const halfHeight = clientHeight * degreesPerPixel * 0.65 * Math.cos(radians(center.lat))
+    const halfWidth = clientWidth * degreesPerPixel * 0.56
+    const halfHeight = clientHeight * degreesPerPixel * 0.56 * Math.cos(radians(center.lat))
     return {
       center,
       zoom,

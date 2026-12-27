@@ -2,9 +2,6 @@
 
 import {
   CLOUD_LEVEL_ALTITUDES,
-  DEFAULT_ATMOSPHERE,
-  DEFAULT_CLOUDS,
-  DEFAULT_LIGHTING,
   QUALITIES,
   type AtmosphereSettings,
   type CloudSettings,
@@ -34,7 +31,6 @@ export function SceneSettings() {
       <PanelSection title="Nuages en volume" collapsible>
         <div className="space-y-2">
           <Factor label="Taille" value={clouds.scale} min={0.5} max={2} onChange={(scale) => setClouds({ scale })} />
-          <Factor label="Densité" value={clouds.density} min={0.4} max={1.6} onChange={(density) => setClouds({ density })} />
           <Slider
             label="Dérive avec le vent"
             min={0}
@@ -48,7 +44,6 @@ export function SceneSettings() {
             Altitudes schématiques : {kilometres(CLOUD_LEVEL_ALTITUDES.low)}, {kilometres(CLOUD_LEVEL_ALTITUDES.mid)} et{' '}
             {kilometres(CLOUD_LEVEL_ALTITUDES.high)} km. La dérive suit le vent à 10 m, elle est indicative.
           </Note>
-          <Reset current={clouds} defaults={DEFAULT_CLOUDS} onReset={() => setClouds(DEFAULT_CLOUDS)} />
         </div>
       </PanelSection>
 
@@ -65,34 +60,20 @@ export function SceneSettings() {
         <Switch label="Soleil visible" checked={scene.sunEnabled} onChange={(sunEnabled) => setScene({ sunEnabled })} />
         <Switch label="Lune visible" checked={scene.moonEnabled} onChange={(moonEnabled) => setScene({ moonEnabled })} />
         <Switch
-          label="Clair de lune"
-          hint="Simulation, la nuit seulement"
-          checked={scene.moonLightEnabled}
-          onChange={(moonLightEnabled) => setScene({ moonLightEnabled })}
-        />
-        <Switch
           label="Ombres portées du relief"
           hint="Demande une bonne carte graphique"
           checked={lighting.shadows}
           onChange={(shadows) => setLighting({ shadows })}
         />
         <div className="mt-1.5 space-y-2">
-          <Factor label="Soleil" value={lighting.sunIntensity} onChange={(sunIntensity) => setLighting({ sunIntensity })} />
+          <Factor label="Lumière du soleil" value={lighting.sunIntensity} onChange={(sunIntensity) => setLighting({ sunIntensity })} />
           <Factor
-            label="Lune"
+            label="Clair de lune (simulé)"
             min={0}
             value={lighting.moonIntensity}
             onChange={(moonIntensity) => setLighting({ moonIntensity })}
-            disabled={!scene.moonLightEnabled}
           />
           <Factor label="Lumière ambiante" value={lighting.ambient} onChange={(ambient) => setLighting({ ambient })} />
-          <Factor
-            label="Contraste jour et nuit"
-            min={0.4}
-            value={lighting.contrast}
-            onChange={(contrast) => setLighting({ contrast })}
-          />
-          <Reset current={lighting} defaults={DEFAULT_LIGHTING} onReset={() => setLighting(DEFAULT_LIGHTING)} />
         </div>
       </PanelSection>
 
@@ -134,7 +115,6 @@ export function SceneSettings() {
             onChange={(hue) => setAtmosphere({ hue })}
             disabled={!atmosphere.enabled}
           />
-          <Reset current={atmosphere} defaults={DEFAULT_ATMOSPHERE} onReset={() => setAtmosphere(DEFAULT_ATMOSPHERE)} />
         </div>
       </PanelSection>
 
@@ -188,15 +168,4 @@ interface FactorProps {
 /** Slider around a normal value of 100 %. */
 function Factor({ min = 0.2, max = 2, step = 0.05, value, ...props }: FactorProps) {
   return <Slider min={min} max={max} step={step} value={value} valueText={`${Math.round(value * 100)} %`} {...props} />
-}
-
-/** Only shown once a value differs from its default. */
-function Reset<T extends object>({ current, defaults, onReset }: { current: T; defaults: T; onReset: () => void }) {
-  const changed = (Object.keys(defaults) as (keyof T)[]).some((key) => current[key] !== defaults[key])
-  if (!changed) return null
-  return (
-    <button type="button" onClick={onReset} className="rounded text-xs text-accent hover:underline">
-      Valeurs par défaut
-    </button>
-  )
 }

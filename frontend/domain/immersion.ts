@@ -15,12 +15,10 @@ export interface AtmosphereSettings {
 export interface LightingSettings {
   /** Solar light multiplier (default 1). */
   sunIntensity: number
-  /** Lunar light multiplier (0 to 2, default 1). */
+  /** Moonlight multiplier (default 1). Zero turns it off. */
   moonIntensity: number
   /** Ambient / diffuse lighting multiplier (default 1). */
   ambient: number
-  /** Day/night contrast multiplier (0.4 flat to 2 harsh, default 1). */
-  contrast: number
   /** Native Cesium terrain shadow maps (relief casts shadows toward the anti-solar direction). */
   shadows: boolean
 }
@@ -28,8 +26,6 @@ export interface LightingSettings {
 export interface CloudSettings {
   /** Size of the cloud shapes (default 1). */
   scale: number
-  /** Opacity multiplier (default 1). */
-  density: number
   /**
    * Indicative drift speed (0 to 1). Clouds follow the mean 10 m wind of the zone: a visual
    * approximation, not a measured cloud motion.
@@ -41,7 +37,6 @@ export interface ImmersionSettings {
   terrainEnabled: boolean
   sunEnabled: boolean
   moonEnabled: boolean
-  moonLightEnabled: boolean
   autoRotate: boolean
   /** Rotation speed multiplier (0.1 to 2). */
   rotationSpeed: number
@@ -63,13 +58,11 @@ export const DEFAULT_LIGHTING: LightingSettings = {
   sunIntensity: 1,
   moonIntensity: 1,
   ambient: 1,
-  contrast: 1,
   shadows: false,
 }
 
 export const DEFAULT_CLOUDS: CloudSettings = {
   scale: 1,
-  density: 1,
   drift: 0,
 }
 
@@ -77,7 +70,6 @@ export const DEFAULT_IMMERSION: ImmersionSettings = {
   terrainEnabled: true,
   sunEnabled: true,
   moonEnabled: true,
-  moonLightEnabled: true,
   autoRotate: false,
   rotationSpeed: 0.4,
   atmosphere: DEFAULT_ATMOSPHERE,
@@ -135,12 +127,6 @@ export const CLOUD_LEVEL_ALTITUDES = {
   mid: 4800,
   high: 9000,
 } as const
-
-export const ARCGIS_TERRAIN_URL =
-  'https://elevation3d.arcgis.com/arcgis/rest/services/WorldElevation3D/Terrain3D/ImageServer'
-
-export const TERRAIN_CREDIT =
-  'Vantor, Airbus DS, USGS, NGA, NASA, CGIAR, GEBCO, N Robinson, NCEAS, NLS, OS, NMA, Geodatastyrelsen and the GIS User Community'
 
 /** Folder of the static files Cesium loads at run time (workers, textures, star map). */
 export const CESIUM_BASE_URL = '/cesium'

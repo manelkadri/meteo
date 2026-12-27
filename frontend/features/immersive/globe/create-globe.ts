@@ -1,6 +1,9 @@
 import type { CesiumWidget } from 'cesium'
 import { CESIUM_BASE_URL } from '@/frontend/domain/immersion'
 
+/** NASA image, public domain. The one that comes with Cesium belongs to its author. */
+const MOON_TEXTURE = '/globe/moon.jpg'
+
 export type CesiumLibrary = typeof import('cesium')
 
 export interface Globe {
@@ -15,6 +18,8 @@ export async function loadCesium(): Promise<CesiumLibrary> {
 }
 
 export function createGlobe(library: CesiumLibrary, container: HTMLElement): Globe {
+  // The default credit is the logo of a commercial service this project does not use.
+  library.CreditDisplay.cesiumCredit = new library.Credit('CesiumJS')
   const widget = new library.CesiumWidget(container, {
     baseLayer: false,
     shouldAnimate: false,
@@ -32,6 +37,7 @@ export function createGlobe(library: CesiumLibrary, container: HTMLElement): Glo
   const { scene } = widget
   scene.backgroundColor = library.Color.fromCssColorString('#05090e')
   scene.fog.enabled = false
+  if (scene.moon) scene.moon.textureUrl = MOON_TEXTURE
   scene.globe.baseColor = library.Color.fromCssColorString('#c3d3dd')
   scene.globe.depthTestAgainstTerrain = true
   scene.globe.tileCacheSize = 80

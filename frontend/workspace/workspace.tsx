@@ -1,18 +1,15 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { HelpDialog } from '@/frontend/features/help/help-dialog'
 import { Inspector } from '@/frontend/features/inspector/inspector'
 import { LayersPanel } from '@/frontend/features/layers/layers-panel'
 import { MapView } from '@/frontend/features/map/map-view'
-import { MenuBar } from '@/frontend/features/menubar/menu-bar'
 import { TimeBar } from '@/frontend/features/timeline/time-bar'
 import { Toolbar } from '@/frontend/features/toolbar/toolbar'
 import { Loading } from '@/frontend/ui/feedback'
 import { useMediaQuery } from '@/frontend/ui/use-media-query'
 import { Sidebar } from './sidebar'
 import { StatusBar } from './status-bar'
-import { useShortcuts } from './use-shortcuts'
 import { WorkspaceProvider, useWorkspace } from './workspace-context'
 
 /** Cesium weighs several megabytes: it is only downloaded when the globe is opened. */
@@ -37,14 +34,12 @@ export function Workspace() {
 }
 
 function Window() {
-  const { mode, sidebar, setSidebar, inspector, helpOpen, setHelpOpen, notice } = useWorkspace()
+  const { mode, sidebar, setSidebar, point, notice } = useWorkspace()
   const wide = useMediaQuery('(min-width: 768px)', true)
   const sidebarOpen = sidebar ?? wide
-  useShortcuts()
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
-      <MenuBar />
       <Toolbar sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebar(!sidebarOpen)} />
       <div className="relative flex min-h-0 flex-1">
         {sidebarOpen && (
@@ -63,11 +58,10 @@ function Window() {
             </p>
           )}
         </main>
-        {inspector && <Inspector />}
+        {point && <Inspector point={point} />}
       </div>
       <TimeBar />
       <StatusBar />
-      <HelpDialog open={helpOpen} onOpenChange={setHelpOpen} />
     </div>
   )
 }

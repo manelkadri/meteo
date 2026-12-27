@@ -2,7 +2,7 @@
 
 import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import clsx from 'clsx'
-import { GripVertical, Pause, Play } from 'lucide-react'
+import { GripVertical } from 'lucide-react'
 import { BASEMAPS } from '@/frontend/domain/basemaps'
 import { formatNumber } from '@/frontend/domain/format'
 import { meanOverGrid } from '@/frontend/domain/grid'
@@ -20,7 +20,7 @@ import { ExaggerationSlider } from './exaggeration-slider'
 const ROW_HEIGHT = 30
 
 export function LayersPanel() {
-  const { mode } = useWorkspace()
+  const { mode, reset } = useWorkspace()
   return (
     <>
       <LayerList />
@@ -28,6 +28,11 @@ export function LayersPanel() {
       {mode === '3d' && <ReliefSettings />}
       {mode === 'immersive' && <SceneSettings />}
       <BasemapPicker />
+      <div className="mt-auto p-3">
+        <Button onClick={reset} className="w-full">
+          Tout réinitialiser
+        </Button>
+      </div>
     </>
   )
 }
@@ -169,21 +174,9 @@ function LayerSettings() {
               onChange={(density) => setWind({ density })}
               disabled={!layer.visible}
             />
-            <Button
-              onClick={() => setWind({ playing: !wind.playing })}
-              disabled={!layer.visible || reducedMotion}
-              className="w-full"
-            >
-              {wind.playing && !reducedMotion ? (
-                <Pause className="size-3.5" aria-hidden />
-              ) : (
-                <Play className="size-3.5" aria-hidden />
-              )}
-              {wind.playing && !reducedMotion ? 'Mettre en pause' : 'Animer'}
-            </Button>
             {reducedMotion && (
               <p className="text-2xs text-ink-3">
-                Votre système demande de réduire les animations : le vent reste immobile.
+                Votre système demande de réduire les animations : le vent animé n’est pas dessiné. Utilisez « Vent à 10 m ».
               </p>
             )}
           </>

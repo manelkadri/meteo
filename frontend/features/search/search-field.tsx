@@ -7,8 +7,6 @@ import { usePlaceSearch } from '@/frontend/api/hooks'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
 import type { Place } from '@/shared/forecast'
 
-export const SEARCH_INPUT_ID = 'place-search'
-
 export function SearchField() {
   const { selectPlace } = useWorkspace()
   const [query, setQuery] = useState('')
@@ -55,7 +53,6 @@ export function SearchField() {
       />
       <input
         ref={input}
-        id={SEARCH_INPUT_ID}
         type="text"
         role="combobox"
         aria-label="Rechercher un lieu"

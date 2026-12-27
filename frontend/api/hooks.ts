@@ -28,7 +28,7 @@ export function useRetryFailed() {
 
 export function useGridForecast(area: GridArea | null) {
   return useSWR<WeatherGrid, Error>(
-    area && ['grid', area.bounds, area.cols, area.rows, area.timeZone],
+    area && ['grid', area.bounds, area.level, area.timeZone],
     async () => toWeatherGrid(await api.grid(area!)),
     { ...OPTIONS, keepPreviousData: true },
   )

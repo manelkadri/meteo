@@ -1,5 +1,7 @@
+import { MAP_CREDITS } from './tiles'
+
 /** Assembles the drawn layers of the map and a caption, then downloads the result as PNG. */
-export async function downloadMapImage(layers: HTMLCanvasElement[], caption: string, credits: string, name: string) {
+export async function downloadMapImage(layers: HTMLCanvasElement[], caption: string, name: string) {
   const [base] = layers
   const scale = base.width / Math.max(1, base.clientWidth)
   const footer = Math.round(28 * scale)
@@ -21,7 +23,7 @@ export async function downloadMapImage(layers: HTMLCanvasElement[], caption: str
   context.fillStyle = '#55555c'
   context.font = `${11 * scale}px system-ui, sans-serif`
   context.textAlign = 'right'
-  context.fillText(credits, output.width - 12 * scale, middle, output.width - used)
+  context.fillText(MAP_CREDITS, output.width - 12 * scale, middle, output.width - used)
 
   const blob = await new Promise<Blob | null>((resolve) => output.toBlob(resolve, 'image/png'))
   if (!blob) throw new Error('Image vide')

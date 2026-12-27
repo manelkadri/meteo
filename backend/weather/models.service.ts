@@ -9,11 +9,20 @@ import {
   type ModelsForecast,
 } from '@/shared/forecast'
 import { MemoryCache } from '../cache/memory-cache'
-import { callOpenMeteo, hasValues, pickSeries, pointKey, pointParams, toTimes, type RawLocation } from './open-meteo'
+import {
+  FORECAST_TTL_MS,
+  STALE_FORECAST_MS,
+  callOpenMeteo,
+  hasValues,
+  pickSeries,
+  pointKey,
+  pointParams,
+  toTimes,
+  type RawLocation,
+} from './open-meteo'
 
-export const MODELS_TTL_SECONDS = 10 * 60
-
-const cache = new MemoryCache<ModelsForecast>(MODELS_TTL_SECONDS * 1000, 100)
+/** One entry per model and place: a model that fails is asked again without the others. */
+const cache = new MemoryCache<LoadedModel>(FORECAST_TTL_MS, 400, STALE_FORECAST_MS)
 
 type Model = (typeof FORECAST_MODELS)[number]
 
@@ -23,11 +32,12 @@ interface LoadedModel {
   forecast: ModelForecast
 }
 
+function failure(model: Model, status: 'unavailable' | 'error', message: string): LoadedModel {
+  return { times: [], forecast: { ...model, status, message, hourly: {} } }
+}
+
+/** "Not covered" is an answer worth keeping. Any other failure is thrown. */
 async function loadModel(model: Model, lat: number, lng: number): Promise<LoadedModel> {
-  const failure = (status: 'unavailable' | 'error', message: string): LoadedModel => ({
-    times: [],
-    forecast: { ...model, status, message, hourly: {} },
-  })
   try {
     const raw = await callOpenMeteo<RawLocation>(
       'forecast',
@@ -42,13 +52,13 @@ async function loadModel(model: Model, lat: number, lng: number): Promise<Loaded
       25_000,
     )
     const hourly = pickSeries(raw.hourly, MODEL_VARIABLES)
-    if (!Object.values(hourly).some(hasValues)) return failure('unavailable', 'Aucune donnée pour ce lieu.')
+    if (!Object.values(hourly).some(hasValues)) return failure(model, 'unavailable', 'Aucune donnée pour ce lieu.')
     return { timeZone: raw.timezone, times: toTimes(raw.hourly), forecast: { ...model, status: 'ok', hourly } }
   } catch (error) {
     if (error instanceof ApiError && error.kind === 'unavailable') {
-      return failure('unavailable', 'Hors de la zone couverte par le modèle.')
+      return failure(model, 'unavailable', 'Hors de la zone couverte par le modèle.')
     }
-    return failure('error', errorMessage(error))
+    throw error
   }
 }
 
@@ -61,21 +71,25 @@ function alignOn(axis: string[], times: string[], series: HourlySeries): HourlyS
  * Each model is requested on its own, so that "not covered" and "call failed" stay distinct,
  * then every series is aligned on one hourly axis.
  */
-export function getModelsForecast(lat: number, lng: number): Promise<ModelsForecast> {
-  return cache.getOrLoad(pointKey(lat, lng), async () => {
-    const results = await Promise.all(FORECAST_MODELS.map((model) => loadModel(model, lat, lng)))
-    if (results.every((result) => result.forecast.status === 'error')) {
-      // Nothing worth caching: let the caller retry.
-      throw new ApiError('network', results[0].forecast.message ?? 'Modèles injoignables.')
-    }
-    const times = [...new Set(results.flatMap((result) => result.times))].sort()
-    const models = results.map(({ times: ownTimes, forecast }) => ({
-      ...forecast,
-      hourly: Object.fromEntries(
-        Object.entries(forecast.hourly).map(([name, series]) => [name, alignOn(times, ownTimes, series)]),
-      ),
-    }))
-    const timeZone = results.find((result) => result.timeZone)?.timeZone ?? 'UTC'
-    return { timeZone, times, models, fetchedAt: Date.now() }
-  })
+export async function getModelsForecast(lat: number, lng: number): Promise<ModelsForecast> {
+  const calls = await Promise.allSettled(
+    FORECAST_MODELS.map((model) =>
+      cache.getOrLoad(`${model.id},${pointKey(lat, lng)}`, () => loadModel(model, lat, lng)),
+    ),
+  )
+  const [first] = calls
+  if (first.status === 'rejected' && calls.every((call) => call.status === 'rejected')) throw first.reason
+
+  const results = calls.map((call, index) =>
+    call.status === 'fulfilled' ? call.value : failure(FORECAST_MODELS[index], 'error', errorMessage(call.reason)),
+  )
+  const times = [...new Set(results.flatMap((result) => result.times))].sort()
+  const models = results.map(({ times: ownTimes, forecast }) => ({
+    ...forecast,
+    hourly: Object.fromEntries(
+      Object.entries(forecast.hourly).map(([name, series]) => [name, alignOn(times, ownTimes, series)]),
+    ),
+  }))
+  const timeZone = results.find((result) => result.timeZone)?.timeZone ?? 'UTC'
+  return { timeZone, times, models }
 }

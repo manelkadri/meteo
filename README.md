@@ -2,25 +2,92 @@
 
 Un logiciel météo dans le navigateur. La carte empile des couches (vent, nuages, pluie, humidité, température) en 2D, en relief ou sur un globe, heure par heure sur trois jours. Un clic sur la carte ouvre l'analyse complète du lieu.
 
-Les données viennent d'Open-Meteo. Aucune clé ni variable d'environnement n'est nécessaire.
+Le code est libre, sous [licence MIT](LICENSE). Les bibliothèques, les cartes et les données sont ouvertes elles aussi : la liste complète est [plus bas](#licences). Aucune clé ni variable d'environnement n'est nécessaire.
+
+![Carte 2D de la France : température en couleurs, vent animé, nuages bas, barre du temps sur trois jours](docs/images/carte.jpg)
 
 ## Démarrer
 
+Il faut Node.js 22 ou plus récent.
+
 ```bash
-pnpm install
-pnpm dev          # http://localhost:3000
+npm install
+npm run dev       # http://localhost:3000
 ```
 
 Avant de livrer :
 
 ```bash
-pnpm lint
-pnpm typecheck
-pnpm build
-pnpm start        # sert le résultat de build
+npm run lint
+npm run typecheck
+npm run build
+npm start         # sert le résultat de build
 ```
 
-`npm install` et `npm run ...` marchent aussi : les deux fichiers de verrouillage sont à jour. Si vous changez une dépendance, mettez à jour les deux.
+Le site est hébergé sur Vercel, qui reconnaît Next.js et npm sans aucun réglage : pas de `vercel.json`, pas de variable à créer. Tout hébergement qui fait tourner Node.js convient aussi.
+
+## Exemples
+
+### Connaître la météo d'un lieu
+
+Tapez `Lyon` dans la recherche, ou cliquez sur la carte. Le panneau de droite donne les conditions à l'heure choisie, puis le détail en quatre onglets.
+
+![Analyse de Lyon : 8,5 degrés, ressenti, vent, humidité, qualité de l'air et courbe de température sur trois jours](docs/images/analyse.jpg)
+
+L'onglet Altitude montre le vent, la température et les nuages du sol jusqu'à 9 km environ. L'onglet Modèles compare quatre prévisions du même lieu : quand elles s'écartent, la prévision est moins sûre.
+
+![Coupe verticale au-dessus de Lyon : flèches de vent et couleurs de température sur six niveaux](docs/images/altitude.jpg)
+
+### Suivre le vent sur le relief
+
+Passez en vue Relief, choisissez le fond Photo, décochez Température et montez l'exagération verticale. Le bouton de lecture fait défiler les heures.
+
+![Alpes et vallée du Rhône en relief sur photo aérienne, avec le vent animé](docs/images/relief.jpg)
+
+### Voir les nuages en volume
+
+La vue Globe place les nuages en trois étages et éclaire la scène avec le soleil et la lune de l'heure choisie.
+
+![Globe : couches de nuages au-dessus de la France, panneau du soleil et de la lune](docs/images/globe.jpg)
+
+### Tracer un profil topographique
+
+Sur le globe, activez Profil topographique, cliquez pour poser les points du tracé et double-cliquez pour finir. Le résultat s'exporte en CSV ou en PNG.
+
+![Profil de 253 km de la Bresse aux Alpes : altitude de 176 à 3733 m, montée, descente et pentes](docs/images/profil.jpg)
+
+### Interroger l'API
+
+```bash
+curl "http://localhost:3000/api/forecast/point?lat=45.7491&lng=4.8479"
+```
+
+La réponse contient 72 heures. Chaque liste de `hourly` suit l'ordre de `times` (extrait, un seul pas de temps montré) :
+
+```json
+{
+  "latitude": 45.755363,
+  "longitude": 4.852546,
+  "elevation": 176,
+  "timeZone": "Europe/Paris",
+  "times": ["2026-12-27T14:00"],
+  "hourly": {
+    "temperature_2m": [8.5],
+    "apparent_temperature": [6.3],
+    "wind_speed_10m": [5.4]
+  }
+}
+```
+
+Une erreur garde toujours la même forme :
+
+```json
+{ "error": { "kind": "quota", "message": "Limite de requêtes par jour atteinte. Réessayez demain." } }
+```
+
+### Sur téléphone
+
+<img src="docs/images/mobile.jpg" alt="Carte et barre du temps sur un écran de téléphone" width="260">
 
 ## Organisation du code
 
@@ -29,7 +96,9 @@ app/          routes Next.js : la page et les points d'entrée de l'API
 backend/      code serveur : appels aux sources, cache, mise en forme
 frontend/     interface
 shared/       types et règles communs aux deux côtés
-public/       fichiers servis tels quels (Cesium, MapLibre, contour de la France, vignettes)
+public/       icône, contour de la France, image de la lune, vignettes des fonds
+scripts/      copie des fichiers de Cesium et de MapLibre
+docs/         images de ce README
 ```
 
 Le navigateur ne contacte jamais Open-Meteo directement. Le trajet d'une donnée est toujours le même :
@@ -47,7 +116,7 @@ ESLint fait respecter la séparation : `frontend` ne peut pas importer `backend`
 | Dossier | Rôle |
 | --- | --- |
 | `http/` | `fetch-json.ts` (délai maximal, une reprise, erreurs typées), `query.ts` (contrôle des paramètres), `json-route.ts` (réponse et codes HTTP) |
-| `cache/` | cache en mémoire avec durée de vie, partagé entre les requêtes simultanées |
+| `cache/` | cache en mémoire. Si la source tombe, une prévision de moins de 6 heures est servie à la place de l'erreur |
 | `weather/` | un service par sujet : grille, point, modèles, environnement |
 | `places/` | recherche d'un lieu, nom du lieu sous un point |
 
@@ -55,32 +124,44 @@ ESLint fait respecter la séparation : `frontend` ne peut pas importer `backend`
 
 | Dossier | Rôle |
 | --- | --- |
-| `workspace/` | la fenêtre et l'état partagé : point choisi, heure, couches, vue, raccourcis clavier |
-| `features/` | un dossier par zone de l'écran : `map`, `immersive`, `layers`, `inspector`, `timeline`, `menubar`, `toolbar`, `search`, `help` |
+| `workspace/` | la fenêtre et l'état partagé : point choisi, heure, couches, vue, fuseau horaire |
+| `features/` | un dossier par zone de l'écran : `map`, `immersive`, `layers`, `inspector`, `timeline`, `toolbar`, `search`, `help` |
 | `domain/` | calculs sans interface : palettes, soleil et lune, statistiques des modèles, profil topographique, heures |
-| `ui/` | contrôles réutilisables : bouton, menu, curseur, sélecteur, graphique horaire |
+| `ui/` | contrôles réutilisables : bouton, curseur, sélecteur, graphique horaire |
 | `api/` | seul endroit qui parle au serveur |
 
 Les couleurs, tailles de texte et ombres sont définies en tête de `app/globals.css`.
 
 ### API
 
-| Route | Contenu | Cache |
-| --- | --- | --- |
-| `/api/forecast/grid` | prévisions sur la zone affichée | 25 min |
-| `/api/forecast/point` | prévisions d'un point, au sol et sur 6 niveaux d'altitude | 10 min |
-| `/api/forecast/models` | AROME HD, AROME, ICON-D2 et ECMWF IFS | 10 min |
-| `/api/air-quality` | polluants, UV, pollens | 20 min |
-| `/api/flood` | débit des rivières sur 7 jours | 1 h |
-| `/api/places/search` | recherche par nom | 24 h |
-| `/api/places/reverse` | commune sous un point | 24 h |
+| Route | Contenu |
+| --- | --- |
+| `/api/forecast/grid` | prévisions sur la zone affichée |
+| `/api/forecast/point` | prévisions d'un point, au sol et sur 6 niveaux d'altitude |
+| `/api/forecast/models` | AROME HD, AROME, ICON-D2 et ECMWF IFS |
+| `/api/air-quality` | polluants, UV, pollens |
+| `/api/flood` | débit des rivières sur 7 jours |
+| `/api/places/search` | recherche par nom |
+| `/api/places/reverse` | commune sous un point |
+
+Les prévisions restent une heure en cache, les noms de lieux 24 heures.
+
+### La grille météo
+
+Open-Meteo compte un appel par point demandé. Tous les points de la carte sont donc pris sur un réseau fixe (`shared/grid.ts`), et le serveur les garde un par un. Déplacer la carte ne demande que les points nouveaux. Changer de fuseau horaire ou revenir en arrière ne demande rien.
+
+Le réseau a 9 niveaux de finesse, chacun deux fois plus serré que le précédent. Les points d'un niveau appartiennent aussi à tous les niveaux plus fins. Le niveau choisi est le plus fin qui tient en 220 points.
 
 ### Ajouter une couche
 
 1. Ajouter la variable dans `GRID_VARIABLES` (`shared/forecast.ts`).
 2. Décrire la couche dans `LAYERS` (`frontend/domain/layers.ts`) : nom, palette, unité. Lui donner une place dans `STACK_ORDER`.
 
-La liste, les menus, la légende et l'aide lisent cette description.
+La liste, la légende et l'aide lisent cette description.
+
+### Règle d'interface
+
+Une action a un seul bouton, placé à côté de ce qu'elle change : les couches et le fond dans le panneau de gauche, l'heure dans la barre du temps, le cadrage sur la carte, l'analyse dans le panneau de droite. La barre du haut ne garde que la vue, la recherche, l'export et l'aide.
 
 ## Ce que fait l'application
 
@@ -99,12 +180,10 @@ La liste, les menus, la légende et l'aide lisent cette description.
 
 **Globe.** Nuages en volume, soleil et lune à leur place réelle, clair de lune, atmosphère et lumière réglables, rotation automatique. Le profil topographique donne les altitudes le long d'un tracé (un clic par sommet, double-clic pour finir) et s'exporte en CSV ou en PNG.
 
-**Clavier.** `Espace` lit ou arrête, `P` et `S` changent d'heure, `M` revient à maintenant, `1` `2` `3` changent de vue, `/` va à la recherche.
-
 ## Limites connues
 
-- **Quota Open-Meteo.** L'accès gratuit est limité à 600 appels par minute et 10 000 par jour, et chaque point d'une grille compte pour un appel. Une grille en demande environ 170, soit à peu près 58 zones différentes par jour pour tout le serveur. Le cache évite de redemander une zone déjà vue. Il est propre à chaque instance du serveur et se vide au redémarrage. Pour un public large, il faut une offre payante.
-- **Usage non commercial.** C'est la condition de l'accès gratuit à Open-Meteo.
+- **Quota Open-Meteo.** L'accès gratuit est limité à 600 appels par minute, 5 000 par heure et 10 000 par jour, pour tout le serveur. Une vue entièrement nouvelle en demande au plus 220, un déplacement quelques dizaines. Le cache est propre à chaque instance du serveur et se vide au redémarrage. Sur Vercel, l'adresse de sortie peut être partagée avec d'autres projets, et la limite tomber plus tôt.
+- **Usage non commercial.** C'est la condition de l'accès gratuit au serveur d'Open-Meteo. Les données et le logiciel restent libres : pour un usage commercial, prenez leur offre payante ou installez leur serveur chez vous, puis changez les adresses dans `backend/weather/open-meteo.ts`.
 - **Vigilance.** Météo-France demande une clé d'accès. L'onglet Environnement renvoie vers la carte officielle.
 - **Précision.** Les couleurs sont interpolées entre les points de la grille. L'image est plus lisse que le modèle, pas plus précise.
 - **Modèles.** AROME et ICON-D2 ne couvrent que l'Europe de l'Ouest et du centre. Ailleurs, seul ECMWF répond et aucune moyenne n'est calculée.
@@ -112,22 +191,54 @@ La liste, les menus, la légende et l'aide lisent cette description.
 - **Globe.** Il ne dessine que les nuages, à des altitudes schématiques (1,4, 4,8 et 9 km). Pendant la rotation automatique, la nouvelle zone n'est chargée qu'à l'arrêt. WebGL 2 est nécessaire.
 - **Crues et pollens.** Les niveaux de couleur sont indicatifs. Pour une alerte de crue, consulter Vigicrues.
 
-## Fichiers copiés dans public/
+## Pas encore fait
 
-`public/cesium/` et `public/maplibre/` contiennent des fichiers issus des paquets `cesium` et `maplibre-gl`. Après une mise à jour d'un de ces paquets, il faut les recopier depuis `node_modules`.
+Prévu dans le cahier des charges :
 
-## Sources et attributions
+- enregistrer une vue et la retrouver ;
+- choisir le modèle affiché sur la carte, et le vent en altitude ;
+- rosée, nuit claire et score de bivouac ;
+- conseils vestimentaires ;
+- assistant IA ;
+- correction locale des prévisions ;
+- prévisions au-delà de trois jours ;
+- vigilance Météo-France (reportée, demande une clé d'accès).
 
-| Usage | Source |
-| --- | --- |
-| Prévisions | Open-Meteo et Météo-France, CC BY 4.0 |
-| Air, UV, pollens | Copernicus CAMS, par Open-Meteo |
-| Débit des rivières | GloFAS, par Open-Meteo |
-| Noms de lieux | Open-Meteo, geo.api.gouv.fr, Nominatim (OpenStreetMap) |
-| Fonds de carte | IGN Géoplateforme (Licence Ouverte), contributeurs OpenStreetMap |
-| Relief de la carte | Mapterhorn |
-| Relief du globe | ArcGIS World Elevation 3D, Esri |
-| Moteurs | MapLibre GL JS, CesiumJS |
-| Soleil et lune | SunCalc |
+## Fichiers de Cesium et de MapLibre
 
-Les attributions affichées en bas de la carte et dans les images exportées sont exigées par ces licences. Ne pas les retirer.
+Ces deux bibliothèques chargent elles-mêmes quelques fichiers dans le navigateur. `scripts/copy-assets.mjs` les copie depuis `node_modules` vers `public/cesium/` et `public/maplibre/`, avec leur licence, avant chaque `npm run dev` et `npm run build`. Git les ignore. Il n'y a rien à faire après une mise à jour.
+
+## Licences
+
+Le code de MétéoGIS est sous [licence MIT](LICENSE). Tout ce qu'il utilise est ouvert et accessible sans compte.
+
+### Logiciels
+
+| Rôle | Bibliothèque | Licence |
+| --- | --- | --- |
+| Application | Next.js, React, SWR, Base UI, clsx, Tailwind CSS | MIT |
+| Carte 2D et relief | MapLibre GL JS | BSD-3-Clause |
+| Globe | CesiumJS | Apache-2.0 |
+| Soleil et lune | SunCalc | BSD-2-Clause |
+| Icônes | Lucide | ISC |
+| Police | Inter | SIL Open Font License 1.1 |
+
+Les paquets installés indirectement ont eux aussi une licence libre (MIT, ISC, BSD, Apache-2.0, MPL-2.0, LGPL-3.0 et équivalentes).
+
+### Données et cartes
+
+| Usage | Source | Licence |
+| --- | --- | --- |
+| Prévisions | Open-Meteo, avec les modèles de Météo-France, du DWD et de l'ECMWF | données CC BY 4.0, logiciel AGPL-3.0 |
+| Air, UV, pollens | Copernicus CAMS, par Open-Meteo | CC BY 4.0 |
+| Débit des rivières | Copernicus GloFAS, par Open-Meteo | CC BY 4.0 |
+| Recherche d'un lieu | GeoNames, par Open-Meteo | CC BY 4.0 |
+| Commune sous un point, en France | geo.api.gouv.fr | Licence Ouverte, logiciel MIT |
+| Lieu sous un point, ailleurs | Nominatim (OpenStreetMap) | ODbL |
+| Plan et photo aérienne | IGN, Géoplateforme | Licence Ouverte |
+| Fond OSM | contributeurs OpenStreetMap | ODbL |
+| Relief de la carte et du globe | [Mapterhorn](https://mapterhorn.com/attribution) | données publiques ouvertes, logiciel BSD-3-Clause |
+| Contour des régions | IGN Admin Express, par [france-geojson](https://github.com/gregoiredavid/france-geojson) | Licence Ouverte |
+| Image de la lune | [NASA, CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) | libre de droits |
+
+Ouvert ne veut pas dire sans condition. Les attributions affichées en bas de la carte et dans les images exportées sont exigées par ces licences : ne pas les retirer. Les serveurs d'OpenStreetMap et de Nominatim sont faits pour un usage modéré.

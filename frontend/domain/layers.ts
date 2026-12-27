@@ -254,14 +254,13 @@ export function defaultLayers(): LayerState[] {
 }
 
 export interface WindAnimationState {
-  playing: boolean
   /** Visual speed multiplier (0.3 to 2.5). */
   speed: number
   /** Particle density multiplier (0.25 to 1.5). */
   density: number
 }
 
-export const DEFAULT_WIND_ANIMATION: WindAnimationState = { playing: true, speed: 1, density: 0.75 }
+export const DEFAULT_WIND_ANIMATION: WindAnimationState = { speed: 1, density: 0.75 }
 
 /** Upper-air thermal scale for the vertical section (-55 to 15 °C). */
 export const ALTITUDE_TEMPERATURE = {

@@ -2,22 +2,18 @@
 
 import { useEffect, useRef } from 'react'
 import type { TerrainProvider } from 'cesium'
-import { Compass, Crosshair, Earth, Expand, Maximize, Minus, Mountain, Plus, Rotate3d, Route, Shrink } from 'lucide-react'
+import { Axis3d, Earth, Route } from 'lucide-react'
 import { FRANCE_CENTER, FRANCE_ZOOM } from '@/frontend/domain/grid'
-import { TERRAIN_CREDIT } from '@/frontend/domain/immersion'
-import { ControlGroup, MapCredits, MapNotice } from '@/frontend/features/map/overlays'
+import { ForecastFailure, MapControls, MapCredits, MapNotice } from '@/frontend/features/map/overlays'
 import { Failure, Loading } from '@/frontend/ui/feedback'
-import { toggleFullscreen, useFullscreen } from '@/frontend/ui/use-fullscreen'
-import { DATA_CREDITS, useWorkspace } from '@/frontend/workspace/workspace-context'
+import { useWorkspace } from '@/frontend/workspace/workspace-context'
 import { AstronomyPanel } from './astronomy-panel'
-import { OBLIQUE_PITCH, REGIONAL_ZOOM, VERTICAL_PITCH } from './globe/camera'
 import { addPin, sampleAltitudes, setBasemap, setReliefDetail, setTerrain } from './globe/ground'
 import { applyLight, cloudShade, setClock } from './globe/light'
 import { ProfilePanel } from './profile-panel'
 import { useGlobe, type LoadedGlobe } from './use-globe'
 import { useProfile } from './use-profile'
 
-const CREDITS = `${DATA_CREDITS}, © IGN, © OpenStreetMap, relief © Esri`
 /** Tile level used to read the altitude of one point: about 30 m. */
 const POINT_LEVEL = 12
 
@@ -43,7 +39,7 @@ export function ImmersiveView() {
     return registerCapture(() => {
       const { scene, canvas } = loaded.globe.widget
       scene.render()
-      return { canvases: [canvas], credits: CREDITS }
+      return [canvas]
     })
   }, [loaded, registerCapture])
 
@@ -57,11 +53,17 @@ export function ImmersiveView() {
   return (
     <div className="absolute inset-0 bg-[#05090e]">
       <div ref={container} role="region" aria-label="Globe météo" className="size-full" />
-      <Controls loaded={loaded} profileActive={profile.active} onToggleProfile={profile.toggle} />
+      <MapControls
+        onZoomIn={() => loaded?.camera.zoomBy(2)}
+        onZoomOut={() => loaded?.camera.zoomBy(0.5)}
+        extra={[
+          { label: 'Voir la Terre entière', icon: <Earth />, onClick: () => loaded?.camera.showWholeEarth() },
+          { label: 'Incliner ou redresser la vue', icon: <Axis3d />, onClick: () => loaded?.camera.toggleTilt() },
+          { label: 'Profil topographique', icon: <Route />, pressed: profile.active, onClick: profile.toggle },
+        ]}
+      />
       {profile.active ? <ProfilePanel tool={profile} /> : <AstronomyPanel />}
-      <MapCredits title={`Relief ArcGIS World Elevation 3D : ${TERRAIN_CREDIT}. Globe CesiumJS (Apache 2.0).`}>
-        {CREDITS}
-      </MapCredits>
+      <MapCredits />
 
       <MapNotice>
         {failed ? (
@@ -70,11 +72,7 @@ export function ImmersiveView() {
             message="L’affichage demande WebGL 2. La carte 2D et le relief restent disponibles."
           />
         ) : forecast.error ? (
-          <Failure
-            title="Prévisions indisponibles pour cette zone"
-            message={forecast.error.message}
-            onRetry={forecast.retry}
-          />
+          <ForecastFailure />
         ) : (
           !loaded && (
             <div className="rounded-lg bg-surface/95 px-3 shadow-float [&_p]:py-2">
@@ -83,57 +81,6 @@ export function ImmersiveView() {
           )
         )}
       </MapNotice>
-    </div>
-  )
-}
-
-interface ControlsProps {
-  loaded: LoadedGlobe | null
-  profileActive: boolean
-  onToggleProfile: () => void
-}
-
-function Controls({ loaded, profileActive, onToggleProfile }: ControlsProps) {
-  const { scene, setScene, goHome, astronomyPlace } = useWorkspace()
-  const fullscreen = useFullscreen()
-  const camera = loaded?.camera
-  return (
-    <div className="absolute right-3 top-3 space-y-2">
-      <ControlGroup
-        controls={[
-          { label: 'Zoomer', icon: <Plus />, onClick: () => camera?.zoomBy(2) },
-          { label: 'Dézoomer', icon: <Minus />, onClick: () => camera?.zoomBy(0.5) },
-          { label: 'Recentrer sur la France', icon: <Maximize />, onClick: goHome },
-        ]}
-      />
-      <ControlGroup
-        controls={[
-          { label: 'Voir la Terre entière', icon: <Earth />, onClick: () => camera?.showWholeEarth() },
-          {
-            label: 'Vue régionale',
-            icon: <Compass />,
-            onClick: () => camera?.show(astronomyPlace, { zoom: REGIONAL_ZOOM }),
-          },
-          { label: 'Vue oblique', icon: <Mountain />, onClick: () => camera?.tilt(OBLIQUE_PITCH) },
-          { label: 'Vue verticale', icon: <Crosshair />, onClick: () => camera?.tilt(VERTICAL_PITCH) },
-          {
-            label: 'Rotation automatique',
-            icon: <Rotate3d />,
-            pressed: scene.autoRotate,
-            onClick: () => setScene({ autoRotate: !scene.autoRotate }),
-          },
-        ]}
-      />
-      <ControlGroup
-        controls={[
-          { label: 'Profil topographique', icon: <Route />, pressed: profileActive, onClick: onToggleProfile },
-          {
-            label: fullscreen ? 'Quitter le plein écran' : 'Plein écran',
-            icon: fullscreen ? <Shrink /> : <Expand />,
-            onClick: () => void toggleFullscreen(),
-          },
-        ]}
-      />
     </div>
   )
 }
@@ -178,9 +125,9 @@ function useClouds(loaded: LoadedGlobe | null) {
   const { grid } = forecast
   const { items } = layers
   const { index } = timeline
-  const { clouds: settings, quality, moonLightEnabled } = scene
+  const { clouds: settings, quality, lighting } = scene
   const { brightness, visibility } = astronomy
-    ? cloudShade(astronomy, astronomyPlace, moonLightEnabled)
+    ? cloudShade(astronomy, astronomyPlace, lighting.moonIntensity > 0)
     : { brightness: 1, visibility: 1 }
   const clouds = loaded?.clouds
 

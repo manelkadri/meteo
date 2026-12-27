@@ -2,25 +2,23 @@
 
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useEffectEvent, useMemo, useRef, type RefObject } from 'react'
-import { Maximize, Minus, Plus } from 'lucide-react'
 import { FRANCE_BOUNDS } from '@/frontend/domain/grid'
 import type { LayerId } from '@/frontend/domain/layers'
 import { Failure, Loading } from '@/frontend/ui/feedback'
 import { usePrefersReducedMotion } from '@/frontend/ui/use-media-query'
-import { DATA_CREDITS, useWorkspace } from '@/frontend/workspace/workspace-context'
-import { ControlGroup, MapCredits, MapNotice } from './overlays'
+import { useWorkspace } from '@/frontend/workspace/workspace-context'
+import { ForecastFailure, MapControls, MapCredits, MapNotice } from './overlays'
 import { Legend } from './legend'
 import { BASEMAP_IDS, HILLSHADE_LAYER, TERRAIN_SOURCE, basemapLayer } from './map-style'
 import { FIT_FRANCE, useMap, type LoadedMap } from './use-map'
 import { WindEngine } from './wind-engine'
 
 const RELIEF_PITCH = 52
-const CREDITS = `${DATA_CREDITS}, © IGN, © OpenStreetMap, © Mapterhorn`
 
 /** Flat map and 3D relief, both drawn by MapLibre. */
 export function MapView() {
   const workspace = useWorkspace()
-  const { basemap, view, selectPoint, reportView, forecast, registerCapture, goHome } = workspace
+  const { basemap, view, selectPoint, reportView, forecast, registerCapture } = workspace
   const container = useRef<HTMLDivElement>(null)
   const windCanvas = useRef<HTMLCanvasElement>(null)
   const { loaded, failed } = useMap({
@@ -37,7 +35,7 @@ export function MapView() {
       loaded.map.redraw()
       const canvases = [loaded.map.getCanvas()]
       if (windCanvas.current) canvases.push(windCanvas.current)
-      return { canvases, credits: CREDITS }
+      return canvases
     })
   }, [loaded, registerCapture])
 
@@ -53,16 +51,9 @@ export function MapView() {
       <div ref={container} role="region" aria-label="Carte météo" className="size-full bg-[#dfe8ee]" />
       <canvas ref={windCanvas} className="pointer-events-none absolute inset-0 size-full" aria-hidden />
 
-      <ControlGroup
-        className="absolute right-3 top-3"
-        controls={[
-          { label: 'Zoomer', icon: <Plus />, onClick: () => loaded?.map.zoomIn() },
-          { label: 'Dézoomer', icon: <Minus />, onClick: () => loaded?.map.zoomOut() },
-          { label: 'Recentrer sur la France', icon: <Maximize />, onClick: goHome },
-        ]}
-      />
+      <MapControls onZoomIn={() => loaded?.map.zoomIn()} onZoomOut={() => loaded?.map.zoomOut()} />
       <Legend />
-      <MapCredits>{CREDITS}</MapCredits>
+      <MapCredits />
 
       <MapNotice>
         {failed ? (
@@ -71,11 +62,7 @@ export function MapView() {
             message="L’affichage demande WebGL 2. Vérifiez que l’accélération graphique du navigateur est activée."
           />
         ) : forecast.error ? (
-          <Failure
-            title="Prévisions indisponibles pour cette zone"
-            message={forecast.error.message}
-            onRetry={forecast.retry}
-          />
+          <ForecastFailure />
         ) : (
           !forecast.grid && (
             <div className="rounded-lg bg-surface/95 px-3 shadow-float [&_p]:py-2">
@@ -194,8 +181,8 @@ function useWind(loaded: LoadedMap | null, canvas: RefObject<HTMLCanvasElement |
   }, [loaded, canvas])
 
   const layer = layers.items.find((item) => item.id === 'wind-particles')
-  const { playing, speed, density } = layers.wind
-  const running = Boolean(layer?.visible) && playing && !reducedMotion
+  const { speed, density } = layers.wind
+  const running = Boolean(layer?.visible) && !reducedMotion
   const opacity = layer?.opacity ?? 1
   useEffect(() => {
     engine.current?.update({ grid: forecast.grid, timeIndex: timeline.index, running, opacity, speed, density })

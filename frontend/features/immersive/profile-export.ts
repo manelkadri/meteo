@@ -104,7 +104,7 @@ export async function exportProfilePng(profile: TopographicProfile) {
     '#1d1d1f',
   )
   write(
-    'Altitudes ArcGIS World Elevation 3D (Esri et partenaires), sans exagération. MétéoGIS.',
+    'Altitudes © Mapterhorn, sans exagération. MétéoGIS.',
     48,
     HEIGHT - 26,
     13,

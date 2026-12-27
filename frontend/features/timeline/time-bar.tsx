@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, type CSSProperties } from 'react'
-import { Pause, Play, StepBack, StepForward, Sunrise, Sunset } from 'lucide-react'
+import { Pause, Play, Sunrise, Sunset } from 'lucide-react'
 import { daylightPeriods } from '@/frontend/domain/astronomy'
 import {
   clockLabel,
@@ -23,17 +23,13 @@ export function TimeBar() {
 
   return (
     <section aria-label="Barre du temps" className="flex shrink-0 items-center gap-4 border-t border-line bg-window px-3 py-2 max-sm:flex-wrap max-sm:gap-y-2">
-      <div className="flex shrink-0 items-center">
-        <IconButton label="Heure précédente" icon={<StepBack />} onClick={() => timeline.step(-1)} disabled={!ready} />
-        <IconButton
-          label={playing ? 'Arrêter la lecture' : 'Lire heure par heure'}
-          icon={playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
-          onClick={timeline.togglePlay}
-          disabled={!ready}
-          className="mx-0.5 !size-9 rounded-full !text-ink [&_svg]:!size-5"
-        />
-        <IconButton label="Heure suivante" icon={<StepForward />} onClick={() => timeline.step(1)} disabled={!ready} />
-      </div>
+      <IconButton
+        label={playing ? 'Arrêter la lecture' : 'Lire heure par heure'}
+        icon={playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
+        onClick={timeline.togglePlay}
+        disabled={!ready}
+        className="!size-9 rounded-full !text-ink [&_svg]:!size-5"
+      />
 
       <div className="w-32 shrink-0 max-sm:flex-1">
         <p className="flex items-baseline gap-1.5">

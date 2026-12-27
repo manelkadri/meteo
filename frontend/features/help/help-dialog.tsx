@@ -2,8 +2,9 @@
 
 import type { ReactNode } from 'react'
 import { Dialog } from '@base-ui/react/dialog'
-import { X } from 'lucide-react'
+import { CircleHelp, X } from 'lucide-react'
 import { LAYERS, STACK_ORDER } from '@/frontend/domain/layers'
+import { Button } from '@/frontend/ui/button'
 import { PaletteBar } from '@/frontend/ui/palette-scale'
 
 const LINKS = [
@@ -23,9 +24,17 @@ function Topic({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-export function HelpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+/** The button and the window it opens. */
+export function HelpDialog() {
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root>
+      <Dialog.Trigger
+        render={<Button variant="plain" className="max-lg:px-1.5" />}
+        title="Sources, méthodes et limites"
+      >
+        <CircleHelp className="size-4" aria-hidden />
+        <span className="max-lg:sr-only">Aide</span>
+      </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/25" />
         <Dialog.Popup className="fixed left-1/2 top-1/2 z-50 flex max-h-[84vh] w-[600px] max-w-[94vw] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl bg-window shadow-menu outline-none">
@@ -93,8 +102,7 @@ export function HelpDialog({ open, onOpenChange }: { open: boolean; onOpenChange
 
             <Topic title="Relief et globe">
               <p>
-                Le relief vient de Mapterhorn sur la carte et d’ArcGIS World Elevation 3D sur le globe. À l’échelle × 1,
-                les altitudes sont réelles.
+                Le relief de la carte et du globe vient de Mapterhorn. À l’échelle × 1, les altitudes sont réelles.
               </p>
               <p>
                 Sur le globe, le soleil et la lune sont placés selon l’heure choisie. Les nuages suivent la couverture
@@ -103,17 +111,10 @@ export function HelpDialog({ open, onOpenChange }: { open: boolean; onOpenChange
               </p>
             </Topic>
 
-            <Topic title="Clavier">
-              <p>
-                Espace lance ou arrête la lecture. P et S passent à l’heure précédente ou suivante, M revient à maintenant.
-                1, 2 et 3 changent de vue. / place le curseur dans la recherche.
-              </p>
-            </Topic>
-
             <Topic title="Attributions">
               <p>
                 Données Open-Meteo et Météo-France (CC BY 4.0). Fonds de carte © IGN Géoplateforme et © contributeurs
-                OpenStreetMap. Relief © Mapterhorn et © Esri.
+                OpenStreetMap. Relief © Mapterhorn. Image de la lune : NASA.
               </p>
               <ul className="flex flex-wrap gap-x-4 gap-y-1">
                 {LINKS.map(({ label, href }) => (

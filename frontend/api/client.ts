@@ -39,8 +39,8 @@ function at({ lat, lng }: Coordinates) {
 }
 
 export const api = {
-  grid: ({ bounds, cols, rows, timeZone }: GridArea) =>
-    getJson<GridForecast>('/api/forecast/grid', { ...bounds, cols, rows, timeZone }),
+  grid: ({ bounds, level, timeZone }: GridArea) =>
+    getJson<GridForecast>('/api/forecast/grid', { ...bounds, level, timeZone }),
   point: (position: Coordinates) => getJson<PointForecast>('/api/forecast/point', at(position)),
   models: (position: Coordinates) => getJson<ModelsForecast>('/api/forecast/models', at(position)),
   airQuality: (position: Coordinates) => getJson<AirForecast>('/api/air-quality', at(position)),

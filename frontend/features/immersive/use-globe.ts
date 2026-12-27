@@ -8,9 +8,10 @@ import { setCursor } from '@/frontend/workspace/cursor-store'
 import { AutoRotation, GlobeCamera } from './globe/camera'
 import { CloudField } from './globe/clouds'
 import { createGlobe, loadCesium, type Globe } from './globe/create-globe'
-import { loadTerrain, pickGround } from './globe/ground'
+import { pickGround } from './globe/ground'
 import { createAtmosphere } from './globe/light'
 import { ProfileLine } from './globe/profile-line'
+import { loadTerrain } from './globe/terrain'
 
 export interface LoadedGlobe {
   globe: Globe
@@ -98,7 +99,7 @@ export function useGlobe({ container, start, ...events }: UseGlobeOptions) {
         }, ScreenSpaceEventType.MOUSE_MOVE)
 
         setLoaded(current)
-        loadTerrain(library).then(
+        loadTerrain(globe).then(
           (provider) => {
             if (!cancelled) setTerrain(provider)
           },

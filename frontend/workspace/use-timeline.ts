@@ -36,22 +36,14 @@ export function useTimeline(times: string[] | undefined, timeZone: string = DEFA
   const index = selected === null ? nowIndex : indexAtInstant(instants, selected)
   const ready = instants.length > 0
 
-  const step = useCallback(
-    (delta: number) => {
-      if (instants.length === 0) return
-      setSelected((current) => {
-        const from = indexAtInstant(instants, current ?? Date.now())
-        return instants[(from + delta + instants.length) % instants.length]
-      })
-    },
-    [instants],
-  )
-
+  // Starts again from the first hour after the last one.
   useEffect(() => {
-    if (!playing) return
-    const id = window.setInterval(() => step(1), STEP_MS)
+    if (!playing || instants.length === 0) return
+    const next = (current: number | null) =>
+      instants[(indexAtInstant(instants, current ?? Date.now()) + 1) % instants.length]
+    const id = window.setInterval(() => setSelected(next), STEP_MS)
     return () => window.clearInterval(id)
-  }, [playing, step])
+  }, [playing, instants])
 
   const selectInstant = useCallback((instant: number) => {
     setPlaying(false)
@@ -72,10 +64,6 @@ export function useTimeline(times: string[] | undefined, timeZone: string = DEFA
     time: times?.[index] ?? null,
     playing,
     togglePlay: () => setPlaying((current) => ready && !current),
-    step: (delta: number) => {
-      setPlaying(false)
-      step(delta)
-    },
     select: (target: number) => selectInstant(instants[target]),
     selectInstant,
     followNow: () => {

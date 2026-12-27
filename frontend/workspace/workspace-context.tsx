@@ -27,10 +27,9 @@ export interface SelectedPoint {
 /** Camera movement asked by the interface. A new object triggers a new movement. */
 export type Flight = { to: 'france' } | { to: 'place'; lng: number; lat: number; zoom: number }
 
-/** Image drawn by the active map engine: its canvases, bottom first, and who to credit. */
-export type MapCapture = () => { canvases: HTMLCanvasElement[]; credits: string }
+/** Image drawn by the active map engine: its canvases, bottom first. */
+export type MapCapture = () => HTMLCanvasElement[]
 
-export const DATA_CREDITS = 'Données Open-Meteo, Météo-France (CC BY 4.0)'
 const NOTICE_MS = 3200
 
 function useWorkspaceState() {
@@ -47,8 +46,6 @@ function useWorkspaceState() {
   const [terrainAltitude, setTerrainAltitude] = useState<number | null>(null)
 
   const [sidebar, setSidebar] = useState<boolean | null>(null)
-  const [inspector, setInspector] = useState(false)
-  const [helpOpen, setHelpOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const captureRef = useRef<MapCapture | null>(null)
 
@@ -87,7 +84,6 @@ function useWorkspaceState() {
   function selectPoint(next: SelectedPoint) {
     setPoint(next)
     setTerrainAltitude(null)
-    setInspector(true)
   }
 
   function changeMode(next: ViewMode) {
@@ -105,8 +101,8 @@ function useWorkspaceState() {
   }, [])
 
   async function exportImage() {
-    const capture = captureRef.current?.()
-    if (!capture) {
+    const canvases = captureRef.current?.()
+    if (!canvases) {
       setNotice('La carte n’est pas encore chargée.')
       return
     }
@@ -115,12 +111,7 @@ function useWorkspaceState() {
       ? `${dayLongLabel(time)}, ${clockLabel(time)} (heure de ${timeZoneCity(timeline.timeZone)})`
       : 'MétéoGIS'
     try {
-      await downloadMapImage(
-        capture.canvases,
-        caption,
-        capture.credits,
-        `meteogis-${time?.replace(/[:T]/g, '-') ?? 'carte'}.png`,
-      )
+      await downloadMapImage(canvases, caption, `meteogis-${time?.replace(/[:T]/g, '-') ?? 'carte'}.png`)
       setNotice('Image enregistrée dans les téléchargements.')
     } catch (error) {
       console.warn('Export de la carte', error)
@@ -136,7 +127,6 @@ function useWorkspaceState() {
     setHillshade(true)
     setSceneState(DEFAULT_IMMERSION)
     setPoint(null)
-    setInspector(false)
     setTimeZone(DEFAULT_TIME_ZONE)
     layers.reset()
     timeline.followNow()
@@ -176,24 +166,14 @@ function useWorkspaceState() {
       selectPoint(place)
       setFlight({ to: 'place', lng: place.lng, lat: place.lat, zoom: 8.5 })
     },
-    clearPoint: () => {
-      setPoint(null)
-      setInspector(false)
-    },
+    clearPoint: () => setPoint(null),
     terrainAltitude,
     setTerrainAltitude,
     analysisTab,
-    openAnalysis: (tab: AnalysisTab) => {
-      setAnalysisTab(tab)
-      setInspector(true)
-    },
+    setAnalysisTab,
 
     sidebar,
     setSidebar,
-    inspector,
-    setInspector,
-    helpOpen,
-    setHelpOpen,
     notice,
     notify: setNotice,
 

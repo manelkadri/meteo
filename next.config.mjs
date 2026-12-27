@@ -2,9 +2,6 @@
 const nextConfig = {
   // The badge would cover the playback buttons.
   devIndicators: false,
-  images: {
-    unoptimized: true,
-  },
   async headers() {
     return [
       {

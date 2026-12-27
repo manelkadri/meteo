@@ -112,7 +112,6 @@ export interface ModelsForecast {
   timeZone: string
   times: string[]
   models: ModelForecast[]
-  fetchedAt: number
 }
 
 // Environment ----------------------------------------------------------------
@@ -140,7 +139,6 @@ export interface AirForecast {
   timeZone: string
   times: string[]
   hourly: Partial<Record<AirVariable, HourlySeries>>
-  fetchedAt: number
 }
 
 export interface FloodForecast {
@@ -150,7 +148,6 @@ export interface FloodForecast {
   /** Highest member of the ensemble. */
   dischargeMax: HourlySeries
   unit: string
-  fetchedAt: number
 }
 
 // Places ---------------------------------------------------------------------

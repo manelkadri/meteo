@@ -1,11 +1,9 @@
 'use client'
 
-import type { ReactNode } from 'react'
-import { ChevronDown, Globe, Layers, Map, Mountain, PanelLeft, PanelRight, SquareStack, ChartSpline } from 'lucide-react'
-import { BasemapItems, LayerItems } from '@/frontend/features/menubar/menu-content'
+import { Download, Globe, Map, Mountain, PanelLeft } from 'lucide-react'
+import { HelpDialog } from '@/frontend/features/help/help-dialog'
 import { SearchField } from '@/frontend/features/search/search-field'
 import { Button, IconButton } from '@/frontend/ui/button'
-import { Menu } from '@/frontend/ui/menu'
 import { Segmented, type Segment } from '@/frontend/ui/segmented'
 import { useWorkspace, type ViewMode } from '@/frontend/workspace/workspace-context'
 
@@ -15,58 +13,41 @@ const VIEWS: Segment<ViewMode>[] = [
   { id: 'immersive', label: 'Globe', icon: <Globe aria-hidden /> },
 ]
 
-function PopUpButton({ label, icon, children }: { label: string; icon: ReactNode; children: ReactNode }) {
-  return (
-    <Menu
-      triggerClassName="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm text-ink-2 hover:bg-black/5 hover:text-ink data-popup-open:bg-black/10 [&_svg]:size-4"
-      trigger={
-        <>
-          {icon}
-          <span className="max-lg:sr-only">{label}</span>
-          <ChevronDown className="!size-3" aria-hidden />
-        </>
-      }
-    >
-      {children}
-    </Menu>
-  )
-}
-
 interface ToolbarProps {
   sidebarOpen: boolean
   onToggleSidebar: () => void
 }
 
+/** Actions on the whole window. What concerns a layer, the hour or a place is next to it, and only there. */
 export function Toolbar({ sidebarOpen, onToggleSidebar }: ToolbarProps) {
-  const { mode, changeMode, inspector, setInspector, openAnalysis } = useWorkspace()
+  const { mode, changeMode, exportImage } = useWorkspace()
   return (
-    <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line bg-window px-2">
+    <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-window px-2">
       <IconButton
-        label={sidebarOpen ? 'Masquer la barre latérale' : 'Afficher la barre latérale'}
+        label={sidebarOpen ? 'Masquer les couches' : 'Afficher les couches'}
         icon={<PanelLeft />}
         onClick={onToggleSidebar}
       />
-      <Segmented label="Vue" segments={VIEWS} value={mode} onChange={changeMode} className="shrink-0 max-sm:[&_svg]:hidden" />
-      <div className="flex items-center max-md:hidden">
-        <PopUpButton label="Fond de carte" icon={<SquareStack aria-hidden />}>
-          <BasemapItems />
-        </PopUpButton>
-        <PopUpButton label="Couches" icon={<Layers aria-hidden />}>
-          <LayerItems />
-        </PopUpButton>
-        <Button variant="plain" onClick={() => openAnalysis('models')} title="Comparer les modèles">
-          <ChartSpline className="size-4" aria-hidden />
-          <span className="max-lg:sr-only">Comparer les modèles</span>
-        </Button>
-      </div>
+      <h1 className="mr-3 flex items-center gap-1.5 text-sm font-semibold max-md:sr-only">
+        {/* eslint-disable-next-line @next/next/no-img-element -- local SVG */}
+        <img src="/icon.svg" alt="" className="size-4" />
+        MétéoGIS
+      </h1>
+      <Segmented
+        label="Vue"
+        segments={VIEWS}
+        value={mode}
+        onChange={changeMode}
+        className="shrink-0 max-sm:[&_svg]:hidden"
+      />
       <div className="flex min-w-0 flex-1 justify-end">
         <SearchField />
       </div>
-      <IconButton
-        label={inspector ? 'Masquer l’analyse' : 'Afficher l’analyse'}
-        icon={<PanelRight />}
-        onClick={() => setInspector(!inspector)}
-      />
-    </div>
+      <Button variant="plain" onClick={() => void exportImage()} title="Enregistrer la carte en image" className="max-lg:px-1.5">
+        <Download className="size-4" aria-hidden />
+        <span className="max-lg:sr-only">Exporter</span>
+      </Button>
+      <HelpDialog />
+    </header>
   )
 }
