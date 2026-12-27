@@ -257,7 +257,8 @@ Une action a un seul bouton, placé à côté de ce qu'elle change : les couches
 - **Nuages prévus.** La quantité vient de la prévision, la forme est calculée, l'altitude est schématique (1,4, 4,8 et 9 km sur le globe).
 - **Nuages vus de loin.** Ils sont relevés et épaissis : à l'échelle, ils feraient moins d'un pixel.
 - **Pluie et neige.** La couche Pluie compte toute l'eau tombée, neige fondue comprise. La couche Neige donne les centimètres frais de l'heure.
-- **Globe.** Il ne dessine que les nuages. Pendant la rotation automatique, la nouvelle zone n'est chargée qu'à l'arrêt. WebGL 2 est nécessaire.
+- **WebGL 2.** La carte et le globe en ont besoin. Si le message "La carte ne peut pas s'afficher" apparaît, activer l'accélération graphique dans les réglages du navigateur, puis le fermer et le rouvrir. Dans Chrome, la page `chrome://gpu` dit si WebGL est actif.
+- **Globe.** Il ne dessine que les nuages. Pendant la rotation automatique, la nouvelle zone n'est chargée qu'à l'arrêt.
 - **Crues et pollens.** Les niveaux de couleur sont indicatifs. Pour une alerte de crue, consulter Vigicrues.
 
 ## Pas encore fait

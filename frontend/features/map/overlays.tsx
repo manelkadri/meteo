@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { CalendarClock, Expand, House, Minus, Plus, Satellite, Shrink } from 'lucide-react'
 import { modelText } from '@/frontend/domain/models'
 import { HOUR_MS } from '@/frontend/domain/satellite'
@@ -105,6 +105,34 @@ function Origin({ observed, children }: { observed: boolean; children: ReactNode
 /** Centred place for loading and error messages. */
 export function MapNotice({ children }: { children: ReactNode }) {
   return <div className="absolute left-1/2 top-3 w-max max-w-80 -translate-x-1/2">{children}</div>
+}
+
+function supportsWebGL2() {
+  const context = document.createElement('canvas').getContext('webgl2')
+  // A page only gets a few of them: this one is given back at once.
+  context?.getExtension('WEBGL_lose_context')?.loseContext()
+  return context !== null
+}
+
+interface EngineFailureProps {
+  title: string
+  /** What to say when the browser is not to blame. */
+  message: string
+}
+
+/** The map or the globe did not start. Both need WebGL 2: when the browser refuses it, the user can act on it. */
+export function EngineFailure({ title, message }: EngineFailureProps) {
+  const [supported] = useState(supportsWebGL2)
+  return (
+    <Failure
+      title={title}
+      message={
+        supported
+          ? message
+          : 'Ce navigateur bloque WebGL 2, nécessaire à l’affichage. Activez l’accélération graphique dans ses réglages, puis fermez-le et rouvrez-le. Si cela ne suffit pas, mettez-le à jour ou essayez-en un autre.'
+      }
+    />
+  )
 }
 
 /**

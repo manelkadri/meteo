@@ -4,8 +4,15 @@ import { useEffect, useRef } from 'react'
 import type { TerrainProvider } from 'cesium'
 import { Axis3d, Earth, Route } from 'lucide-react'
 import { FRANCE_CENTER, FRANCE_ZOOM } from '@/frontend/domain/grid'
-import { ForecastStatus, MapControls, MapCredits, MapNotice, Origins } from '@/frontend/features/map/overlays'
-import { Failure, Loading } from '@/frontend/ui/feedback'
+import {
+  EngineFailure,
+  ForecastStatus,
+  MapControls,
+  MapCredits,
+  MapNotice,
+  Origins,
+} from '@/frontend/features/map/overlays'
+import { Loading } from '@/frontend/ui/feedback'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
 import { AstronomyPanel } from './astronomy-panel'
 import { addPin, sampleAltitudes, setBasemap, setReliefDetail, setTerrain } from './globe/ground'
@@ -68,9 +75,9 @@ export function ImmersiveView() {
 
       <MapNotice>
         {failed ? (
-          <Failure
+          <EngineFailure
             title="Le globe ne peut pas s’afficher"
-            message="L’affichage demande WebGL 2. La carte 2D et le relief restent disponibles."
+            message="Une erreur est survenue. La carte 2D et le relief restent disponibles."
           />
         ) : loaded || forecast.error ? (
           <ForecastStatus />

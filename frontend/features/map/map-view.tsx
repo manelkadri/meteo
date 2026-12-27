@@ -4,10 +4,10 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { FRANCE_BOUNDS } from '@/frontend/domain/grid'
 import type { LayerId } from '@/frontend/domain/layers'
-import { Failure, Loading } from '@/frontend/ui/feedback'
+import { Loading } from '@/frontend/ui/feedback'
 import { usePrefersReducedMotion } from '@/frontend/ui/use-media-query'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
-import { ForecastStatus, MapControls, MapCredits, MapNotice, Origins } from './overlays'
+import { EngineFailure, ForecastStatus, MapControls, MapCredits, MapNotice, Origins } from './overlays'
 import { Legend } from './legend'
 import { BASEMAP_IDS, HILLSHADE_LAYER, TERRAIN_SOURCE, basemapLayer } from './map-style'
 import { FIT_FRANCE, useMap, type LoadedMap } from './use-map'
@@ -59,9 +59,9 @@ function MapEngine({ onReset }: { onReset: () => void }) {
 
       <MapNotice>
         {failed ? (
-          <Failure
+          <EngineFailure
             title="La carte ne peut pas s’afficher"
-            message="L’affichage demande WebGL 2. Vérifiez que l’accélération graphique du navigateur est activée."
+            message="Une erreur est survenue au démarrage. Rechargez la page ou mettez le navigateur à jour."
           />
         ) : forecast.grid || forecast.error ? (
           <ForecastStatus />
