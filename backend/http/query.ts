@@ -28,6 +28,15 @@ export class Query {
     return value
   }
 
+  /** One of the known values, or `fallback` when the parameter is left out. */
+  choice<T extends string>(name: string, known: readonly T[], fallback: T): T {
+    const raw = this.params.get(name)
+    if (raw === null) return fallback
+    const value = known.find((item) => item === raw)
+    if (value === undefined) throw invalid(name)
+    return value
+  }
+
   timeZone(name: string): string {
     const value = this.text(name, 1, 64)
     try {

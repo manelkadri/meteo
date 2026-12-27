@@ -4,10 +4,11 @@ import { latitudeAt } from '@/frontend/domain/projection'
 /** Points added between two points of the grid: enough for round curves. */
 const STEPS = 8
 /** One line every so many units, from the closest lines to the most distant. */
-const INTERVALS = [1, 2, 4, 5, 10]
+const INTERVALS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000]
 /** More lines than this would hide the map. */
 const MAX_LINES = 12
 const LINE_WIDTH = 2.4
+const DASHES = [14, 9]
 const HALO = 'rgba(255, 255, 255, 0.75)'
 const FONT = '600 19px Inter, system-ui, sans-serif'
 /** Along a line, in pixels. */
@@ -22,7 +23,7 @@ export function drawIsolines(
   grid: WeatherGrid,
   field: Float32Array,
   timeIndex: number,
-  color: string,
+  { color, dashed }: { color: string; dashed?: boolean },
 ) {
   const { width, height } = context.canvas
   const cols = (grid.cols - 1) * STEPS + 1
@@ -57,10 +58,12 @@ export function drawIsolines(
   ] as const) {
     context.strokeStyle = style
     context.lineWidth = lineWidth
+    context.setLineDash(dashed ? DASHES : [])
     context.beginPath()
     for (const { points } of lines) points.forEach(([x, y], i) => (i ? context.lineTo(x, y) : context.moveTo(x, y)))
     context.stroke()
   }
+  context.setLineDash([])
 
   const taken: Point[] = []
   for (const { level, points } of lines) labelLine(context, String(Math.round(level)), points, color, taken)

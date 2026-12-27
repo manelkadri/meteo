@@ -1,4 +1,4 @@
-import type { TerrainProvider } from 'cesium'
+import type { TerrainData, TerrainProvider } from 'cesium'
 import { TERRAIN_TILES } from '@/frontend/domain/tiles'
 import type { Globe } from './create-globe'
 
@@ -12,6 +12,8 @@ const WORLD_ZOOM = 12
 const MAX_KEPT = 48
 /** Beyond this the globe asks again later, so that places already left behind do not queue up. */
 const MAX_DOWNLOADS = 12
+/** Metres. The highest step measured at a joint is about 100 m, and more where two levels of detail meet. */
+const MIN_SKIRT = 400
 
 interface Tile {
   zoom: number
@@ -26,7 +28,7 @@ export async function loadTerrain({ library, widget }: Globe): Promise<TerrainPr
   const tiles = new HeightTiles()
   if (!(await tiles.load(0, 0, 0))) throw new Error('Aucune donnée de relief')
 
-  return new library.CustomHeightmapTerrainProvider({
+  const provider = new library.CustomHeightmapTerrainProvider({
     width: POINTS,
     height: POINTS,
     tilingScheme: new library.WebMercatorTilingScheme(),
@@ -40,6 +42,21 @@ export async function loadTerrain({ library, widget }: Globe): Promise<TerrainPr
           if (!widget.isDestroyed()) widget.scene.requestRender()
         })
     },
+  })
+  const request = provider.requestTileGeometry.bind(provider)
+  provider.requestTileGeometry = (...tile) => request(...tile)?.then(deepenSkirt)
+  return provider
+}
+
+/**
+ * Cesium hides the joints between tiles behind a vertical skirt, one step of the grid deep. On a cliff that is too
+ * short: the dark sky shows through. There is no option for it, only this field, computed when the mesh is made.
+ */
+function deepenSkirt(data: TerrainData): TerrainData {
+  let skirt = 0
+  return Object.defineProperty(data, '_skirtHeight', {
+    get: () => skirt,
+    set: (metres: number) => (skirt = Math.max(metres, MIN_SKIRT)),
   })
 }
 
@@ -114,22 +131,24 @@ function resample({ zoom, x: tileX, y: tileY, heights }: Tile, x: number, y: num
   const left = (x - tileX * parts) * size
   const top = (y - tileY * parts) * size
   const step = size / (POINTS - 1)
-  // The value of a pixel is that of its centre.
-  const clamp = (position: number) => Math.min(PIXELS - 1, Math.max(0, position - 0.5))
+  /**
+   * The value of a pixel is that of its centre, so the edge of a tile is half a pixel further than the last one:
+   * the slope is carried on up to there. Neighbouring tiles then nearly meet, even on steep ground.
+   */
+  const before = (position: number) => Math.min(PIXELS - 2, Math.max(0, Math.floor(position)))
 
   const result = new Float32Array(POINTS * POINTS)
   for (let row = 0; row < POINTS; row++) {
-    const v = clamp(top + row * step)
-    const above = Math.floor(v) * PIXELS
-    const below = Math.ceil(v) * PIXELS
-    const down = v % 1
+    const v = top + row * step - 0.5
+    const above = before(v)
+    const down = v - above
     for (let column = 0; column < POINTS; column++) {
-      const u = clamp(left + column * step)
-      const west = Math.floor(u)
-      const east = Math.ceil(u)
-      const right = u % 1
-      const upper = heights[above + west] * (1 - right) + heights[above + east] * right
-      const lower = heights[below + west] * (1 - right) + heights[below + east] * right
+      const u = left + column * step - 0.5
+      const west = before(u)
+      const right = u - west
+      const corner = above * PIXELS + west
+      const upper = heights[corner] * (1 - right) + heights[corner + 1] * right
+      const lower = heights[corner + PIXELS] * (1 - right) + heights[corner + PIXELS + 1] * right
       result[row * POINTS + column] = upper * (1 - down) + lower * down
     }
   }

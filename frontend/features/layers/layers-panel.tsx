@@ -6,21 +6,28 @@ import { GripVertical } from 'lucide-react'
 import { useLocality } from '@/frontend/api/hooks'
 import { BASEMAPS } from '@/frontend/domain/basemaps'
 import { formatNumber } from '@/frontend/domain/format'
-import { meanOverGrid } from '@/frontend/domain/grid'
-import { GLOBE_LAYER_IDS, LAYERS, type LayerId } from '@/frontend/domain/layers'
+import { fieldAt, groupOf, meanOverGrid } from '@/frontend/domain/grid'
+import { GLOBE_LAYER_IDS, LAYERS, WIND_HEIGHTS, isWind, variableOf, type LayerId } from '@/frontend/domain/layers'
+import { modelText } from '@/frontend/domain/models'
 import { SceneSettings } from '@/frontend/features/immersive/scene-settings'
 import { Button } from '@/frontend/ui/button'
 import { PaletteBar } from '@/frontend/ui/palette-scale'
 import { PanelSection } from '@/frontend/ui/panel-section'
+import { Select } from '@/frontend/ui/select'
 import { Slider } from '@/frontend/ui/slider'
 import { Switch } from '@/frontend/ui/switch'
 import { usePrefersReducedMotion } from '@/frontend/ui/use-media-query'
 import { usePlaceHours } from '@/frontend/workspace/use-place-hours'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
-import type { GridVariable } from '@/shared/forecast'
+import { AUTO_MODEL, MODEL_CHOICES } from '@/shared/forecast'
 import { ExaggerationSlider } from './exaggeration-slider'
 
-const ROW_HEIGHT = 30
+const ROW_HEIGHT = 26
+
+const MODEL_OPTIONS = MODEL_CHOICES.map((id) => {
+  const { name, source } = modelText(id)
+  return { id, name: id === AUTO_MODEL ? name : `${name} (${source})` }
+})
 
 export function LayersPanel() {
   const { mode, reset } = useWorkspace()
@@ -28,6 +35,7 @@ export function LayersPanel() {
     <>
       <LayerList />
       <LayerSettings />
+      <ModelPicker />
       {mode === '3d' && <ReliefSettings />}
       {mode === 'immersive' && <SceneSettings />}
       <BasemapPicker />
@@ -45,20 +53,19 @@ export function LayersPanel() {
  * without a place. `source` says which.
  */
 function useLayerValues() {
-  const { point, pointForecast, forecast, timeline } = useWorkspace()
+  const { point, pointForecast, forecast, timeline, layers } = useWorkspace()
   const locality = useLocality(point)
   const place = point && pointForecast.data
   const { index } = usePlaceHours(place?.times ?? [], place?.timeZone ?? timeline.timeZone)
-  if (place) {
-    return {
-      source: point.name ?? locality.data?.name ?? 'Point choisi',
-      valueOf: (variable: GridVariable) => place.hourly[variable]?.[index],
-    }
-  }
-  const { grid } = forecast
   return {
-    source: 'Moyenne de la zone',
-    valueOf: (variable: GridVariable) => grid && meanOverGrid(grid, variable, timeline.index),
+    source: place ? (point.name ?? locality.data?.name ?? 'Point choisi') : 'Moyenne de la zone',
+    valueOf(id: LayerId): number | null | undefined {
+      const variable = variableOf(id, layers.windHeight)
+      if (!variable) return null
+      if (place) return place.hourly[variable]?.[index]
+      const field = fieldAt(forecast.grids, variable, timeline.time)
+      return field && meanOverGrid(field)
+    },
   }
 }
 
@@ -79,7 +86,7 @@ function LayerList() {
       <PanelSection title="Nuages" aside={source}>
         <ul className="-mx-1.5">
           {GLOBE_LAYER_IDS.map((id) => (
-            <LayerRow key={id} id={id} value={valueOf(LAYERS[id].variable)} />
+            <LayerRow key={id} id={id} value={valueOf(id)} />
           ))}
         </ul>
         <p className="mt-1.5 text-2xs text-ink-3">
@@ -100,7 +107,7 @@ function LayerList() {
           <LayerRow
             key={layer.id}
             id={layer.id}
-            value={valueOf(LAYERS[layer.id].variable)}
+            value={valueOf(layer.id)}
             handle={
               <button
                 type="button"
@@ -131,7 +138,7 @@ function LayerList() {
 
 function LayerRow({ id, value, handle }: { id: LayerId; value?: number | null; handle?: ReactNode }) {
   const { layers } = useWorkspace()
-  const { name, format, stops, domain, drawing } = LAYERS[id]
+  const { name, format } = LAYERS[id]
   const visible = layers.items.some((layer) => layer.id === id && layer.visible)
   const selected = layers.selectedId === id
   return (
@@ -156,7 +163,7 @@ function LayerRow({ id, value, handle }: { id: LayerId; value?: number | null; h
         onClick={() => layers.select(id)}
         className="ml-1 flex h-full min-w-0 flex-1 items-center gap-2 text-left"
       >
-        <PaletteBar stops={stops} domain={domain} drawing={drawing} className="h-3 w-5 shrink-0" />
+        <PaletteBar palette={LAYERS[id]} className="h-3 w-5 shrink-0" />
         <span className={clsx('min-w-0 flex-1 truncate', !visible && 'text-ink-2')}>{name}</span>
         <span className="shrink-0 text-xs tabular-nums text-ink-2">{value != null && format(value)}</span>
       </button>
@@ -170,11 +177,18 @@ function LayerSettings() {
   const layer = layers.items.find((item) => item.id === layers.selectedId)
   if (!layer || (mode === 'immersive' && !GLOBE_LAYER_IDS.includes(layer.id))) return null
   const { name, summary } = LAYERS[layer.id]
-  const { wind, setWind } = layers
+  const { wind, setWind, windHeight, setWindHeight } = layers
   return (
     <PanelSection title={name}>
       <p className="mb-2.5 text-xs text-ink-2">{summary}</p>
+      {layer.visible && <MissingData id={layer.id} />}
       <div className="space-y-2">
+        {isWind(layer.id) && (
+          <label className="flex items-center justify-between gap-2 text-xs text-ink-2">
+            Hauteur
+            <Select label="Hauteur du vent" options={WIND_HEIGHTS} value={windHeight} onChange={setWindHeight} className="text-ink" />
+          </label>
+        )}
         <Slider
           label="Opacité"
           min={0}
@@ -209,12 +223,37 @@ function LayerSettings() {
             />
             {reducedMotion && (
               <p className="text-2xs text-ink-3">
-                Votre système demande de réduire les animations : le vent animé n’est pas dessiné. Utilisez « Vent à 10 m ».
+                Votre système demande de réduire les animations : le vent animé n’est pas dessiné. Utilisez « Vent ».
               </p>
             )}
           </>
         )}
       </div>
+    </PanelSection>
+  )
+}
+
+/** Why a layer that is checked shows nothing. */
+function MissingData({ id }: { id: LayerId }) {
+  const { layers, forecast, model, flashes } = useWorkspace()
+  const variable = variableOf(id, layers.windHeight)
+  let reason: string | null = null
+  if (variable) {
+    const grid = forecast.grids[groupOf(variable)]
+    if (grid && !grid.values[variable]) reason = `Le modèle ${modelText(model).name} ne donne pas cette information. Choisissez-en un autre.`
+  } else if (flashes.state === 'none') {
+    reason = 'Le satellite ne voit pas les heures à venir, ni l’Amérique et l’Asie. Pour la suite, cochez « Risque d’orage ».'
+  }
+  return reason && <p className="mb-2.5 text-xs text-warning">{reason}</p>
+}
+
+/** Model of the map and of the analysis of a place. */
+function ModelPicker() {
+  const { model, setModel } = useWorkspace()
+  return (
+    <PanelSection title="Modèle de prévision">
+      <Select label="Modèle de prévision" options={MODEL_OPTIONS} value={model} onChange={setModel} className="w-full" />
+      <p className="mt-1.5 text-2xs text-ink-3">{modelText(model).origin}</p>
     </PanelSection>
   )
 }

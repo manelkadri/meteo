@@ -99,6 +99,22 @@ export const dayShortLabel = dayFormatter({ weekday: 'short', day: 'numeric', mo
 /** "Sam. 26" */
 export const dayTinyLabel = dayFormatter({ weekday: 'short', day: 'numeric' })
 
+/** Days and hours to write under a narrow chart. The longer the period, the fewer the hours. */
+export function timeAxis(times: string[]) {
+  const long = times.length > 96
+  return {
+    days: times.flatMap((iso, index) =>
+      index === 0 || dayOf(iso) !== dayOf(times[index - 1])
+        ? [{ index, label: long ? dayTinyLabel(iso) : dayShortLabel(iso) }]
+        : [],
+    ),
+    hours: times.flatMap((iso, index) => {
+      const hour = hourOf(iso)
+      return hour === 12 || (!long && (hour === 6 || hour === 18)) ? [{ index, hour }] : []
+    }),
+  }
+}
+
 /** "Aujourd’hui", "Demain" or the short date. */
 export function relativeDayLabel(iso: string, timeZone: string, now: Date): string {
   const p = zonedParts(now, timeZone)
@@ -117,6 +133,13 @@ export function formatClock(date: Date | null | undefined, timeZone: string): st
     clockFormatters.set(timeZone, formatter)
   }
   return formatter.format(date)
+}
+
+/** An instant as "lun. 28 déc., 14:00" in the given zone. */
+export function formatMoment(instant: number, timeZone: string): string {
+  const date = new Date(instant)
+  const day = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone }).format(date)
+  return `${day}, ${formatClock(date, timeZone)}`
 }
 
 /** Index of the last instant that is not after `target` (0 when all are after). */

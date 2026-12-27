@@ -4,21 +4,26 @@ import type { ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { useAirForecast, useLocality, useModelsForecast, useRetryFailed } from '@/frontend/api/hooks'
 import { eaqiLevel } from '@/frontend/domain/environment'
-import { cardinal, formatCoordinates, formatNumber, formatQuantity } from '@/frontend/domain/format'
+import { cardinal, formatCoordinates, formatNumber, formatQuantity, NO_VALUE } from '@/frontend/domain/format'
+import { LAYERS } from '@/frontend/domain/layers'
+import { modelText } from '@/frontend/domain/models'
 import { clockLabel, dayShortLabel, timeZoneCity } from '@/frontend/domain/time'
 import { IconButton } from '@/frontend/ui/button'
 import { Failure, Loading } from '@/frontend/ui/feedback'
 import { Segmented, type Segment } from '@/frontend/ui/segmented'
-import { useWorkspace, type AnalysisTab, type SelectedPoint } from '@/frontend/workspace/workspace-context'
-import type { PointForecast } from '@/shared/forecast'
+import type { SelectedPoint } from '@/frontend/domain/saved-view'
+import { useWorkspace, type AnalysisTab } from '@/frontend/workspace/workspace-context'
+import { AUTO_MODEL, type PointForecast } from '@/shared/forecast'
 import { EnvironmentTab } from './environment-tab'
 import { HourlyChart } from './hourly-chart'
 import { ModelsChart } from './models-chart'
+import { NightTab } from './night-tab'
 import { usePlaceHours } from '@/frontend/workspace/use-place-hours'
 import { VerticalSection } from './vertical-section'
 
 const TABS: Segment<AnalysisTab>[] = [
   { id: 'hourly', label: 'Heures' },
+  { id: 'night', label: 'Nuit' },
   { id: 'vertical', label: 'Altitude' },
   { id: 'models', label: 'Modèles' },
   { id: 'environment', label: 'Environnement' },
@@ -37,7 +42,6 @@ export function Inspector({ point }: { point: SelectedPoint }) {
     : locality.isLoading
       ? null
       : 'Hors des communes connues'
-  const needsForecast = analysisTab === 'hourly' || analysisTab === 'vertical'
 
   return (
     <aside
@@ -80,8 +84,9 @@ export function Inspector({ point }: { point: SelectedPoint }) {
           className="my-4"
         />
 
-        {needsForecast && forecast && analysisTab === 'hourly' && <HourlyChart forecast={forecast} />}
-        {needsForecast && forecast && analysisTab === 'vertical' && <VerticalSection forecast={forecast} />}
+        {forecast && analysisTab === 'hourly' && <HourlyChart forecast={forecast} />}
+        {forecast && analysisTab === 'night' && <NightTab forecast={forecast} />}
+        {forecast && analysisTab === 'vertical' && <VerticalSection forecast={forecast} />}
         {analysisTab === 'models' && <ModelsTab point={point} />}
         {analysisTab === 'environment' && <EnvironmentTab point={point} forecast={forecast} />}
       </div>
@@ -111,6 +116,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 /** Weather of the selected hour. */
 function Conditions({ point, forecast }: { point: SelectedPoint; forecast: PointForecast }) {
   const { times, hourly, timeZone } = forecast
+  const { model } = useWorkspace()
   const { index } = usePlaceHours(times, timeZone)
   const time = times[index]
   const { data: air } = useAirForecast(point)
@@ -118,6 +124,7 @@ function Conditions({ point, forecast }: { point: SelectedPoint; forecast: Point
   const airAt = (name: keyof NonNullable<typeof air>['hourly']) => air?.hourly[name]?.[airHours.index]
   const aqi = airAt('european_aqi')
   const snowDepth = hourly.snow_depth?.[index]
+  const visibility = hourly.visibility?.[index]
 
   return (
     <section aria-label="Conditions à l’heure choisie">
@@ -131,7 +138,10 @@ function Conditions({ point, forecast }: { point: SelectedPoint; forecast: Point
           Heure de {timeZoneCity(timeZone)}
         </p>
       </div>
-      <p className="mb-2 text-ink-2">Ressenti {formatQuantity(hourly.apparent_temperature?.[index], '°C', 1)}</p>
+      <p className="mb-2 flex justify-between text-ink-2">
+        <span>Ressenti {formatQuantity(hourly.apparent_temperature?.[index], '°C', 1)}</span>
+        {model !== AUTO_MODEL && <span className="text-xs">Modèle {modelText(model).name}</span>}
+      </p>
 
       <dl className="grid grid-cols-2 gap-x-6">
         <Row label="Vent">
@@ -150,7 +160,11 @@ function Conditions({ point, forecast }: { point: SelectedPoint; forecast: Point
           {formatNumber(aqi)} {aqi != null && <span className="text-ink-2">{eaqiLevel(aqi)?.label.toLowerCase()}</span>}
         </Row>
         <Row label="Indice UV">{formatNumber(airAt('uv_index'), 1)}</Row>
-        <Row label="PM2,5">{formatQuantity(airAt('pm2_5'), 'µg/m³', 1)}</Row>
+        <Row label="Visibilité">{visibility == null ? NO_VALUE : LAYERS.visibility.format(visibility)}</Row>
+        <Row label="0 °C à">{formatQuantity(hourly.freezing_level_height?.[index], 'm')}</Row>
+        <Row label="Orage">
+          <span title="Énergie que l’air peut donner à un orage (CAPE)">{formatQuantity(hourly.cape?.[index], 'J/kg')}</span>
+        </Row>
         <Row label="Pollens">
           <PollenSummary
             values={[

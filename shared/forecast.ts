@@ -2,27 +2,63 @@ import type { BBox } from './grid'
 
 /** Contracts of the internal API: what `backend/` returns and what `frontend/` receives. */
 
-export const FORECAST_DAYS = 3
+export const FORECAST_DAYS = 7
 
 export type HourlySeries = (number | null)[]
 
-// Grid -----------------------------------------------------------------------
+// Models ---------------------------------------------------------------------
 
-/** Ten at most: beyond, the source counts each point as several calls. */
-export const GRID_VARIABLES = [
-  'temperature_2m',
-  'relative_humidity_2m',
-  'precipitation',
-  'snowfall',
-  'cloud_cover_low',
-  'cloud_cover_mid',
-  'cloud_cover_high',
-  'wind_speed_10m',
-  'wind_direction_10m',
-  'pressure_msl',
+/** Identifiers checked against Open-Meteo. Each joins the fine and the global versions of one weather service. */
+export const FORECAST_MODELS = [
+  { id: 'meteofrance_seamless', name: 'AROME et ARPEGE', origin: 'Météo-France, 1,5 à 25 km, 4 jours' },
+  { id: 'icon_seamless', name: 'ICON', origin: 'DWD, Allemagne, 2 à 11 km, 7 jours' },
+  { id: 'ecmwf_ifs025', name: 'IFS', origin: 'ECMWF, Europe, 25 km, 7 jours' },
+  { id: 'gfs_seamless', name: 'GFS', origin: 'NOAA, États-Unis, 13 à 25 km, 7 jours' },
 ] as const
 
-export type GridVariable = (typeof GRID_VARIABLES)[number]
+export type ModelId = (typeof FORECAST_MODELS)[number]['id']
+
+/** The source takes the best model of each place. */
+export const AUTO_MODEL = 'best_match'
+
+/** Model of the map and of the analysis of a place. */
+export type ModelChoice = typeof AUTO_MODEL | ModelId
+
+export const MODEL_CHOICES: ModelChoice[] = [AUTO_MODEL, ...FORECAST_MODELS.map(({ id }) => id)]
+
+// Grid -----------------------------------------------------------------------
+
+/** Pressure levels (hPa) at which the map can show the wind. */
+export const WIND_LEVELS = [925, 850, 700, 500, 300] as const
+
+type WindLevelVariable = `wind_${'speed' | 'direction'}_${(typeof WIND_LEVELS)[number]}hPa`
+
+/**
+ * Variables asked together. Ten at most in a group: beyond, the source counts each point as several calls. Only the
+ * first group is always loaded, the others wait for a layer that needs them.
+ */
+export const GRID_GROUPS = {
+  base: [
+    'temperature_2m',
+    'relative_humidity_2m',
+    'precipitation',
+    'snowfall',
+    'cloud_cover_low',
+    'cloud_cover_mid',
+    'cloud_cover_high',
+    'wind_speed_10m',
+    'wind_direction_10m',
+    'pressure_msl',
+  ],
+  hazards: ['wind_gusts_10m', 'wind_direction_10m', 'freezing_level_height', 'visibility', 'cape'],
+  upperWind: WIND_LEVELS.flatMap((level): WindLevelVariable[] => [
+    `wind_speed_${level}hPa`,
+    `wind_direction_${level}hPa`,
+  ]),
+} as const
+
+export type GridGroup = keyof typeof GRID_GROUPS
+export type GridVariable = (typeof GRID_GROUPS)[GridGroup][number]
 
 export interface GridForecast {
   bounds: BBox
@@ -30,8 +66,11 @@ export interface GridForecast {
   rows: number
   timeZone: string
   times: string[]
-  /** Flat arrays indexed as `time * cells + cell`, cells ordered north to south, west to east. */
-  values: Record<GridVariable, HourlySeries>
+  /**
+   * Flat arrays indexed as `time * cells + cell`, cells ordered north to south, west to east. A variable that the
+   * model does not give is left out.
+   */
+  values: Partial<Record<GridVariable, HourlySeries>>
   fetchedAt: number
 }
 
@@ -56,6 +95,12 @@ export const SURFACE_VARIABLES = [
   'wind_speed_10m',
   'wind_gusts_10m',
   'wind_direction_10m',
+  /** Metres. */
+  'visibility',
+  /** Altitude of the 0 °C, in metres. */
+  'freezing_level_height',
+  /** Energy available for storms, in J/kg. */
+  'cape',
 ] as const
 
 /** Pressure levels in hPa, surface first. */
@@ -84,17 +129,7 @@ export interface PointForecast {
   hourly: Partial<Record<PointVariable, HourlySeries>>
 }
 
-// Models ---------------------------------------------------------------------
-
-/** Identifiers checked against Open-Meteo. */
-export const FORECAST_MODELS = [
-  { id: 'arome_france_hd', name: 'AROME HD', origin: 'Météo-France, 1,5 km' },
-  { id: 'arome_france', name: 'AROME', origin: 'Météo-France, 2,5 km' },
-  { id: 'icon_d2', name: 'ICON-D2', origin: 'DWD, 2 km' },
-  { id: 'ecmwf_ifs025', name: 'ECMWF IFS', origin: 'CEPMMT, 25 km' },
-] as const
-
-export type ModelId = (typeof FORECAST_MODELS)[number]['id']
+// Comparison of the models ---------------------------------------------------
 
 export const MODEL_VARIABLES = [
   'temperature_2m',

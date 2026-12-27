@@ -37,16 +37,24 @@ export async function sampleAltitudes(
   return sampled.map(({ height }) => (Number.isFinite(height) ? height : null))
 }
 
+export interface GroundPlace extends LngLat {
+  /** Height of the relief as it is drawn, in metres: it includes the vertical exaggeration. */
+  height: number
+  /** Metres from the camera. */
+  distance: number
+}
+
 /** Place under a pixel: on the relief if it is loaded, otherwise on the ellipsoid. Null in the sky. */
-export function pickGround({ library, widget }: Globe, pixel: Cartesian2): (LngLat & { distance: number }) | null {
+export function pickGround({ library, widget }: Globe, pixel: Cartesian2): GroundPlace | null {
   const { scene, camera } = widget
   const ray = camera.getPickRay(pixel)
   const hit = (ray && scene.globe.pick(ray, scene)) ?? camera.pickEllipsoid(pixel, scene.globe.ellipsoid)
   if (!hit) return null
-  const { longitude, latitude } = library.Cartographic.fromCartesian(hit)
+  const { longitude, latitude, height } = library.Cartographic.fromCartesian(hit)
   return {
     lng: library.Math.toDegrees(longitude),
     lat: library.Math.toDegrees(latitude),
+    height,
     distance: library.Cartesian3.distance(camera.positionWC, hit),
   }
 }

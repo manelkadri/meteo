@@ -7,7 +7,7 @@ import type { LayerId } from '@/frontend/domain/layers'
 import { Failure, Loading } from '@/frontend/ui/feedback'
 import { usePrefersReducedMotion } from '@/frontend/ui/use-media-query'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
-import { CloudOrigin, ForecastFailure, MapControls, MapCredits, MapNotice } from './overlays'
+import { ForecastStatus, MapControls, MapCredits, MapNotice, Origins } from './overlays'
 import { Legend } from './legend'
 import { BASEMAP_IDS, HILLSHADE_LAYER, TERRAIN_SOURCE, basemapLayer } from './map-style'
 import { FIT_FRANCE, useMap, type LoadedMap } from './use-map'
@@ -53,7 +53,7 @@ function MapEngine({ onReset }: { onReset: () => void }) {
       <div ref={container} role="region" aria-label="Carte météo" className="size-full bg-[#dfe8ee]" />
 
       <MapControls onZoomIn={() => loaded?.map.zoomIn()} onZoomOut={() => loaded?.map.zoomOut()} />
-      <CloudOrigin />
+      <Origins />
       <Legend />
       <MapCredits />
 
@@ -63,14 +63,12 @@ function MapEngine({ onReset }: { onReset: () => void }) {
             title="La carte ne peut pas s’afficher"
             message="L’affichage demande WebGL 2. Vérifiez que l’accélération graphique du navigateur est activée."
           />
-        ) : forecast.error ? (
-          <ForecastFailure />
+        ) : forecast.grid || forecast.error ? (
+          <ForecastStatus />
         ) : (
-          !forecast.grid && (
-            <div className="rounded-lg bg-surface/95 px-3 shadow-float [&_p]:py-2">
-              <Loading>Chargement des prévisions</Loading>
-            </div>
-          )
+          <div className="rounded-lg bg-surface/95 px-3 shadow-float [&_p]:py-2">
+            <Loading>Chargement des prévisions</Loading>
+          </div>
         )}
       </MapNotice>
     </div>
@@ -134,8 +132,11 @@ function useFlight(loaded: LoadedMap | null) {
     if (!loaded || !flight) return
     if (flight.to === 'france') {
       loaded.map.fitBounds(FRANCE_BOUNDS, { ...FIT_FRANCE, bearing: 0, pitch: pitch(), duration: 800 })
-    } else {
+    } else if (flight.to === 'place') {
       loaded.map.flyTo({ center: [flight.lng, flight.lat], zoom: flight.zoom, duration: 1300 })
+    } else {
+      const { center, zoom, pitch: tilt, bearing } = flight.camera
+      loaded.map.flyTo({ center, zoom, pitch: tilt, bearing, duration: 1300 })
     }
   }, [loaded, flight])
 }
@@ -154,8 +155,9 @@ function usePin(loaded: LoadedMap | null) {
 }
 
 function useWeather(loaded: LoadedMap | null) {
-  const { forecast, timeline, layers, observed } = useWorkspace()
-  const { grid } = forecast
+  const { forecast, timeline, layers, wind, observed, flashes } = useWorkspace()
+  const { grids } = forecast
+  const { time } = timeline
   const { items } = layers
   const weather = loaded?.weather
 
@@ -163,19 +165,18 @@ function useWeather(loaded: LoadedMap | null) {
   const visibleKey = items.flatMap((layer) => (layer.visible ? layer.id : [])).join()
   const visible = useMemo(() => new Set(visibleKey.split(',')) as Set<LayerId>, [visibleKey])
   useEffect(() => {
-    if (grid) weather?.drawData(grid, timeline.index, visible)
-  }, [weather, grid, timeline.index, visible])
-  useEffect(() => {
-    if (grid) weather?.applyStack(items)
-  }, [weather, grid, items])
-  useEffect(() => weather?.setObservedSky(observed.sky), [weather, observed.sky])
+    if (grids.base) weather?.drawData({ grids, time, wind, flashes: flashes.data }, visible)
+  }, [weather, grids, time, wind, flashes.data, visible])
+  useEffect(() => weather?.applyStack(items), [weather, items])
+  useEffect(() => weather?.setObservedSky(observed.data), [weather, observed.data])
 }
 
 function useWind(loaded: LoadedMap | null) {
-  const { forecast, timeline, layers } = useWorkspace()
+  const { wind, timeline, layers } = useWorkspace()
   const reducedMotion = usePrefersReducedMotion()
   const { speed, density } = layers.wind
+  const timeIndex = timeline.time === null ? -1 : (wind?.grid.times.indexOf(timeline.time) ?? -1)
   useEffect(() => {
-    loaded?.weather.setWind({ grid: forecast.grid, timeIndex: timeline.index, running: !reducedMotion, speed, density })
-  }, [loaded, forecast.grid, timeline.index, reducedMotion, speed, density])
+    loaded?.weather.setWind({ wind, timeIndex, running: !reducedMotion, speed, density })
+  }, [loaded, wind, timeIndex, reducedMotion, speed, density])
 }

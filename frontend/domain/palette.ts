@@ -1,4 +1,4 @@
-import type { ColorStop } from './layers'
+import type { ColorStop, LayerDrawing } from './layers'
 
 export type Rgba = [number, number, number, number]
 
@@ -47,11 +47,30 @@ export function positionIn([min, max]: [number, number], value: number): number 
   return Math.max(0, Math.min(1, (value - min) / (max - min)))
 }
 
-export type SymbolDrawing = 'dots' | 'streaks' | 'flakes'
+const SYMBOLS = ['dots', 'streaks', 'flakes', 'chevrons', 'mist', 'bolts'] as const satisfies LayerDrawing[]
+export type SymbolDrawing = (typeof SYMBOLS)[number]
+
+export function isSymbol(drawing: LayerDrawing): drawing is SymbolDrawing {
+  return (SYMBOLS as readonly LayerDrawing[]).includes(drawing)
+}
+
+/** From a barely visible symbol to the largest. Nothing below `threshold`. */
+const growing = (position: number, threshold: number) => (position < threshold ? 0 : 0.4 + 0.6 * Math.sqrt(position))
 
 /** Size of the symbol drawn for a value, from 0 (none) to 1. The map and its legend share it. */
 export function symbolSize(symbol: SymbolDrawing, position: number): number {
-  if (symbol === 'dots') return position
-  // Light rain and light snow already show. Below 0.1 mm/h of rain there is nothing to see.
-  return position < 0.0125 ? 0 : 0.4 + 0.6 * Math.sqrt(position)
+  switch (symbol) {
+    case 'dots':
+      return position
+    case 'chevrons':
+      return Math.sqrt(position)
+    // The less one sees, the larger.
+    case 'mist':
+      return growing(1 - position, 0.01)
+    case 'bolts':
+      return growing(position, 0.025)
+    // Light rain and light snow already show. Below 0.1 mm/h of rain there is nothing to see.
+    default:
+      return growing(position, 0.0125)
+  }
 }

@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 import type { TerrainProvider } from 'cesium'
 import { Axis3d, Earth, Route } from 'lucide-react'
 import { FRANCE_CENTER, FRANCE_ZOOM } from '@/frontend/domain/grid'
-import { CloudOrigin, ForecastFailure, MapControls, MapCredits, MapNotice } from '@/frontend/features/map/overlays'
+import { ForecastStatus, MapControls, MapCredits, MapNotice, Origins } from '@/frontend/features/map/overlays'
 import { Failure, Loading } from '@/frontend/ui/feedback'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
 import { AstronomyPanel } from './astronomy-panel'
@@ -62,7 +62,7 @@ export function ImmersiveView() {
           { label: 'Profil topographique', icon: <Route />, pressed: profile.active, onClick: profile.toggle },
         ]}
       />
-      <CloudOrigin />
+      <Origins />
       {profile.active ? <ProfilePanel tool={profile} /> : <AstronomyPanel />}
       <MapCredits />
 
@@ -72,14 +72,12 @@ export function ImmersiveView() {
             title="Le globe ne peut pas s’afficher"
             message="L’affichage demande WebGL 2. La carte 2D et le relief restent disponibles."
           />
-        ) : forecast.error ? (
-          <ForecastFailure />
+        ) : loaded || forecast.error ? (
+          <ForecastStatus />
         ) : (
-          !loaded && (
-            <div className="rounded-lg bg-surface/95 px-3 shadow-float [&_p]:py-2">
-              <Loading>Chargement du globe</Loading>
-            </div>
-          )
+          <div className="rounded-lg bg-surface/95 px-3 shadow-float [&_p]:py-2">
+            <Loading>Chargement du globe</Loading>
+          </div>
         )}
       </MapNotice>
     </div>
@@ -124,7 +122,7 @@ function useSky(loaded: LoadedGlobe | null) {
 function useClouds(loaded: LoadedGlobe | null) {
   const { forecast, observed, timeline, layers, scene, exaggeration, astronomy, astronomyPlace } = useWorkspace()
   const { grid } = forecast
-  const { sky } = observed
+  const { data: sky } = observed
   const { items } = layers
   const { index } = timeline
   const { clouds: settings, quality, lighting } = scene
@@ -147,7 +145,11 @@ function useFlight(loaded: LoadedGlobe | null) {
   useEffect(() => {
     if (!loaded || !flight) return
     if (flight.to === 'france') loaded.camera.show(FRANCE_CENTER, { zoom: FRANCE_ZOOM })
-    else loaded.camera.show(flight, { zoom: flight.zoom, seconds: 2 })
+    else if (flight.to === 'place') loaded.camera.show(flight, { zoom: flight.zoom, seconds: 2 })
+    else {
+      const { center, height, range, pitch, bearing } = flight.camera
+      loaded.camera.show({ ...center, height }, { range, pitch, heading: bearing })
+    }
   }, [loaded, flight])
 }
 

@@ -1,17 +1,22 @@
 import type { GridVariable } from '@/shared/forecast'
-import { formatNumber } from './format'
+import { formatNumber, formatQuantity } from './format'
 
 export type LayerId =
   | 'temperature'
   | 'wind'
   | 'wind-particles'
+  | 'gusts'
   | 'clouds-low'
   | 'clouds-mid'
   | 'clouds-high'
   | 'rain'
   | 'snow'
+  | 'storm-risk'
+  | 'lightning'
+  | 'visibility'
   | 'humidity'
   | 'pressure'
+  | 'freezing-level'
 
 export interface ColorStop {
   value: number
@@ -33,16 +38,34 @@ function stop(value: number, hex: string, alpha = 1): ColorStop {
  * Each kind of layer is drawn its own way, so that several can be read one on top of the other:
  * only the temperature fills the map with colours.
  */
-export type LayerDrawing = 'fill' | 'clouds' | 'dots' | 'streaks' | 'flakes' | 'isolines' | 'arrows' | 'trails'
+export type LayerDrawing =
+  | 'fill'
+  | 'clouds'
+  | 'dots'
+  | 'streaks'
+  | 'flakes'
+  | 'chevrons'
+  | 'mist'
+  | 'bolts'
+  | 'isolines'
+  | 'arrows'
+  | 'trails'
 
 export interface LayerDef {
   id: LayerId
   name: string
   drawing: LayerDrawing
-  variable: GridVariable
+  /** Null for what is only observed. The layers of wind follow the chosen height: see `variableOf`. */
+  variable: GridVariable | null
   unit: string
   domain: [number, number]
   ticks: number[]
+  /** Writes a graduation in `unit`, when the data is in another one. */
+  formatTick?: (value: number) => string
+  /** Dashed lines, to tell two layers of lines apart. */
+  dashed?: boolean
+  /** Outline of the symbols, when the usual white one would not show them on a light map. */
+  edge?: string
   stops: ColorStop[]
   format: (value: number) => string
   defaultVisible: boolean
@@ -82,6 +105,18 @@ const PRESSURE_STOPS: ColorStop[] = [stop(960, '#5b2a6e'), stop(1050, '#5b2a6e')
 
 const HUMIDITY_STOPS: ColorStop[] = [stop(40, '#2b8a86'), stop(70, '#0f6b72'), stop(100, '#064650')]
 
+const FREEZING_STOPS: ColorStop[] = [stop(0, '#0a4fa3'), stop(5000, '#0a4fa3')]
+
+/** From a gust that shakes the trees to one that uproots them. */
+const GUST_STOPS: ColorStop[] = [stop(20, '#d9660b'), stop(60, '#c2230f'), stop(100, '#6b0f3c')]
+
+/** The thicker the fog, the darker. */
+const VISIBILITY_STOPS: ColorStop[] = [stop(0, '#3f3325'), stop(5000, '#7a6a55'), stop(10_000, '#a89c8a')]
+
+const STORM_STOPS: ColorStop[] = [stop(100, '#9d6bdf'), stop(1500, '#6d28d9'), stop(3000, '#3b0a80')]
+
+const LIGHTNING_STOPS: ColorStop[] = [stop(1, '#ffe14d'), stop(40, '#ffb300')]
+
 /** Ink, not colours: the wind stays readable on any temperature. */
 export const WIND_STOPS: ColorStop[] = [stop(0, '#76818f'), stop(20, '#465160'), stop(50, '#1f2733'), stop(90, '#05070a')]
 
@@ -102,7 +137,7 @@ export const LAYERS: Record<LayerId, LayerDef> = {
   },
   wind: {
     id: 'wind',
-    name: 'Vent à 10 m',
+    name: 'Vent',
     drawing: 'arrows',
     variable: 'wind_speed_10m',
     unit: 'km/h',
@@ -112,7 +147,21 @@ export const LAYERS: Record<LayerId, LayerDef> = {
     format: (v) => `${formatNumber(v, 0)} km/h`,
     defaultVisible: false,
     defaultOpacity: 0.95,
-    summary: 'Vitesse et direction du vent à 10 m. La flèche pointe là où le vent va, plus grande et plus foncée s’il est fort.',
+    summary: 'Vitesse et direction du vent. La flèche pointe là où il va, plus grande et plus foncée s’il est fort.',
+  },
+  gusts: {
+    id: 'gusts',
+    name: 'Rafales',
+    drawing: 'chevrons',
+    variable: 'wind_gusts_10m',
+    unit: 'km/h',
+    domain: [0, 120],
+    ticks: [0, 30, 60, 90, 120],
+    stops: GUST_STOPS,
+    format: (v) => `${formatNumber(v, 0)} km/h`,
+    defaultVisible: false,
+    defaultOpacity: 0.9,
+    summary: 'Coup de vent le plus fort de l’heure, à 10 m du sol. Les chevrons grandissent avec lui, de l’orange au violet.',
   },
   'wind-particles': {
     id: 'wind-particles',
@@ -126,7 +175,7 @@ export const LAYERS: Record<LayerId, LayerDef> = {
     format: (v) => `${formatNumber(v, 0)} km/h`,
     defaultVisible: true,
     defaultOpacity: 0.9,
-    summary: 'Lignes qui avancent avec le vent à 10 m, plus épaisses et plus foncées quand il est fort.',
+    summary: 'Lignes qui avancent avec le vent, plus épaisses et plus foncées quand il est fort.',
   },
   'clouds-high': {
     id: 'clouds-high',
@@ -198,6 +247,66 @@ export const LAYERS: Record<LayerId, LayerDef> = {
     defaultOpacity: 0.9,
     summary: 'Neige fraîche tombée dans l’heure. Les flocons grandissent avec elle. L’épaisseur au sol est dans l’analyse d’un lieu.',
   },
+  'storm-risk': {
+    id: 'storm-risk',
+    name: 'Risque d’orage',
+    drawing: 'bolts',
+    variable: 'cape',
+    unit: 'J/kg',
+    domain: [0, 3000],
+    ticks: [0, 1000, 2000, 3000],
+    stops: STORM_STOPS,
+    format: (v) => `${formatNumber(v, 0)} J/kg`,
+    defaultVisible: false,
+    defaultOpacity: 0.9,
+    summary:
+      'Énergie que l’air peut donner à un orage (CAPE). Faible sous 500 J/kg, forte au-delà de 1500. Il faut aussi un déclencheur : c’est un risque, pas un orage annoncé.',
+  },
+  lightning: {
+    id: 'lightning',
+    name: 'Éclairs',
+    drawing: 'bolts',
+    variable: null,
+    unit: 'par heure',
+    domain: [0, 40],
+    ticks: [0, 10, 20, 30, 40],
+    stops: LIGHTNING_STOPS,
+    edge: '#3a2500',
+    format: (v) => `${formatNumber(v, 0)} par heure`,
+    defaultVisible: false,
+    defaultOpacity: 1,
+    summary: 'Éclairs vus par le satellite Meteosat dans l’heure qui précède, de jour comme de nuit. Le symbole grandit avec leur nombre.',
+  },
+  visibility: {
+    id: 'visibility',
+    name: 'Visibilité',
+    drawing: 'mist',
+    variable: 'visibility',
+    unit: 'km',
+    domain: [0, 10_000],
+    ticks: [0, 2000, 4000, 6000, 8000, 10_000],
+    formatTick: (v) => formatNumber(v / 1000),
+    stops: VISIBILITY_STOPS,
+    format: (v) => formatQuantity(v / 1000, 'km', v < 10_000 ? 1 : 0),
+    defaultVisible: false,
+    defaultOpacity: 0.9,
+    summary: 'Distance jusqu’où l’on voit. Le signe du brouillard grandit quand elle baisse, et disparaît au-delà de 10 km.',
+  },
+  'freezing-level': {
+    id: 'freezing-level',
+    name: 'Altitude du 0 °C',
+    drawing: 'isolines',
+    dashed: true,
+    variable: 'freezing_level_height',
+    unit: 'm',
+    domain: [0, 5000],
+    ticks: [],
+    stops: FREEZING_STOPS,
+    format: (v) => `${formatNumber(v, 0)} m`,
+    defaultVisible: false,
+    defaultOpacity: 0.9,
+    summary: 'Hauteur à partir de laquelle il gèle, écrite en mètres sur chaque ligne. La neige tient d’habitude quelques centaines de mètres plus bas.',
+  },
   pressure: {
     id: 'pressure',
     name: 'Pression',
@@ -232,15 +341,39 @@ export const LAYERS: Record<LayerId, LayerDef> = {
 export const STACK_ORDER: LayerId[] = [
   'wind-particles',
   'wind',
+  'gusts',
+  'lightning',
+  'storm-risk',
   'pressure',
+  'freezing-level',
   'clouds-high',
   'clouds-mid',
   'clouds-low',
   'rain',
   'snow',
+  'visibility',
   'humidity',
   'temperature',
 ]
+
+/** Heights at which the wind can be shown. Above 10 m they are pressure levels: the altitude is a round value. */
+export const WIND_HEIGHTS = [
+  { id: '10m', name: '10 m du sol' },
+  { id: '925hPa', name: '750 m d’altitude' },
+  { id: '850hPa', name: '1500 m d’altitude' },
+  { id: '700hPa', name: '3000 m d’altitude' },
+  { id: '500hPa', name: '5500 m d’altitude' },
+  { id: '300hPa', name: '9000 m d’altitude' },
+] as const
+
+export type WindHeight = (typeof WIND_HEIGHTS)[number]['id']
+
+export const isWind = (id: LayerId) => id === 'wind' || id === 'wind-particles'
+
+/** Variable of the forecast that a layer shows. */
+export function variableOf(id: LayerId, windHeight: WindHeight): GridVariable | null {
+  return isWind(id) ? `wind_speed_${windHeight}` : LAYERS[id].variable
+}
 
 /** The globe only draws clouds, as volumes. */
 export const GLOBE_LAYER_IDS: LayerId[] = ['clouds-high', 'clouds-mid', 'clouds-low']

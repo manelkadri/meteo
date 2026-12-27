@@ -1,5 +1,5 @@
 import 'server-only'
-import type { HourlySeries } from '@/shared/forecast'
+import { AUTO_MODEL, type HourlySeries, type ModelChoice } from '@/shared/forecast'
 import { fetchJson } from '../http/fetch-json'
 
 const ENDPOINTS = {
@@ -66,4 +66,9 @@ export function pointKey(lat: number, lng: number): string {
 
 export function pointParams(lat: number, lng: number) {
   return { latitude: lat.toFixed(4), longitude: lng.toFixed(4) }
+}
+
+/** Without a model, the source chooses the best one. */
+export function modelParam(model: ModelChoice): Record<string, string> {
+  return model === AUTO_MODEL ? {} : { models: model }
 }

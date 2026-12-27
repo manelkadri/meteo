@@ -35,6 +35,8 @@ function readView(map: MapLibreMap): MapView {
     bounds: { west: bounds.getWest(), south: bounds.getSouth(), east: bounds.getEast(), north: bounds.getNorth() },
     zoom: map.getZoom(),
     center: { lng, lat },
+    pitch: map.getPitch(),
+    bearing: map.getBearing(),
   }
 }
 

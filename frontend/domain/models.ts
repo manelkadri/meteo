@@ -1,4 +1,11 @@
-import type { HourlySeries, ModelForecast, ModelId, ModelVariable } from '@/shared/forecast'
+import {
+  FORECAST_MODELS,
+  type HourlySeries,
+  type ModelChoice,
+  type ModelForecast,
+  type ModelId,
+  type ModelVariable,
+} from '@/shared/forecast'
 import { CHART_COLORS } from './chart-colors'
 import { cardinal, formatNumber, formatQuantity, NO_VALUE } from './format'
 
@@ -20,10 +27,35 @@ export const COMPARED_VARIABLES: ComparedVariable[] = [
 ]
 
 export const MODEL_COLORS: Record<ModelId, string> = {
-  arome_france_hd: CHART_COLORS.blue,
-  arome_france: CHART_COLORS.orange,
-  icon_d2: CHART_COLORS.aqua,
-  ecmwf_ifs025: CHART_COLORS.yellow,
+  meteofrance_seamless: CHART_COLORS.blue,
+  icon_seamless: CHART_COLORS.orange,
+  ecmwf_ifs025: CHART_COLORS.aqua,
+  gfs_seamless: CHART_COLORS.yellow,
+}
+
+interface ModelText {
+  name: string
+  origin: string
+  /** For the credits of the map. */
+  source: string
+}
+
+const AUTOMATIC: ModelText = {
+  name: 'Automatique',
+  origin: 'Le meilleur modèle de chaque lieu. En France, AROME et ARPEGE, puis un modèle mondial après le 4e jour.',
+  source: 'Météo-France',
+}
+
+const SOURCES: Record<ModelId, string> = {
+  meteofrance_seamless: 'Météo-France',
+  icon_seamless: 'DWD',
+  ecmwf_ifs025: 'ECMWF',
+  gfs_seamless: 'NOAA',
+}
+
+export function modelText(choice: ModelChoice): ModelText {
+  const model = FORECAST_MODELS.find(({ id }) => id === choice)
+  return model ? { name: model.name, origin: model.origin, source: SOURCES[model.id] } : AUTOMATIC
 }
 
 /** A mean or a spread means nothing with a single model. */

@@ -1,10 +1,10 @@
 # MétéoGIS
 
-Un logiciel météo dans le navigateur. La carte empile des couches (vent, pression, nuages, pluie, neige, humidité, température) en 2D, en relief ou sur un globe, heure par heure sur trois jours. Jusqu'à l'heure actuelle, les nuages sont les vrais, vus par satellite. Un clic sur la carte ouvre l'analyse complète du lieu.
+Un logiciel météo dans le navigateur. La carte empile quinze couches (vent, rafales, pression, nuages, pluie, neige, éclairs, température...) en 2D, en relief ou sur un globe, heure par heure sur sept jours. Jusqu'à l'heure actuelle, les nuages et les éclairs sont les vrais, vus par satellite. Un clic sur la carte ouvre l'analyse complète du lieu.
 
 Le code est libre, sous [licence MIT](LICENSE). Les bibliothèques, les cartes et les données sont ouvertes elles aussi : la liste complète est [plus bas](#licences). Aucune clé ni variable d'environnement n'est nécessaire.
 
-![Carte 2D de la France : température en couleurs, vent animé, nuages observés par satellite, barre du temps sur trois jours](docs/images/carte.jpg)
+![Carte 2D de la France : température en couleurs, vent animé, nuages observés par satellite, barre du temps sur sept jours](docs/images/carte.jpg)
 
 ## Démarrer
 
@@ -30,13 +30,27 @@ Le site est hébergé sur Vercel, qui reconnaît Next.js et npm sans aucun régl
 
 ### Connaître la météo d'un lieu
 
-Tapez `Lyon` dans la recherche, ou cliquez sur la carte. Le panneau de droite donne les conditions à l'heure choisie, puis le détail en quatre onglets. La liste des couches, à gauche, passe elle aussi aux valeurs de ce lieu.
+Tapez `Lyon` dans la recherche, ou cliquez sur la carte. Le panneau de droite donne les conditions à l'heure choisie, puis le détail en cinq onglets. La liste des couches, à gauche, passe elle aussi aux valeurs de ce lieu.
 
-![Analyse de Lyon : 8,7 degrés, ressenti, vent, neige, pression, qualité de l'air et courbe de température sur trois jours](docs/images/analyse.jpg)
+![Analyse de Lyon : 8,7 degrés, ressenti, vent, neige, pression, qualité de l'air et courbe de température sur sept jours](docs/images/analyse.jpg)
 
 L'onglet Altitude montre le vent, la température et les nuages du sol jusqu'à 9 km environ. L'onglet Modèles compare quatre prévisions du même lieu : quand elles s'écartent, la prévision est moins sûre.
 
 ![Coupe verticale au-dessus de Lyon : flèches de vent et couleurs de température sur six niveaux](docs/images/altitude.jpg)
+
+### Choisir une nuit dehors
+
+L'onglet Nuit note chaque nuit sur 10 pour un bivouac. La note part de 10 et perd des points selon la pluie, la rafale la plus forte, le ressenti le plus froid, la rosée et l'énergie orageuse entre 20 h et 8 h. Le tableau montre ce que chacun retire. Cliquez sur une nuit : la carte passe à son heure la plus froide.
+
+![Onglet Nuit à Chamonix : six nuits notées sur 10, trois correctes puis trois à éviter](docs/images/nuit.jpg)
+
+Les seuils sont ceux du projet, dans `frontend/domain/night.ts`. Ce n'est ni une mesure officielle, ni un conseil de sécurité.
+
+### Suivre un orage
+
+Cochez Éclairs. La carte montre ceux que le satellite Meteosat a vus dans l'heure qui précède, de jour comme de nuit. Pour les heures à venir, Risque d'orage prend le relais : c'est l'énergie que l'air peut donner à un orage (CAPE), pas un orage annoncé.
+
+![Éclairs vus par satellite sur la côte sud de la Turquie, au milieu des nuages observés à la même heure](docs/images/eclairs.jpg)
 
 ### Voir les nuages en volume
 
@@ -57,9 +71,26 @@ La vue Globe montre les mêmes nuages de plus haut, avec le soleil et la lune à
 
 ### Lire le vent et la pression
 
-Cochez Pression et Vent à 10 m, puis décochez les nuages. Chaque ligne relie les lieux de même pression, écrite en hPa. Plus les lignes se serrent, plus le vent est fort.
+Cochez Pression et Vent, puis décochez les nuages. Chaque ligne relie les lieux de même pression, écrite en hPa. Plus les lignes se serrent, plus le vent est fort. Cliquez sur le nom Vent : sous la liste, le menu Hauteur le montre à 10 m du sol ou en altitude, de 750 à 9000 m.
 
 ![Carte de la France : lignes de pression de 1016 à 1032 hPa, flèches de vent et température](docs/images/pression.jpg)
+
+### Changer de modèle de prévision
+
+Sous la liste des couches, un menu choisit le modèle de la carte et de l'analyse. Automatique prend le meilleur de chaque lieu.
+
+| Modèle | Service | Détail | Durée |
+| --- | --- | --- | --- |
+| AROME et ARPEGE | Météo-France | 1,5 à 25 km | 4 jours |
+| ICON | DWD, Allemagne | 2 à 11 km | 7 jours |
+| IFS | ECMWF, Europe | 25 km | 7 jours |
+| GFS | NOAA, États-Unis | 13 à 25 km | 7 jours |
+
+Tous ne donnent pas tout. La visibilité n'existe qu'en Automatique et avec GFS, l'altitude du 0 °C manque avec IFS et avec AROME et ARPEGE. La couche concernée le dit.
+
+### Retrouver une vue
+
+Le bouton Vues enregistre ce qui est à l'écran sous un nom : zone, couches, modèle, lieu, heure, relief ou globe. Un clic ramène tout. Les vues restent dans le navigateur (30 au plus), rien ne part vers le serveur. Une vue enregistrée à l'heure actuelle suit l'heure actuelle ; si son heure est passée, l'application le signale et montre maintenant.
 
 ### Tracer un profil topographique
 
@@ -73,7 +104,7 @@ Sur le globe, activez Profil topographique, cliquez pour poser les points du tra
 curl "http://localhost:3000/api/forecast/point?lat=45.7491&lng=4.8479"
 ```
 
-La réponse contient 72 heures. Chaque liste de `hourly` suit l'ordre de `times` (extrait, un seul pas de temps montré) :
+Ajoutez `&model=icon_seamless` pour choisir un modèle (identifiants dans `shared/forecast.ts`). La réponse contient 168 heures. Chaque liste de `hourly` suit l'ordre de `times` (extrait, un seul pas de temps montré) :
 
 ```json
 {
@@ -135,10 +166,10 @@ ESLint fait respecter la séparation : `frontend` ne peut pas importer `backend`
 
 | Dossier | Rôle |
 | --- | --- |
-| `workspace/` | la fenêtre et l'état partagé : point choisi, heure, couches, vue, fuseau horaire |
+| `workspace/` | la fenêtre et l'état partagé : point choisi, heure, couches, modèle, vue, fuseau horaire, vues enregistrées |
 | `features/` | un dossier par zone de l'écran : `map`, `immersive`, `layers`, `inspector`, `timeline`, `toolbar`, `search`, `help` |
-| `domain/` | calculs sans interface : palettes, soleil et lune, lecture des images du satellite, statistiques des modèles, profil topographique, heures |
-| `ui/` | contrôles réutilisables : bouton, curseur, sélecteur, graphique horaire |
+| `domain/` | calculs sans interface : palettes, soleil et lune, lecture des images du satellite (nuages et éclairs), statistiques des modèles, note des nuits, profil topographique, heures |
+| `ui/` | contrôles réutilisables : bouton, curseur, sélecteur, menu, graphique horaire |
 | `api/` | seul endroit qui parle au serveur (`client.ts`) et au satellite (`satellite.ts`) |
 
 Les couleurs, tailles de texte et ombres sont définies en tête de `app/globals.css`.
@@ -147,9 +178,9 @@ Les couleurs, tailles de texte et ombres sont définies en tête de `app/globals
 
 | Route | Contenu |
 | --- | --- |
-| `/api/forecast/grid` | prévisions sur la zone affichée |
-| `/api/forecast/point` | prévisions d'un point, au sol et sur 6 niveaux d'altitude |
-| `/api/forecast/models` | AROME HD, AROME, ICON-D2 et ECMWF IFS |
+| `/api/forecast/grid` | prévisions sur la zone affichée. `group` choisit les variables (`base`, `hazards`, `upperWind`), `model` le modèle |
+| `/api/forecast/point` | prévisions d'un point, au sol et sur 6 niveaux d'altitude, avec `model` au choix |
+| `/api/forecast/models` | les quatre modèles côte à côte pour un point |
 | `/api/air-quality` | polluants, UV, pollens |
 | `/api/flood` | débit des rivières sur 7 jours |
 | `/api/places/search` | recherche par nom |
@@ -163,41 +194,46 @@ Open-Meteo compte un appel par point demandé. Tous les points de la carte sont 
 
 Le réseau a 9 niveaux de finesse, chacun deux fois plus serré que le précédent. Les points d'un niveau appartiennent aussi à tous les niveaux plus fins. Le niveau choisi est le plus fin qui tient en 220 points.
 
-### Les nuages du satellite
+Les variables sont demandées par groupes de dix au plus, et sur moins de deux semaines : au-delà, Open-Meteo compte chaque point plusieurs fois. Le groupe `base` est toujours chargé. Les deux autres attendent qu'une couche en ait besoin : `hazards` pour les rafales, l'orage, la visibilité et le 0 °C, `upperWind` pour le vent en altitude.
 
-EUMETSAT publie ses images sur [EUMETView](https://view.eumetsat.int/), sans clé. Pour chaque heure ronde, `frontend/domain/satellite.ts` en combine deux ou trois sur la zone affichée :
+### Les images du satellite
+
+EUMETSAT publie ses images sur [EUMETView](https://view.eumetsat.int/), sans clé. Pour les nuages de chaque heure ronde, `frontend/domain/satellite.ts` en combine deux ou trois sur la zone affichée :
 
 - la photo en couleurs (Meteosat de troisième génération), quand il fait jour ;
 - l'image de chaleur, la nuit et au crépuscule ;
 - la hauteur du sommet des nuages, qui les range en bas, moyens et hauts.
 
-L'image d'une heure paraît environ 25 minutes plus tard. En attendant, l'application montre celle d'avant et l'indique. Seules les heures rondes sont utilisées, parce que ce sont elles qu'EUMETSAT place sous licence CC BY 4.0. Les images plus rapprochées et récentes ont d'autres conditions.
+L'image d'une heure paraît environ 25 minutes plus tard. En attendant, l'application montre celle d'avant et l'indique. Pour les nuages, seules les heures rondes sont utilisées, parce que ce sont elles qu'EUMETSAT place sous licence CC BY 4.0. Les images plus rapprochées et récentes ont d'autres conditions.
+
+Les éclairs viennent du Lightning Imager de Meteosat. Chaque image compte les éclairs de cinq minutes. `frontend/domain/lightning.ts` en additionne douze pour couvrir une heure. Il arrive qu'une image manque pour de bon chez EUMETSAT : jusqu'à deux absentes, l'heure reste affichée. Ce produit est en CC BY 4.0, images de cinq minutes comprises, selon la [politique de données d'EUMETSAT](https://www-cdn.eumetsat.int/files/2026-01/45173%20-%20Data_Policy.pdf) (articles 4 et 5).
 
 ### Ajouter une couche
 
-1. Ajouter la variable dans `GRID_VARIABLES` (`shared/forecast.ts`). La liste en contient dix, le maximum pour un appel : à partir de la onzième, Open-Meteo compte chaque point plus cher.
+1. Ajouter la variable dans un groupe de `GRID_GROUPS` (`shared/forecast.ts`). `base` en contient déjà dix, le maximum : prendre `hazards`, qui a encore de la place.
 2. Décrire la couche dans `LAYERS` (`frontend/domain/layers.ts`) : nom, dessin, palette, unité. Lui donner une place dans `STACK_ORDER`.
 
-Chaque type de couche a son propre dessin (`drawing`), pour rester lisible quand plusieurs sont empilées. Seule la température remplit la carte de couleurs. L'humidité se lit en points, la pluie en traits inclinés, la neige en flocons, la pression en lignes, le vent en traînées ou en flèches foncées, les nuages en volumes blancs. Une nouvelle couche en aplat (`fill`) se mélangerait à la température : préférer un symbole.
+Chaque type de couche a son propre dessin (`drawing`), pour rester lisible quand plusieurs sont empilées. Seule la température remplit la carte de couleurs. L'humidité se lit en points, la pluie en traits inclinés, la neige en flocons, la visibilité avec le signe du brouillard, la pression et le 0 °C en lignes, le vent en traînées ou en flèches foncées, les rafales en chevrons, l'orage en éclairs, les nuages en volumes blancs. Une nouvelle couche en aplat (`fill`) se mélangerait à la température : préférer un symbole.
 
 La liste, la légende et l'aide lisent cette description.
 
 ### Règle d'interface
 
-Une action a un seul bouton, placé à côté de ce qu'elle change : les couches et le fond dans le panneau de gauche, l'heure dans la barre du temps, le cadrage sur la carte, l'analyse dans le panneau de droite. La barre du haut ne garde que la vue, la recherche, l'export et l'aide.
+Une action a un seul bouton, placé à côté de ce qu'elle change : les couches, le modèle et le fond dans le panneau de gauche, l'heure dans la barre du temps, le cadrage sur la carte, l'analyse dans le panneau de droite. La barre du haut garde ce qui touche toute la fenêtre : 2D, relief ou globe, recherche, vues enregistrées, export et aide.
 
 ## Ce que fait l'application
 
-**Carte.** Vues 2D, relief et globe. Fonds Plan IGN, OpenStreetMap ou photo aérienne. Relief de 0,5 à 5 fois la hauteur réelle, ombré selon le soleil. Export en PNG.
+**Carte.** Vues 2D, relief et globe. Fonds Plan IGN, OpenStreetMap ou photo aérienne. Relief de 0,5 à 5 fois la hauteur réelle, ombré selon le soleil. Quatre modèles de prévision au choix, ou le meilleur de chaque lieu. Vues enregistrées dans le navigateur. Export en PNG.
 
-**Couches.** Vent animé, vent à 10 m, pression, nuages hauts, moyens et bas, pluie, neige, humidité, température. Chacune a son opacité et sa place dans la pile (glisser la poignée, ou flèches du clavier). Une couche cache celles qui sont plus bas dans la liste. La liste affiche les valeurs du lieu choisi, ou la moyenne de la zone tant qu'aucun lieu n'est choisi. Points, traits, flocons et flèches grandissent avec la valeur. Les nuages viennent du satellite jusqu'à l'heure actuelle, puis de la prévision.
+**Couches.** Vent animé, vent, rafales, éclairs, risque d'orage, pression, altitude du 0 °C, nuages hauts, moyens et bas, pluie, neige, visibilité, humidité, température. Le vent se lit à 10 m du sol ou à cinq altitudes. Chacune a son opacité et sa place dans la pile (glisser la poignée, ou flèches du clavier). Une couche cache celles qui sont plus bas dans la liste. La liste affiche les valeurs du lieu choisi, ou la moyenne de la zone tant qu'aucun lieu n'est choisi. Les symboles grandissent avec la valeur. Les nuages viennent du satellite jusqu'à l'heure actuelle, puis de la prévision.
 
-**Temps.** 72 heures, lecture animée, périodes de jour, lever et coucher du soleil.
+**Temps.** Sept jours, soit 168 heures, lecture animée, périodes de jour, lever et coucher du soleil.
 
 **Analyse d'un point.**
 
-- Conditions à l'heure choisie, avec la neige au sol et la pression.
+- Conditions à l'heure choisie, avec la neige au sol, la pression, la visibilité, l'altitude du 0 °C et l'énergie orageuse.
 - Heures : température et ressenti, vent et rafales, pluie et neige, nuages.
+- Nuit : note de bivouac, rosée ou givre, nuit claire, minimum et son heure.
 - Altitude : coupe verticale de 1000 à 300 hPa.
 - Modèles : quatre modèles comparés, avec moyenne, minimum, maximum, écart et écart-type.
 - Environnement : qualité de l'air, UV, pollens, cumuls de pluie, débit des rivières.
@@ -206,11 +242,16 @@ Une action a un seul bouton, placé à côté de ce qu'elle change : les couches
 
 ## Limites connues
 
-- **Quota Open-Meteo.** L'accès gratuit est limité à 600 appels par minute, 5 000 par heure et 10 000 par jour, pour tout le serveur. Une vue entièrement nouvelle en demande au plus 220, un déplacement quelques dizaines. Le cache est propre à chaque instance du serveur et se vide au redémarrage. Sur Vercel, l'adresse de sortie peut être partagée avec d'autres projets, et la limite tomber plus tôt.
+- **Quota Open-Meteo.** L'accès gratuit est limité à 600 appels par minute, 5 000 par heure et 10 000 par jour, pour tout le serveur. Une vue entièrement nouvelle en demande au plus 220, un déplacement quelques dizaines. Autant s'ajoutent à la première couche de rafales, d'orage, de visibilité ou de 0 °C, puis au premier vent en altitude, et à chaque changement de modèle. Le cache est propre à chaque instance du serveur et se vide au redémarrage. Sur Vercel, l'adresse de sortie peut être partagée avec d'autres projets, et la limite tomber plus tôt.
 - **Usage non commercial.** C'est la condition de l'accès gratuit au serveur d'Open-Meteo. Les données et le logiciel restent libres : pour un usage commercial, prenez leur offre payante ou installez leur serveur chez vous, puis changez les adresses dans `backend/weather/open-meteo.ts`.
 - **Vigilance.** Météo-France demande une clé d'accès. L'onglet Environnement renvoie vers la carte officielle.
 - **Précision.** Les couleurs sont interpolées entre les points de la grille. L'image est plus lisse que le modèle, pas plus précise.
-- **Modèles.** AROME et ICON-D2 ne couvrent que l'Europe de l'Ouest et du centre. Ailleurs, seul ECMWF répond et aucune moyenne n'est calculée.
+- **Modèles.** Les versions fines d'AROME et d'ICON ne couvrent que l'Europe de l'Ouest et du centre. Ailleurs, chaque service répond avec son modèle mondial, moins détaillé.
+- **Jours lointains.** Au-delà de trois ou quatre jours, une prévision donne une tendance. L'heure exacte d'une averse au sixième jour ne veut rien dire.
+- **Éclairs.** Le satellite les place à 5 km près et en manque une partie, surtout les plus faibles. Ce n'est pas un système d'alerte.
+- **Risque d'orage.** Il ne tient compte que de l'énergie de l'air. Sans déclencheur, une valeur forte peut ne rien donner.
+- **Vent en altitude.** Les hauteurs sont arrondies : ce sont des niveaux de pression (925 à 300 hPa), qui montent et descendent avec le temps.
+- **Note de bivouac.** Elle ignore le terrain, l'exposition, le matériel et les alertes officielles.
 - **Plan IGN.** Il n'est détaillé qu'en France. À l'étranger, il devient flou ou blanc au-delà du zoom 7 : prendre OpenStreetMap ou la photo aérienne.
 - **Nuages observés.** Le satellite ne voit que le dessus : un nuage bas caché sous un nuage haut manque. Le détail est de 1 à 2 km, l'image devient donc un voile flou quand on zoome sur une ville. Les nuages hauts sont décalés d'une dizaine de kilomètres vers le nord, parce que Meteosat regarde depuis l'équateur. Leur épaisseur est supposée. Les pourcentages de la liste restent ceux de la prévision et peuvent différer de l'image.
 - **Nuages prévus.** La quantité vient de la prévision, la forme est calculée, l'altitude est schématique (1,4, 4,8 et 9 km sur le globe).
@@ -225,13 +266,9 @@ Une action a un seul bouton, placé à côté de ce qu'elle change : les couches
 
 Prévu dans le cahier des charges :
 
-- enregistrer une vue et la retrouver ;
-- choisir le modèle affiché sur la carte, et le vent en altitude ;
-- rosée, nuit claire et score de bivouac ;
 - conseils vestimentaires ;
 - assistant IA ;
 - correction locale des prévisions ;
-- prévisions au-delà de trois jours ;
 - vigilance Météo-France (reportée, demande une clé d'accès).
 
 ## Fichiers de Cesium et de MapLibre
@@ -259,8 +296,9 @@ Les paquets installés indirectement ont eux aussi une licence libre (MIT, ISC, 
 
 | Usage | Source | Licence |
 | --- | --- | --- |
-| Prévisions | Open-Meteo, avec les modèles de Météo-France, du DWD et de l'ECMWF | données CC BY 4.0, logiciel AGPL-3.0 |
+| Prévisions | Open-Meteo, avec les modèles de Météo-France, du DWD, de l'ECMWF et de la NOAA | données CC BY 4.0, logiciel AGPL-3.0 |
 | Nuages observés | [EUMETSAT](https://view.eumetsat.int/), satellites Meteosat, images modifiées | CC BY 4.0 (images des heures rondes) |
+| Éclairs | [EUMETSAT](https://view.eumetsat.int/), Lightning Imager de Meteosat, images modifiées | CC BY 4.0 |
 | Air, UV, pollens | Copernicus CAMS, par Open-Meteo | CC BY 4.0 |
 | Débit des rivières | Copernicus GloFAS, par Open-Meteo | CC BY 4.0 |
 | Recherche d'un lieu | GeoNames, par Open-Meteo | CC BY 4.0 |

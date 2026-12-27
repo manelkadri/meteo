@@ -75,6 +75,8 @@ export function useTimeline(times: string[] | undefined, timeZone: string = DEFA
     instant: instants[index] ?? now,
     /** Selected hour as a wall-clock label in `timeZone`. */
     time: times?.[index] ?? null,
+    /** True while no hour is chosen: the selection moves with the clock. */
+    followsNow: selected === null,
     playing,
     togglePlay: () => setPlaying((current) => ready && !current),
     select: (target: number) => selectInstant(instants[target]),

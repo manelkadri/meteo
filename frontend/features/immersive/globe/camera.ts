@@ -2,7 +2,7 @@ import type { PerspectiveFrustum } from 'cesium'
 import type { MapView } from '@/frontend/domain/grid'
 import type { LngLat } from '@/frontend/domain/topographic-profile'
 import type { Globe } from './create-globe'
-import { pickGround } from './ground'
+import { pickGround, type GroundPlace } from './ground'
 
 const EQUATOR_METERS = 40_075_016.7
 /** Zoom levels of MapLibre refer to tiles of 512 px. */
@@ -24,6 +24,7 @@ interface Shot {
   zoom?: number
   /** Distance to the place, instead of a zoom level. */
   range?: number
+  /** Degrees, like the heading. */
   pitch?: number
   heading?: number
   seconds?: number
@@ -35,12 +36,16 @@ const radians = (degrees: number) => (degrees * Math.PI) / 180
 export class GlobeCamera {
   constructor(private readonly globe: Globe) {}
 
-  show(place: LngLat, { zoom = REGIONAL_ZOOM, range, pitch = DEFAULT_PITCH, heading = 0, seconds = 1.4 }: Shot) {
+  /** Close to a mountain, the height of the place counts: aimed at sea level, the camera would enter the ground. */
+  show(
+    { lng, lat, height = 0 }: LngLat & { height?: number },
+    { zoom = REGIONAL_ZOOM, range, pitch = DEFAULT_PITCH, heading = 0, seconds = 1.4 }: Shot,
+  ) {
     const { library, widget } = this.globe
-    const distance = range ?? this.rangeAt(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom)), place.lat)
-    const center = library.Cartesian3.fromDegrees(place.lng, place.lat)
+    const distance = range ?? this.rangeAt(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom)), lat)
+    const center = library.Cartesian3.fromDegrees(lng, lat, height)
     widget.camera.flyToBoundingSphere(new library.BoundingSphere(center, 0), {
-      offset: new library.HeadingPitchRange(heading, radians(pitch), distance),
+      offset: new library.HeadingPitchRange(radians(heading), radians(pitch), distance),
       duration: seconds,
     })
   }
@@ -63,7 +68,7 @@ export class GlobeCamera {
 
   /** Area to cover with weather data, in the terms of the 2D map. */
   view(): MapView {
-    const { target } = this.aim()
+    const { target, heading, pitch } = this.aim()
     const { clientWidth, clientHeight } = this.globe.widget.canvas
     const center = { lng: target.lng, lat: Math.max(-80, Math.min(80, target.lat)) }
     const zoom = Math.max(MIN_ZOOM, this.zoomAt(target.distance, center.lat))
@@ -74,6 +79,10 @@ export class GlobeCamera {
     return {
       center,
       zoom,
+      pitch,
+      bearing: heading,
+      range: target.distance,
+      height: target.height,
       bounds: {
         west: Math.max(-180, center.lng - halfWidth),
         east: Math.min(180, center.lng + halfWidth),
@@ -89,12 +98,13 @@ export class GlobeCamera {
     const { camera, canvas } = widget
     const middle = new library.Cartesian2(canvas.clientWidth / 2, canvas.clientHeight / 2)
     const { longitude, latitude, height } = camera.positionCartographic
-    const target = pickGround(this.globe, middle) ?? {
+    const target: GroundPlace = pickGround(this.globe, middle) ?? {
       lng: library.Math.toDegrees(longitude),
       lat: library.Math.toDegrees(latitude),
+      height: 0,
       distance: height,
     }
-    return { target, heading: camera.heading, pitch: library.Math.toDegrees(camera.pitch) }
+    return { target, heading: library.Math.toDegrees(camera.heading), pitch: library.Math.toDegrees(camera.pitch) }
   }
 
   /** Width seen by the camera at a distance of one metre: the field of view covers the longest side. */

@@ -5,7 +5,7 @@ import { CHART_INK } from '@/frontend/domain/chart-colors'
 import { cardinal, formatQuantity, NO_VALUE } from '@/frontend/domain/format'
 import { ALTITUDE_TEMPERATURE } from '@/frontend/domain/layers'
 import { rgbaCss, samplePalette } from '@/frontend/domain/palette'
-import { clockLabel, dayOf, dayShortLabel, dayTinyLabel, hourOf } from '@/frontend/domain/time'
+import { clockLabel, dayTinyLabel, timeAxis } from '@/frontend/domain/time'
 import { PaletteScale } from '@/frontend/ui/palette-scale'
 import { PRESSURE_LEVELS, type PointForecast, type PressureLevel } from '@/shared/forecast'
 import { usePlaceHours } from '@/frontend/workspace/use-place-hours'
@@ -36,6 +36,7 @@ export function VerticalSection({ forecast }: { forecast: PointForecast }) {
   const focus = hovered ?? hours.index
   const column = PLOT / Math.max(1, times.length)
   const at = (index: number) => LEFT + index * column
+  const axis = timeAxis(times)
 
   const cells = useMemo(
     () =>
@@ -59,8 +60,8 @@ export function VerticalSection({ forecast }: { forecast: PointForecast }) {
           })}
           {times.map((time, index) => {
             const direction = hourly[`wind_direction_${level}hPa`]?.[index]
-            // One arrow out of nine hours, enough to follow a rotation of the wind.
-            return index % 9 === 4 && direction != null ? (
+            // One arrow every twelve hours: more would touch each other.
+            return index % 12 === 6 && direction != null ? (
               <path
                 key={time}
                 d={ARROW}
@@ -118,24 +119,16 @@ export function VerticalSection({ forecast }: { forecast: PointForecast }) {
         {hovered !== null && (
           <rect x={at(hovered)} width={column} height={HEIGHT - 1} fill="none" stroke="#1d1d1f" />
         )}
-        {times.map((iso, index) => {
-          const hour = hourOf(iso)
-          const newDay = index === 0 || dayOf(iso) !== dayOf(times[index - 1])
-          return (
-            <g key={iso} fill={CHART_INK.label}>
-              {(hour === 6 || hour === 12 || hour === 18) && (
-                <text x={at(index + 0.5)} y={HEIGHT + 12} textAnchor="middle" className="tabular-nums">
-                  {hour}
-                </text>
-              )}
-              {newDay && (
-                <text x={at(index)} y={HEIGHT + 27}>
-                  {dayShortLabel(iso)}
-                </text>
-              )}
-            </g>
-          )
-        })}
+        {axis.hours.map(({ index, hour }) => (
+          <text key={index} x={at(index + 0.5)} y={HEIGHT + 12} textAnchor="middle" fill={CHART_INK.label} className="tabular-nums">
+            {hour}
+          </text>
+        ))}
+        {axis.days.map(({ index, label }) => (
+          <text key={index} x={at(index)} y={HEIGHT + 27} fill={CHART_INK.label}>
+            {label}
+          </text>
+        ))}
       </svg>
 
       <table className="mt-3 w-full text-xs tabular-nums">
@@ -168,12 +161,7 @@ export function VerticalSection({ forecast }: { forecast: PointForecast }) {
 
       <div className="mt-3 text-xs text-ink-2">
         <p>Fond : température (°C). Voile blanc : nuages. Flèches : direction du vent.</p>
-        <PaletteScale
-          stops={ALTITUDE_TEMPERATURE.stops}
-          domain={ALTITUDE_TEMPERATURE.domain}
-          ticks={ALTITUDE_TEMPERATURE.ticks}
-          className="mt-1.5"
-        />
+        <PaletteScale palette={ALTITUDE_TEMPERATURE} className="mt-1.5" />
       </div>
     </figure>
   )

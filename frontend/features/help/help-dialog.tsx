@@ -51,8 +51,14 @@ export function HelpDialog() {
           <div className="space-y-5 overflow-y-auto px-5 py-4">
             <Topic title="Prévisions affichées sur la carte">
               <p>
-                Prévisions horaires d’Open-Meteo sur trois jours. Open-Meteo choisit le meilleur modèle selon le lieu :
-                en France, AROME et ARPEGE de Météo-France en priorité.
+                Prévisions horaires d’Open-Meteo sur sept jours. En mode automatique, Open-Meteo prend le meilleur modèle
+                de chaque lieu : en France, AROME et ARPEGE de Météo-France pendant quatre jours, puis un modèle mondial.
+                Au-delà de trois ou quatre jours, retenez la tendance, pas l’heure exacte.
+              </p>
+              <p>
+                Le choix du modèle, sous la liste des couches, vaut pour la carte et pour l’analyse d’un lieu. Tous ne
+                donnent pas tout : seuls le mode automatique et GFS ont la visibilité, et ni IFS ni AROME et ARPEGE n’ont
+                l’altitude du 0 °C.
               </p>
               <p>
                 La carte interroge une grille de points qui suit la zone affichée et se resserre avec le zoom. Entre les
@@ -64,10 +70,10 @@ export function HelpDialog() {
             <Topic title="Couches">
               <ul className="space-y-1.5">
                 {STACK_ORDER.map((id) => {
-                  const { name, summary, stops, domain, drawing } = LAYERS[id]
+                  const { name, summary } = LAYERS[id]
                   return (
                     <li key={id} className="flex gap-2.5">
-                      <PaletteBar stops={stops} domain={domain} drawing={drawing} className="mt-0.5 h-3.5 w-8 shrink-0" />
+                      <PaletteBar palette={LAYERS[id]} className="mt-0.5 h-3.5 w-8 shrink-0" />
                       <span>
                         <span className="text-ink">{name}.</span> {summary}
                       </span>
@@ -75,6 +81,10 @@ export function HelpDialog() {
                   )
                 })}
               </ul>
+              <p>
+                Le vent se lit à 10 m du sol ou en altitude, de 750 à 9000 m. Ces hauteurs sont arrondies : ce sont des
+                niveaux de pression, qui montent et descendent un peu avec le temps qu’il fait.
+              </p>
             </Topic>
 
             <Topic title="Nuages observés et nuages prévus">
@@ -94,12 +104,44 @@ export function HelpDialog() {
               </p>
             </Topic>
 
+            <Topic title="Éclairs et risque d’orage">
+              <p>
+                Les éclairs sont observés par Meteosat, jusqu’à maintenant, à 5 km près. Le satellite en manque
+                quelques-uns, surtout les plus faibles. Il n’existe rien de tel pour les heures à venir.
+              </p>
+              <p>
+                Le risque d’orage est une prévision : l’énergie disponible dans l’air. Aucune des deux couches n’est une
+                alerte. En montagne ou en mer, suivez la vigilance officielle.
+              </p>
+            </Topic>
+
             <Topic title="Comparaison des modèles">
               <p>
-                AROME HD (1,5 km), AROME (2,5 km), ICON-D2 (2 km) et ECMWF IFS (25 km) sont interrogés séparément. La
-                moyenne et l’écart n’utilisent que les modèles qui donnent une valeur, et demandent au moins deux
-                modèles. Les directions de vent sont moyennées en vecteurs. Hors d’Europe de l’Ouest, seul ECMWF couvre
-                le lieu.
+                Quatre services sont interrogés séparément : Météo-France (AROME et ARPEGE), le DWD allemand (ICON), le
+                centre européen ECMWF (IFS) et la NOAA américaine (GFS). Chacun prend son modèle le plus fin là où il
+                existe, puis son modèle mondial.
+              </p>
+              <p>
+                La moyenne et l’écart n’utilisent que les modèles qui donnent une valeur, et demandent au moins deux
+                modèles. Les directions de vent sont moyennées en vecteurs.
+              </p>
+            </Topic>
+
+            <Topic title="Note de bivouac">
+              <p>
+                Elle part de 10 et perd des points selon la pluie, la rafale la plus forte, le ressenti le plus froid,
+                la rosée et l’énergie orageuse entre 20 h et 8 h. Le tableau de l’onglet Nuit montre ce que chacun
+                retire. Les seuils sont les nôtres : ce n’est pas une mesure officielle.
+              </p>
+              <p>
+                Une nuit est dite claire et calme avec moins de 25 % de nuages et moins de 10 km/h de vent en moyenne.
+              </p>
+            </Topic>
+
+            <Topic title="Vues enregistrées">
+              <p>
+                Le bouton Vues garde la zone, les couches, le modèle, le lieu et l’heure. Tout reste dans ce navigateur :
+                effacer ses données efface aussi les vues.
               </p>
             </Topic>
 
@@ -135,8 +177,8 @@ export function HelpDialog() {
 
             <Topic title="Attributions">
               <p>
-                Données Open-Meteo et Météo-France (CC BY 4.0). Images de nuages : données Meteosat EUMETSAT modifiées
-                (CC BY 4.0). Fonds de carte © IGN Géoplateforme et © contributeurs
+                Données Open-Meteo, Météo-France, DWD, ECMWF et NOAA (CC BY 4.0). Nuages observés et éclairs : données
+                Meteosat EUMETSAT modifiées (CC BY 4.0). Fonds de carte © IGN Géoplateforme et © contributeurs
                 OpenStreetMap. Relief © Mapterhorn. Image de la lune : NASA.
               </p>
               <ul className="flex flex-wrap gap-x-4 gap-y-1">

@@ -22,7 +22,7 @@ const QUALITY_SEGMENTS = (Object.keys(QUALITIES) as QualityMode[]).map((id) => (
 export function SceneSettings() {
   const { scene, setScene, observed } = useWorkspace()
   const { atmosphere, lighting, clouds, quality } = scene
-  const seen = observed.sky !== null
+  const seen = observed.data !== null
   const setAtmosphere = (patch: Partial<AtmosphereSettings>) => setScene({ atmosphere: { ...atmosphere, ...patch } })
   const setLighting = (patch: Partial<LightingSettings>) => setScene({ lighting: { ...lighting, ...patch } })
   const setClouds = (patch: Partial<CloudSettings>) => setScene({ clouds: { ...clouds, ...patch } })

@@ -2,7 +2,9 @@ import type {
   AirForecast,
   FloodForecast,
   GridForecast,
+  GridGroup,
   Locality,
+  ModelChoice,
   ModelsForecast,
   Place,
   PointForecast,
@@ -39,9 +41,10 @@ function at({ lat, lng }: Coordinates) {
 }
 
 export const api = {
-  grid: ({ bounds, level, timeZone }: GridArea) =>
-    getJson<GridForecast>('/api/forecast/grid', { ...bounds, level, timeZone }),
-  point: (position: Coordinates) => getJson<PointForecast>('/api/forecast/point', at(position)),
+  grid: ({ bounds, level, timeZone }: GridArea, group: GridGroup, model: ModelChoice) =>
+    getJson<GridForecast>('/api/forecast/grid', { ...bounds, level, timeZone, group, model }),
+  point: (position: Coordinates, model: ModelChoice) =>
+    getJson<PointForecast>('/api/forecast/point', { ...at(position), model }),
   models: (position: Coordinates) => getJson<ModelsForecast>('/api/forecast/models', at(position)),
   airQuality: (position: Coordinates) => getJson<AirForecast>('/api/air-quality', at(position)),
   flood: (position: Coordinates) => getJson<FloodForecast>('/api/flood', at(position)),

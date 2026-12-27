@@ -1,15 +1,27 @@
 import type { GeoJSONSource, ImageSource, Map as MapLibreMap } from 'maplibre-gl'
-import { cellPosition, type WeatherGrid } from '@/frontend/domain/grid'
+import { cellPosition, fieldAt, type WeatherGrids, type WindField } from '@/frontend/domain/grid'
 import { IMAGE_LAYER_IDS, LAYERS, WIND_STOPS, type LayerId, type LayerState } from '@/frontend/domain/layers'
+import type { ObservedFlashes } from '@/frontend/domain/lightning'
 import { rgbaCss, samplePalette } from '@/frontend/domain/palette'
 import { CLOUD_LEVELS, type ObservedSky } from '@/frontend/domain/satellite'
+import type { BBox } from '@/shared/grid'
 import { CloudLayer, CloudScene } from './cloud-layer'
-import { drawLayer } from './draw-layer'
+import { clearLayer, drawFlashes, drawLayer } from './draw-layer'
 import { EMPTY_FEATURES, OUTLINE_LAYER } from './map-style'
 import { WindLayer, type WindState } from './wind-layer'
 
 const layerIdOf = (id: LayerId) => `weather-${id}`
 const ARROW_LAYER = layerIdOf('wind')
+
+/** What the layers show at one hour. */
+export interface WeatherData {
+  grids: WeatherGrids
+  time: string | null
+  /** Null while the wind of the chosen height is on its way. */
+  wind: WindField | null
+  /** Null at an hour that the satellite has not seen. */
+  flashes: ObservedFlashes | null
+}
 
 type Corners = [[number, number], [number, number], [number, number], [number, number]]
 
@@ -34,12 +46,14 @@ function drawArrow(color: string): ImageData {
   return context.getImageData(0, 0, size, size)
 }
 
-function windFeatures(grid: WeatherGrid, timeIndex: number): GeoJSON.FeatureCollection {
+function windFeatures({ grid, ...wind }: WindField, time: string | null): GeoJSON.FeatureCollection {
+  const timeIndex = time === null ? -1 : grid.times.indexOf(time)
+  if (timeIndex < 0) return EMPTY_FEATURES
   const start = timeIndex * grid.cells
   const features: GeoJSON.Feature[] = []
   for (let cell = 0; cell < grid.cells; cell++) {
-    const speed = grid.values.wind_speed_10m[start + cell]
-    const direction = grid.values.wind_direction_10m[start + cell]
+    const speed = wind.speed[start + cell]
+    const direction = wind.direction[start + cell]
     if (Number.isNaN(speed) || Number.isNaN(direction)) continue
     features.push({
       type: 'Feature',
@@ -51,12 +65,18 @@ function windFeatures(grid: WeatherGrid, timeIndex: number): GeoJSON.FeatureColl
   return { type: 'FeatureCollection', features }
 }
 
+function fieldOf(id: LayerId, { grids, time }: WeatherData) {
+  const { variable } = LAYERS[id]
+  return variable && fieldAt(grids, variable, time)
+}
+
 /** Draws the weather layers of one MapLibre map. They are all in its stack: their order is the order of the list. */
 export class WeatherLayers {
   private readonly canvases = new Map<LayerId, HTMLCanvasElement>()
   private readonly wind: WindLayer
   private readonly sky: CloudScene
   private readonly clouds: Map<LayerId, CloudLayer>
+  private stack: LayerState[] = []
 
   constructor(private readonly map: MapLibreMap) {
     this.wind = new WindLayer(layerIdOf('wind-particles'), map)
@@ -91,36 +111,52 @@ export class WeatherLayers {
     )
   }
 
-  /** Redraws the visible fields. Called when the grid, the hour or the set of visible layers changes. */
-  drawData(grid: WeatherGrid, timeIndex: number, visible: ReadonlySet<LayerId>) {
-    const corners: Corners = [
-      [grid.west, grid.north],
-      [grid.east, grid.north],
-      [grid.east, grid.south],
-      [grid.west, grid.south],
-    ]
-    for (const id of IMAGE_LAYER_IDS) {
-      if (!visible.has(id)) continue
-      const canvas = this.canvases.get(id) ?? document.createElement('canvas')
-      this.canvases.set(id, canvas)
-      drawLayer(LAYERS[id], grid, timeIndex, canvas)
-
-      const layerId = layerIdOf(id)
-      if (!this.map.getSource(layerId)) {
-        this.map.addSource(layerId, { type: 'image', coordinates: corners })
-        this.map.addLayer(
-          { id: layerId, type: 'raster', source: layerId, paint: { 'raster-fade-duration': 0 } },
-          OUTLINE_LAYER,
-        )
-      }
-      this.map.getSource<ImageSource>(layerId)?.updateImage({ image: canvas, coordinates: corners })
-    }
-    for (const [id, layer] of this.clouds) {
-      if (visible.has(id)) layer.setField(grid, grid.values[LAYERS[id].variable], timeIndex)
-    }
+  /** Redraws the visible fields. Called when the data, the hour or the set of visible layers changes. */
+  drawData(data: WeatherData, visible: ReadonlySet<LayerId>) {
+    for (const id of IMAGE_LAYER_IDS) if (visible.has(id)) this.drawImage(id, data)
+    for (const [id, layer] of this.clouds) if (visible.has(id)) layer.setField(fieldOf(id, data))
     this.map
       .getSource<GeoJSONSource>(ARROW_LAYER)
-      ?.setData(visible.has('wind') ? windFeatures(grid, timeIndex) : EMPTY_FEATURES)
+      ?.setData(visible.has('wind') && data.wind ? windFeatures(data.wind, data.time) : EMPTY_FEATURES)
+  }
+
+  private drawImage(id: LayerId, data: WeatherData) {
+    const canvas = this.canvases.get(id) ?? document.createElement('canvas')
+    this.canvases.set(id, canvas)
+    let area: BBox | null = null
+    if (id === 'lightning') {
+      const { flashes, grids } = data
+      if (flashes && grids.base) drawFlashes(LAYERS[id], flashes, grids.base.cols, canvas)
+      area = flashes
+    } else {
+      const field = fieldOf(id, data)
+      if (field) drawLayer(LAYERS[id], field, canvas)
+      area = field?.grid ?? null
+    }
+
+    const layerId = layerIdOf(id)
+    if (!area) {
+      // Nothing to show at this hour: the former image must not stay.
+      clearLayer(canvas)
+      this.map.getSource<ImageSource>(layerId)?.updateImage({ image: canvas })
+      return
+    }
+    const coordinates: Corners = [
+      [area.west, area.north],
+      [area.east, area.north],
+      [area.east, area.south],
+      [area.west, area.south],
+    ]
+    if (!this.map.getSource(layerId)) {
+      this.map.addSource(layerId, { type: 'image', coordinates })
+      this.map.addLayer(
+        { id: layerId, type: 'raster', source: layerId, paint: { 'raster-fade-duration': 0 } },
+        OUTLINE_LAYER,
+      )
+      // The new layer has to take its place among the others.
+      this.applyStack(this.stack)
+    }
+    this.map.getSource<ImageSource>(layerId)?.updateImage({ image: canvas, coordinates })
   }
 
   setWind(state: WindState) {
@@ -139,6 +175,7 @@ export class WeatherLayers {
 
   /** Visibility, opacity and stacking order: no data is redrawn. */
   applyStack(layers: LayerState[]) {
+    this.stack = layers
     // From the bottom to the top, each layer is placed just under the outline.
     for (const { id, visible, opacity } of layers.toReversed()) {
       const layerId = layerIdOf(id)

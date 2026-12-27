@@ -17,7 +17,7 @@ import {
 import { cardinal, formatNumber, formatQuantity } from '@/frontend/domain/format'
 import { clockLabel, dayOf, dayTinyLabel, hourOf } from '@/frontend/domain/time'
 import { Failure, Loading } from '@/frontend/ui/feedback'
-import type { SelectedPoint } from '@/frontend/workspace/workspace-context'
+import type { SelectedPoint } from '@/frontend/domain/saved-view'
 import type { AirForecast, FloodForecast, HourlySeries, PointForecast } from '@/shared/forecast'
 import { usePlaceHours } from '@/frontend/workspace/use-place-hours'
 

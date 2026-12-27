@@ -2,7 +2,8 @@
 
 import type { ReactNode } from 'react'
 import { CalendarClock, Expand, House, Minus, Plus, Satellite, Shrink } from 'lucide-react'
-import { mapCredits } from '@/frontend/domain/tiles'
+import { modelText } from '@/frontend/domain/models'
+import { HOUR_MS } from '@/frontend/domain/satellite'
 import { formatClock } from '@/frontend/domain/time'
 import { IconButton } from '@/frontend/ui/button'
 import { Failure } from '@/frontend/ui/feedback'
@@ -57,31 +58,46 @@ export function MapControls({ onZoomIn, onZoomOut, extra }: MapControlsProps) {
 }
 
 export function MapCredits() {
-  const { cloudsShown, observed } = useWorkspace()
+  const { credits } = useWorkspace()
   return (
     <p className="absolute bottom-0 right-0 max-w-[70%] rounded-tl-md bg-surface/80 px-2 py-0.5 text-right text-2xs text-ink-2">
-      {mapCredits(cloudsShown ? observed.sky : null)}
+      {credits}
     </p>
   )
 }
 
-/** Says whether the clouds on the map were seen by the satellite or are drawn from the forecast. */
-export function CloudOrigin() {
-  const { cloudsShown, observed, timeline } = useWorkspace()
-  if (!cloudsShown || !timeline.ready) return null
-  const { state, sky } = observed
-  const Icon = state === 'forecast' ? CalendarClock : Satellite
+/** Says what the satellite has seen and what is only forecast. */
+export function Origins() {
+  const { cloudsShown, observed, flashesShown, flashes, timeline } = useWorkspace()
+  if (!timeline.ready) return null
+  const clock = (instant: number) => formatClock(new Date(instant), timeline.timeZone)
+
+  let clouds = 'Image satellite en cours de chargement'
+  if (observed.state === 'none') clouds = 'Nuages prévus, forme dessinée'
+  else if (observed.data) clouds = `Nuages observés par satellite à ${clock(observed.data.instant)}`
+
+  let lightning = 'Éclairs en cours de chargement'
+  if (flashes.state === 'none') lightning = 'Éclairs : aucune image pour cette heure'
+  else if (flashes.data) {
+    const { instant, highest } = flashes.data
+    const period = `de ${clock(instant - HOUR_MS)} à ${clock(instant)}`
+    lightning = highest ? `Éclairs vus par satellite ${period}` : `Aucun éclair vu par satellite ${period}`
+  }
+
   return (
-    <p
-      role="status"
-      className="absolute left-3 top-3 flex items-center gap-1.5 rounded-md bg-surface/95 px-2 py-1 text-xs shadow-float"
-    >
-      <Icon className={state === 'forecast' ? 'size-3.5 text-ink-3' : 'size-3.5 text-accent'} aria-hidden />
-      {state === 'forecast'
-        ? 'Nuages prévus, forme dessinée'
-        : sky
-          ? `Nuages observés par satellite à ${formatClock(new Date(sky.instant), timeline.timeZone)}`
-          : 'Image satellite en cours de chargement'}
+    <div role="status" className="absolute left-3 top-3 flex flex-col items-start gap-1.5">
+      {cloudsShown && <Origin observed={observed.state !== 'none'}>{clouds}</Origin>}
+      {flashesShown && <Origin observed={flashes.state !== 'none'}>{lightning}</Origin>}
+    </div>
+  )
+}
+
+function Origin({ observed, children }: { observed: boolean; children: ReactNode }) {
+  const Icon = observed ? Satellite : CalendarClock
+  return (
+    <p className="flex items-center gap-1.5 rounded-md bg-surface/95 px-2 py-1 text-xs shadow-float">
+      <Icon className={observed ? 'size-3.5 text-accent' : 'size-3.5 text-ink-3'} aria-hidden />
+      {children}
     </p>
   )
 }
@@ -91,10 +107,19 @@ export function MapNotice({ children }: { children: ReactNode }) {
   return <div className="absolute left-1/2 top-3 w-max max-w-80 -translate-x-1/2">{children}</div>
 }
 
-/** The former zone stays on screen when a new one fails: the title says which case it is. */
-export function ForecastFailure() {
-  const { forecast } = useWorkspace()
-  if (!forecast.error) return null
+/**
+ * What is wrong with the forecast, if anything. The former zone stays on screen when a new one fails: the title says
+ * which case it is.
+ */
+export function ForecastStatus() {
+  const { forecast, uncovered, model } = useWorkspace()
+  if (!forecast.error) {
+    return uncovered ? (
+      <p role="status" className="max-w-72 rounded-lg bg-surface/95 px-3 py-2 shadow-float">
+        Le modèle {modelText(model).name} s’arrête avant cette heure. Choisissez un autre modèle ou une heure plus proche.
+      </p>
+    ) : null
+  }
   return (
     <Failure
       title={forecast.grid ? 'Cette zone n’est pas à jour' : 'Prévisions indisponibles'}

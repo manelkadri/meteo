@@ -10,6 +10,7 @@ export function usePlaceHours(times: string[], timeZone: string) {
   const instants = useMemo(() => toInstants(times, timeZone), [times, timeZone])
   return {
     index: indexAtInstant(instants, timeline.instant),
+    nowIndex: indexAtInstant(instants, timeline.now),
     select: (index: number) => timeline.selectInstant(instants[index]),
   }
 }

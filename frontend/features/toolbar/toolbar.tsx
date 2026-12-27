@@ -1,16 +1,18 @@
 'use client'
 
 import { Download, Globe, Map, Mountain, PanelLeft } from 'lucide-react'
+import { MODE_NAMES, type ViewMode } from '@/frontend/domain/saved-view'
 import { HelpDialog } from '@/frontend/features/help/help-dialog'
 import { SearchField } from '@/frontend/features/search/search-field'
 import { Button, IconButton } from '@/frontend/ui/button'
 import { Segmented, type Segment } from '@/frontend/ui/segmented'
-import { useWorkspace, type ViewMode } from '@/frontend/workspace/workspace-context'
+import { useWorkspace } from '@/frontend/workspace/workspace-context'
+import { ViewsMenu } from './views-menu'
 
-const VIEWS: Segment<ViewMode>[] = [
-  { id: '2d', label: '2D', icon: <Map aria-hidden /> },
-  { id: '3d', label: 'Relief', icon: <Mountain aria-hidden /> },
-  { id: 'immersive', label: 'Globe', icon: <Globe aria-hidden /> },
+const MODES: Segment<ViewMode>[] = [
+  { id: '2d', label: MODE_NAMES['2d'], icon: <Map aria-hidden /> },
+  { id: '3d', label: MODE_NAMES['3d'], icon: <Mountain aria-hidden /> },
+  { id: 'immersive', label: MODE_NAMES.immersive, icon: <Globe aria-hidden /> },
 ]
 
 interface ToolbarProps {
@@ -35,7 +37,7 @@ export function Toolbar({ sidebarOpen, onToggleSidebar }: ToolbarProps) {
       </h1>
       <Segmented
         label="Vue"
-        segments={VIEWS}
+        segments={MODES}
         value={mode}
         onChange={changeMode}
         className="shrink-0 max-sm:[&_svg]:hidden"
@@ -43,6 +45,7 @@ export function Toolbar({ sidebarOpen, onToggleSidebar }: ToolbarProps) {
       <div className="flex min-w-0 flex-1 justify-end">
         <SearchField />
       </div>
+      <ViewsMenu />
       <Button variant="plain" onClick={() => void exportImage()} title="Enregistrer la carte en image" className="max-lg:px-1.5">
         <Download className="size-4" aria-hidden />
         <span className="max-lg:sr-only">Exporter</span>

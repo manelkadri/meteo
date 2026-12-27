@@ -1,10 +1,11 @@
 import type { Material, Primitive } from 'cesium'
-import type { WeatherGrid } from '@/frontend/domain/grid'
+import { meanOverGrid, windAt, type WeatherGrid } from '@/frontend/domain/grid'
 import { CLOUD_LEVEL_ALTITUDES, QUALITIES, type CloudSettings, type QualityMode } from '@/frontend/domain/immersion'
-import { GLOBE_LAYER_IDS, LAYERS, type LayerState } from '@/frontend/domain/layers'
+import { GLOBE_LAYER_IDS, type LayerState } from '@/frontend/domain/layers'
 import { cloudNoise } from '@/frontend/domain/noise'
 import { mercatorY } from '@/frontend/domain/projection'
 import { CLOUD_BANDS, CLOUD_LEVELS, HIGHEST_TOP, type CloudLayerId, type ObservedSky } from '@/frontend/domain/satellite'
+import type { GridVariable } from '@/shared/forecast'
 import type { BBox } from '@/shared/grid'
 import type { Globe } from './create-globe'
 import type { CloudShade } from './light'
@@ -151,7 +152,7 @@ export class CloudField {
     }
     // Tied to the ground: the shapes stay in place when the zone changes.
     this.anchor = { x: west / tile.x, y: south / tile.y }
-    this.velocity = meanWind(grid, timeIndex, tile)
+    this.velocity = driftVelocity(grid, timeIndex, tile)
 
     const { sheets } = this
     const covers = new Map(visible.map(({ id }) => [id, drawCover(grid, id, timeIndex)]))
@@ -308,27 +309,30 @@ interface ShownCloud {
 
 const isCloud = (id: string): id is CloudLayerId => id in LEVELS
 
-/** Mean wind of the zone, in repetitions of the pattern per second. */
-function meanWind(grid: WeatherGrid, timeIndex: number, tile: { x: number; y: number }) {
-  const start = timeIndex * grid.cells
-  const mean = (field: Float32Array) => {
-    const known = field.subarray(start, start + grid.cells).filter((value) => !Number.isNaN(value))
-    return known.length ? known.reduce((sum, value) => sum + value, 0) / known.length : 0
-  }
+/** Mean wind of the zone at 10 m, in repetitions of the pattern per second. */
+function driftVelocity(grid: WeatherGrid, timeIndex: number, tile: { x: number; y: number }) {
+  const wind = windAt({ base: grid, hazards: null, upperWind: null }, '10m')
+  const mean = (field: Float32Array | undefined) => meanOverGrid({ grid, field, timeIndex }) ?? 0
   const degreesPerSecond = DRIFT_SPEEDUP / 3600 / KM_PER_DEGREE
   const cosLat = Math.cos((((grid.south + grid.north) / 2) * Math.PI) / 180)
   return {
-    x: (mean(grid.windEast) * degreesPerSecond) / cosLat / tile.x,
-    y: (mean(grid.windNorth) * degreesPerSecond) / tile.y,
+    x: (mean(wind?.east) * degreesPerSecond) / cosLat / tile.x,
+    y: (mean(wind?.north) * degreesPerSecond) / tile.y,
   }
 }
 
 const SMOOTHING = 8
+const COVERS = {
+  'clouds-low': 'cloud_cover_low',
+  'clouds-mid': 'cloud_cover_mid',
+  'clouds-high': 'cloud_cover_high',
+} as const satisfies Record<CloudLayerId, GridVariable>
 
 /** Forecast cover as a small grey image, north at the top, enlarged so that cells do not show. */
 function drawCover(grid: WeatherGrid, id: CloudLayerId, timeIndex: number): HTMLCanvasElement {
   const start = timeIndex * grid.cells
-  const cover = grid.values[LAYERS[id].variable].subarray(start, start + grid.cells)
+  const cover = grid.values[COVERS[id]]?.subarray(start, start + grid.cells) ?? new Float32Array(grid.cells)
+  // A missing value is drawn as a clear sky.
   const cells = grayscale(grid.cols, grid.rows, cover.map((percent) => (percent || 0) / 100))
   const canvas = emptyCanvas(grid.cols * SMOOTHING, grid.rows * SMOOTHING)
   const context = canvas.getContext('2d')

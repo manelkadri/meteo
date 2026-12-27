@@ -1,11 +1,19 @@
-import type { GridForecast, GridVariable } from '@/shared/forecast'
+import { GRID_GROUPS, type GridForecast, type GridGroup, type GridVariable } from '@/shared/forecast'
 import type { BBox } from '@/shared/grid'
+import type { WindHeight } from './layers'
 
 /** Displayed area, whichever engine draws it. */
 export interface MapView {
   bounds: BBox
   zoom: number
   center: { lng: number; lat: number }
+  /** Angles of the camera, in degrees. Each engine counts them its own way. */
+  pitch: number
+  bearing: number
+  /** Distance to the centre in metres, on the globe. */
+  range?: number
+  /** Height of the relief at the centre, as the globe draws it. */
+  height?: number
 }
 
 export const FRANCE_BOUNDS: [[number, number], [number, number]] = [
@@ -25,11 +33,11 @@ export interface WeatherGrid extends BBox {
   times: string[]
   fetchedAt: number
   /** Flat arrays indexed as `time * cells + cell`, cells ordered north to south, west to east. */
-  values: Record<GridVariable, Float32Array>
-  /** Wind as components towards east and north (km/h). Unlike a direction, they can be interpolated. */
-  windEast: Float32Array
-  windNorth: Float32Array
+  values: Partial<Record<GridVariable, Float32Array>>
 }
+
+/** Grids of the displayed zone. Those a visible layer needs, once they have arrived. */
+export type WeatherGrids = Record<GridGroup, WeatherGrid | null>
 
 export function toWeatherGrid(forecast: GridForecast): WeatherGrid {
   const { bounds, cols, rows, timeZone, times, fetchedAt } = forecast
@@ -38,19 +46,29 @@ export function toWeatherGrid(forecast: GridForecast): WeatherGrid {
       name,
       Float32Array.from(series, (value) => value ?? Number.NaN),
     ]),
-  ) as Record<GridVariable, Float32Array>
+  )
+  return { ...bounds, cols, rows, cells: cols * rows, timeZone, times, fetchedAt, values }
+}
 
-  const speed = values.wind_speed_10m
-  const direction = values.wind_direction_10m
-  const windEast = new Float32Array(speed.length)
-  const windNorth = new Float32Array(speed.length)
-  for (let i = 0; i < speed.length; i++) {
-    // The direction is where the wind comes from: it blows the opposite way.
-    const radians = (direction[i] * Math.PI) / 180
-    windEast[i] = -speed[i] * Math.sin(radians)
-    windNorth[i] = -speed[i] * Math.cos(radians)
-  }
-  return { ...bounds, cols, rows, cells: cols * rows, timeZone, times, fetchedAt, values, windEast, windNorth }
+/** Group of the grid that holds a variable. */
+export function groupOf(variable: GridVariable): GridGroup {
+  const groups = Object.keys(GRID_GROUPS) as GridGroup[]
+  return groups.find((group) => (GRID_GROUPS[group] as readonly GridVariable[]).includes(variable))!
+}
+
+/** Values of one variable at one hour, ready to be drawn. Null when the grid or the hour is missing. */
+export interface FieldAtHour {
+  grid: WeatherGrid
+  /** Undefined when the model does not give the variable. */
+  field: Float32Array | undefined
+  timeIndex: number
+}
+
+/** The grids arrive one after the other: the hour is looked up in the one that holds the variable. */
+export function fieldAt(grids: WeatherGrids, variable: GridVariable, time: string | null): FieldAtHour | null {
+  const grid = grids[groupOf(variable)]
+  const timeIndex = time === null ? -1 : (grid?.times.indexOf(time) ?? -1)
+  return grid && timeIndex >= 0 ? { grid, field: grid.values[variable], timeIndex } : null
 }
 
 export function cellPosition(grid: WeatherGrid, cell: number): [lng: number, lat: number] {
@@ -77,15 +95,52 @@ export function sampleField(grid: WeatherGrid, field: Float32Array, timeIndex: n
   return top + (bottom - top) * (v - row)
 }
 
+/** False beyond the last hour of the model. */
+export function hasValues({ grid, field, timeIndex }: FieldAtHour): boolean {
+  const start = timeIndex * grid.cells
+  return field?.subarray(start, start + grid.cells).some((value) => !Number.isNaN(value)) ?? false
+}
+
 /** Mean of a variable over the whole grid at one hour, or null without data. */
-export function meanOverGrid(grid: WeatherGrid, variable: GridVariable, timeIndex: number): number | null {
+export function meanOverGrid({ grid, field, timeIndex }: FieldAtHour): number | null {
+  if (!field) return null
   const start = timeIndex * grid.cells
   let sum = 0
   let count = 0
-  for (const value of grid.values[variable].subarray(start, start + grid.cells)) {
+  for (const value of field.subarray(start, start + grid.cells)) {
     if (Number.isNaN(value)) continue
     sum += value
     count++
   }
   return count ? sum / count : null
+}
+
+/** Wind as components towards east and north (km/h). Unlike a direction, they can be interpolated. */
+export interface WindField {
+  grid: WeatherGrid
+  speed: Float32Array
+  direction: Float32Array
+  east: Float32Array
+  north: Float32Array
+}
+
+/** Wind at one height, or null while its grid is on its way. */
+export function windAt(grids: WeatherGrids, height: WindHeight): WindField | null {
+  const speedName = `wind_speed_${height}` as const
+  const grid = grids[groupOf(speedName)]
+  const speed = grid?.values[speedName]
+  const direction = grid?.values[`wind_direction_${height}`]
+  return grid && speed && direction ? toWindField(grid, speed, direction) : null
+}
+
+function toWindField(grid: WeatherGrid, speed: Float32Array, direction: Float32Array): WindField {
+  const east = new Float32Array(speed.length)
+  const north = new Float32Array(speed.length)
+  for (let i = 0; i < speed.length; i++) {
+    // The direction is where the wind comes from: it blows the opposite way.
+    const radians = (direction[i] * Math.PI) / 180
+    east[i] = -speed[i] * Math.sin(radians)
+    north[i] = -speed[i] * Math.cos(radians)
+  }
+  return { grid, speed, direction, east, north }
 }

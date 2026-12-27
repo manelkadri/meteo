@@ -1,12 +1,14 @@
 'use client'
 
 import { useMemo, type CSSProperties } from 'react'
+import clsx from 'clsx'
 import { Pause, Play, Sunrise, Sunset } from 'lucide-react'
 import { daylightPeriods } from '@/frontend/domain/astronomy'
 import {
   clockLabel,
   dayOf,
   dayShortLabel,
+  dayTinyLabel,
   formatClock,
   hourOf,
   relativeDayLabel,
@@ -77,14 +79,15 @@ function Track() {
   const days = times.flatMap((iso, i) => (i === 0 || dayOf(iso) !== dayOf(times[i - 1]) ? [{ iso, at: instants[i] }] : []))
 
   return (
-    <div className="relative min-w-0 flex-1 max-sm:order-last max-sm:basis-full">
+    <div className="@container relative min-w-0 flex-1 max-sm:order-last max-sm:basis-full">
       {/* The knob is 16 px wide: everything else is laid out on the path of its centre. */}
       <div className="absolute inset-x-2 inset-y-0" aria-hidden>
         {days.map(({ iso, at }, i) => (
           <div key={iso} className="absolute inset-y-0" style={{ left: `${place(at)}%` }}>
             {i > 0 && <span className="absolute inset-y-0 border-l border-line" />}
             <span className="absolute left-0 top-0 whitespace-nowrap pl-1.5 text-2xs font-medium text-ink-2">
-              {dayShortLabel(iso)}
+              <span className="@max-[600px]:hidden">{dayShortLabel(iso)}</span>
+              <span className="@min-[600px]:hidden">{dayTinyLabel(iso)}</span>
             </span>
           </div>
         ))}
@@ -108,7 +111,10 @@ function Track() {
           return hour % 6 === 0 && hour !== 0 ? (
             <span
               key={iso}
-              className="absolute top-[31px] -translate-x-1/2 text-2xs tabular-nums text-ink-3"
+              className={clsx(
+                'absolute top-[31px] -translate-x-1/2 whitespace-nowrap text-2xs tabular-nums text-ink-3',
+                hour !== 12 && '@max-[960px]:hidden',
+              )}
               style={{ left: `${place(instants[i])}%` }}
             >
               {hour} h

@@ -1,5 +1,5 @@
 import type { CustomLayerInterface, Map as MapLibreMap } from 'maplibre-gl'
-import { sampleField, type WeatherGrid } from '@/frontend/domain/grid'
+import { sampleField, type WindField } from '@/frontend/domain/grid'
 import { WIND_STOPS } from '@/frontend/domain/layers'
 import { samplePalette } from '@/frontend/domain/palette'
 import { RenderTarget, ShaderProgram, ignoreDepth } from './shader-program'
@@ -116,7 +116,9 @@ function createTools(gl: WebGL2RenderingContext) {
 type WindTools = ReturnType<typeof createTools>
 
 export interface WindState {
-  grid: WeatherGrid | null
+  /** Null while the wind of the chosen height is on its way. */
+  wind: WindField | null
+  /** Negative when the hour is missing. */
   timeIndex: number
   running: boolean
   speed: number
@@ -140,7 +142,7 @@ export class WindLayer implements CustomLayerInterface {
   /** Lines of the frame: two positions and a class of speed for each. */
   private readonly lines = new Float32Array(MAX_PARTICLES * LINE_SIZE)
 
-  private state: WindState = { grid: null, timeIndex: 0, running: false, speed: 1, density: 1 }
+  private state: WindState = { wind: null, timeIndex: 0, running: false, speed: 1, density: 1 }
   private count = 0
   private lastTime = 0
   private restart = true
@@ -160,8 +162,8 @@ export class WindLayer implements CustomLayerInterface {
   }
 
   update(state: WindState) {
-    const { grid, timeIndex, running } = this.state
-    if (state.grid !== grid || state.timeIndex !== timeIndex || state.running !== running) this.restart = true
+    const { wind, timeIndex, running } = this.state
+    if (state.wind !== wind || state.timeIndex !== timeIndex || state.running !== running) this.restart = true
     this.state = state
     this.map.triggerRepaint()
   }
@@ -170,7 +172,8 @@ export class WindLayer implements CustomLayerInterface {
   prerender(gl: WebGL2RenderingContext) {
     const { tools } = this
     const { clientWidth, clientHeight } = this.map.getCanvas()
-    if (!this.state.running || !this.state.grid || !tools || !clientWidth || !clientHeight) return
+    const { wind } = this.state
+    if (!this.ready || !wind || !tools || !clientWidth || !clientHeight) return
     const now = performance.now()
     const elapsed = Math.min(0.05, (now - this.lastTime) / 1000)
     this.lastTime = now
@@ -192,7 +195,7 @@ export class WindLayer implements CustomLayerInterface {
       fade.draw()
     }
 
-    const count = this.advance(this.state.grid, elapsed, clientWidth, clientHeight)
+    const count = this.advance(wind, elapsed, clientWidth, clientHeight)
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     ignoreDepth(gl)
     line.use()
@@ -211,7 +214,7 @@ export class WindLayer implements CustomLayerInterface {
   }
 
   render(gl: WebGL2RenderingContext) {
-    if (!this.state.running || !this.state.grid || !this.tools?.target.width) return
+    if (!this.ready || !this.tools?.target.width) return
     const { compose, target } = this.tools
     compose.use()
     compose.texture('u_trails', 0, gl.TEXTURE_2D, target.texture)
@@ -221,13 +224,18 @@ export class WindLayer implements CustomLayerInterface {
     this.map.triggerRepaint()
   }
 
+  private get ready() {
+    const { running, wind, timeIndex } = this.state
+    return running && wind !== null && timeIndex >= 0
+  }
+
   /** Trails are drawn in screen space: they are wiped as soon as the map moves. */
   private readonly requestRestart = () => {
     this.restart = true
   }
 
   /** Moves the particles and fills `lines`. Returns the number of lines. */
-  private advance(grid: WeatherGrid, elapsed: number, width: number, height: number): number {
+  private advance(wind: WindField, elapsed: number, width: number, height: number): number {
     const { timeIndex, speed, density } = this.state
     const bounds = this.map.getBounds()
     const west = bounds.getWest()
@@ -253,8 +261,8 @@ export class WindLayer implements CustomLayerInterface {
       this.life[i] -= elapsed
       const lng = this.lng[i]
       const lat = this.lat[i]
-      const east = sampleField(grid, grid.windEast, timeIndex, lng, lat)
-      const north = sampleField(grid, grid.windNorth, timeIndex, lng, lat)
+      const east = sampleField(wind.grid, wind.east, timeIndex, lng, lat)
+      const north = sampleField(wind.grid, wind.north, timeIndex, lng, lat)
       const windSpeed = Math.hypot(east, north)
       const inView = lng >= west && lng <= west + spanLng && lat >= south && lat <= south + spanLat
       if (!inView || this.life[i] <= 0 || !(windSpeed >= CALM_KMH)) {

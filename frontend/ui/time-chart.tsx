@@ -5,7 +5,7 @@ import clsx from 'clsx'
 import { areaPath, bandPath, linePath, niceScale, type Scale } from '@/frontend/domain/chart'
 import { CHART_INK } from '@/frontend/domain/chart-colors'
 import { formatNumber } from '@/frontend/domain/format'
-import { clockLabel, dayOf, dayShortLabel, dayTinyLabel, hourOf } from '@/frontend/domain/time'
+import { clockLabel, dayTinyLabel, timeAxis } from '@/frontend/domain/time'
 import type { HourlySeries } from '@/shared/forecast'
 
 export interface ChartSeries {
@@ -61,6 +61,7 @@ export function TimeChart({
   const x = (index: number) => LEFT + (index / last) * plotWidth
   const y = (value: number) => bottom - ((value - scale.min) / (scale.max - scale.min)) * (bottom - TOP)
   const focus = hovered ?? selectedIndex
+  const axis = timeAxis(times)
 
   function indexAt(event: PointerEvent<SVGElement>): number {
     const box = event.currentTarget.getBoundingClientRect()
@@ -118,27 +119,21 @@ export function TimeChart({
             </text>
           </g>
         ))}
-        {times.map((iso, index) => {
-          const hour = hourOf(iso)
-          const newDay = index === 0 || dayOf(iso) !== dayOf(times[index - 1])
-          return (
-            <g key={iso} fill={CHART_INK.label}>
-              {newDay && index > 0 && (
-                <line x1={x(index)} x2={x(index)} y1={TOP} y2={height} stroke={CHART_INK.axis} />
-              )}
-              {newDay && index < times.length - 6 && (
-                <text x={x(index) + (index > 0 ? 5 : 0)} y={height - 3}>
-                  {dayShortLabel(iso)}
-                </text>
-              )}
-              {(hour === 6 || hour === 12 || hour === 18) && (
-                <text x={x(index)} y={bottom + 13} textAnchor="middle" className="tabular-nums">
-                  {hour}
-                </text>
-              )}
-            </g>
-          )
-        })}
+        {axis.days.map(({ index, label }) => (
+          <g key={index}>
+            {index > 0 && <line x1={x(index)} x2={x(index)} y1={TOP} y2={height} stroke={CHART_INK.axis} />}
+            {index < times.length - 6 && (
+              <text x={x(index) + (index > 0 ? 3 : 0)} y={height - 3} fill={CHART_INK.label}>
+                {label}
+              </text>
+            )}
+          </g>
+        ))}
+        {axis.hours.map(({ index, hour }) => (
+          <text key={index} x={x(index)} y={bottom + 13} textAnchor="middle" fill={CHART_INK.label} className="tabular-nums">
+            {hour}
+          </text>
+        ))}
         <line x1={LEFT} x2={WIDTH - RIGHT} y1={bottom} y2={bottom} stroke={CHART_INK.axis} />
 
         {band && <path d={bandPath(band.upper, band.lower, x, y)} fill="#1d1d1f" fillOpacity={0.07} />}

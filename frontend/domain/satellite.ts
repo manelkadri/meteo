@@ -35,7 +35,14 @@ export const HOUR_MS = 3_600_000
 type Product = 'photo' | 'infrared' | 'tops'
 
 const SERVICE = 'https://view.eumetsat.int/geoserver/wms'
-const PRODUCTS: Record<Product, { layer: string; style: string; format: string }> = {
+
+interface SatelliteLayer {
+  layer: string
+  style: string
+  format: 'image/jpeg' | 'image/png'
+}
+
+const PRODUCTS: Record<Product, SatelliteLayer> = {
   photo: { layer: 'mtg_fd:rgb_geocolour', style: '', format: 'image/jpeg' },
   infrared: { layer: 'mtg_fd:ir105_hrfi', style: 'mtg_fd:mtg_fd_ir105_hrfi_grayscale', format: 'image/jpeg' },
   tops: { layer: 'msg_fes:cth', style: '', format: 'image/png' },
@@ -54,7 +61,7 @@ const TWILIGHT = [Math.sin((5 * Math.PI) / 180), Math.sin((12 * Math.PI) / 180)]
 /** Beyond this angle from the point under the satellite, the Earth is seen too much from the side. */
 const HORIZON = Math.cos((72 * Math.PI) / 180)
 
-/** True when the whole area is in sight, at an hour that has already come. Only full hours are free to use. */
+/** True when the whole area is in sight, at an hour that has already come. */
 export function canBeObserved({ west, south, east, north }: BBox, instant: number, now: number): boolean {
   if (instant > now || instant % HOUR_MS !== 0) return false
   return [west, east].every((lng) =>
@@ -64,26 +71,21 @@ export function canBeObserved({ west, south, east, north }: BBox, instant: numbe
 
 /** Images needed for an area at one hour, with their addresses. */
 export function skyImages(area: BBox, instant: number): Partial<Record<Product, string>> {
+  const { lowest, highest } = sunRange(area, instant)
+  return {
+    ...(highest > TWILIGHT[0] && { photo: imageUrl(PRODUCTS.photo, area, instant) }),
+    ...(lowest < TWILIGHT[1] && { infrared: imageUrl(PRODUCTS.infrared, area, instant) }),
+    tops: imageUrl(PRODUCTS.tops, area, instant, TOPS_REDUCTION),
+  }
+}
+
+/** Address of one image over an area. `reduction` divides the finest size that is worth asking. */
+export function imageUrl({ layer, style, format }: SatelliteLayer, area: BBox, instant: number, reduction = 1): string {
   const span = {
     x: mercatorX(area.east) - mercatorX(area.west),
     y: mercatorY(area.south) - mercatorY(area.north),
   }
-  const pixel = Math.max(FINEST_PIXEL, Math.sqrt((span.x * span.y) / MAX_PIXELS))
-  const size = { width: Math.ceil(span.x / pixel), height: Math.ceil(span.y / pixel) }
-  const reduced = {
-    width: Math.max(2, Math.round(size.width / TOPS_REDUCTION)),
-    height: Math.max(2, Math.round(size.height / TOPS_REDUCTION)),
-  }
-  const { lowest, highest } = sunRange(area, instant)
-  return {
-    ...(highest > TWILIGHT[0] && { photo: imageUrl('photo', area, instant, size) }),
-    ...(lowest < TWILIGHT[1] && { infrared: imageUrl('infrared', area, instant, size) }),
-    tops: imageUrl('tops', area, instant, reduced),
-  }
-}
-
-function imageUrl(product: Product, area: BBox, instant: number, size: { width: number; height: number }): string {
-  const { layer, style, format } = PRODUCTS[product]
+  const pixel = Math.max(FINEST_PIXEL, Math.sqrt((span.x * span.y) / MAX_PIXELS)) * reduction
   const metresX = (lng: number) => ((mercatorX(lng) - 0.5) * WORLD_METRES).toFixed(0)
   const metresY = (lat: number) => ((0.5 - mercatorY(lat)) * WORLD_METRES).toFixed(0)
   return `${SERVICE}?${new URLSearchParams({
@@ -93,11 +95,11 @@ function imageUrl(product: Product, area: BBox, instant: number, size: { width: 
     layers: layer,
     styles: style,
     format,
-    transparent: String(product === 'tops'),
+    transparent: String(format === 'image/png'),
     crs: 'EPSG:3857',
     bbox: [metresX(area.west), metresY(area.south), metresX(area.east), metresY(area.north)].join(','),
-    width: String(size.width),
-    height: String(size.height),
+    width: String(Math.max(2, Math.ceil(span.x / pixel))),
+    height: String(Math.max(2, Math.ceil(span.y / pixel))),
     time: new Date(instant).toISOString(),
   })}`
 }

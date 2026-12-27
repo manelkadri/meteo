@@ -1,5 +1,5 @@
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap } from 'maplibre-gl'
-import { sampleField, type WeatherGrid } from '@/frontend/domain/grid'
+import { sampleField, type FieldAtHour, type WeatherGrid } from '@/frontend/domain/grid'
 import { CLOUD_BANDS, CLOUD_LEVELS, HIGHEST_TOP, type CloudLayerId, type ObservedSky } from '@/frontend/domain/satellite'
 import { createCloudNoise } from './cloud-noise'
 import { COMPOSE_SHADER, FLAT_OPACITY, FORECAST_SHADER, OBSERVED_SHADER } from './cloud-shaders'
@@ -271,7 +271,13 @@ export class CloudLayer implements CustomLayerInterface {
   }
 
   /** Cover of the whole grid at one hour, from 0 to 100 %. */
-  setField(grid: WeatherGrid, field: Float32Array, timeIndex: number) {
+  setField(cover: FieldAtHour | null) {
+    this.cover = cover?.field ? this.drawCover(cover.grid, cover.field, cover.timeIndex) : null
+    this.drawn = ''
+    this.scene.map.triggerRepaint()
+  }
+
+  private drawCover(grid: WeatherGrid, field: Float32Array, timeIndex: number) {
     const width = grid.cols * COVER_PIXELS_PER_CELL
     const height = grid.rows * COVER_PIXELS_PER_CELL
     const pixels = new Uint8Array(width * height)
@@ -285,9 +291,7 @@ export class CloudLayer implements CustomLayerInterface {
         pixels[y * width + x] = percent * 2.55 * fadeAt(u) * fadeAt(v)
       }
     }
-    this.cover = { pixels, width, height, area: mapArea(grid) }
-    this.drawn = ''
-    this.scene.map.triggerRepaint()
+    return { pixels, width, height, area: mapArea(grid) }
   }
 
   prerender(gl: WebGL2RenderingContext, input: CustomRenderMethodInput) {

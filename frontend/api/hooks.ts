@@ -3,6 +3,7 @@
 import { useCallback } from 'react'
 import useSWR, { useSWRConfig, type SWRConfiguration } from 'swr'
 import { toWeatherGrid, type WeatherGrid } from '@/frontend/domain/grid'
+import type { GridGroup, ModelChoice } from '@/shared/forecast'
 import type { GridArea } from '@/shared/grid'
 import { api, type Coordinates } from './client'
 
@@ -26,10 +27,11 @@ export function useRetryFailed() {
   }, [cache, mutate])
 }
 
-export function useGridForecast(area: GridArea | null) {
+/** One group of variables over an area. Without an area, nothing is asked. */
+export function useGridForecast(area: GridArea | null, group: GridGroup, model: ModelChoice) {
   return useSWR<WeatherGrid, Error>(
-    area && ['grid', area.bounds, area.level, area.timeZone],
-    async () => toWeatherGrid(await api.grid(area!)),
+    area && ['grid', group, model, area.bounds, area.level, area.timeZone],
+    async () => toWeatherGrid(await api.grid(area!, group, model)),
     { ...OPTIONS, keepPreviousData: true },
   )
 }
@@ -39,7 +41,8 @@ function usePointResource<T>(name: string, position: Coordinates | null, load: (
   return useSWR<T, Error>(key, () => load(position!), OPTIONS)
 }
 
-export const usePointForecast = (position: Coordinates | null) => usePointResource('point', position, api.point)
+export const usePointForecast = (position: Coordinates | null, model: ModelChoice) =>
+  usePointResource(`point ${model}`, position, (place) => api.point(place, model))
 export const useModelsForecast = (position: Coordinates | null) => usePointResource('models', position, api.models)
 export const useAirForecast = (position: Coordinates | null) => usePointResource('air', position, api.airQuality)
 export const useFloodForecast = (position: Coordinates | null) => usePointResource('flood', position, api.flood)
