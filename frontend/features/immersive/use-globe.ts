@@ -113,8 +113,14 @@ export function useGlobe({ container, start, ...events }: UseGlobeOptions) {
 
     return () => {
       cancelled = true
-      current?.rotation.destroy()
-      current?.globe.widget.destroy()
+      if (current) {
+        const { widget } = current.globe
+        const input = widget.screenSpaceEventHandler
+        current.rotation.destroy()
+        widget.destroy()
+        // Cesium leaves it running: a late mouse event would look for a scene that is gone.
+        if (!input.isDestroyed()) input.destroy()
+      }
       setLoaded(null)
       setTerrain(null)
       setCursor(null)
