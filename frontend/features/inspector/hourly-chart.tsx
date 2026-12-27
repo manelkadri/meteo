@@ -6,7 +6,7 @@ import { AGGREGATE_COLOR, CHART_COLORS } from '@/frontend/domain/chart-colors'
 import { Segmented } from '@/frontend/ui/segmented'
 import { TimeChart } from '@/frontend/ui/time-chart'
 import type { PointForecast, PointVariable } from '@/shared/forecast'
-import { usePlaceHours } from './use-place-hours'
+import { usePlaceHours } from '@/frontend/workspace/use-place-hours'
 
 const METRICS = [
   { id: 'temperature', label: 'Température' },

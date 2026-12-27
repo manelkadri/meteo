@@ -14,7 +14,7 @@ import type { PointForecast } from '@/shared/forecast'
 import { EnvironmentTab } from './environment-tab'
 import { HourlyChart } from './hourly-chart'
 import { ModelsChart } from './models-chart'
-import { usePlaceHours } from './use-place-hours'
+import { usePlaceHours } from '@/frontend/workspace/use-place-hours'
 import { VerticalSection } from './vertical-section'
 
 const TABS: Segment<AnalysisTab>[] = [

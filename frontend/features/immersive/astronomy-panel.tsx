@@ -74,7 +74,7 @@ export function AstronomyPanel() {
             </div>
             {moon.alwaysUp || moon.alwaysDown ? (
               <p className="mt-1.5 text-xs text-ink-2">
-                {moon.alwaysUp ? 'Au-dessus' : 'Sous'} l’horizon toute la journée.
+                {moon.alwaysUp ? 'Au-dessus de' : 'Sous'} l’horizon toute la journée.
               </p>
             ) : (
               <dl className="mt-1.5 grid grid-cols-3 gap-2">
@@ -101,7 +101,7 @@ function Body({ title, position, children }: { title: string; position: BodyPosi
       <h3 className="flex items-baseline justify-between text-xs">
         <span className="font-semibold">{title}</span>
         <span className="tabular-nums text-ink-2" title={`Azimut ${formatNumber(position.azimuthDeg)}°`}>
-          {formatNumber(Math.abs(position.altitudeDeg), 1)}° {position.isAboveHorizon ? 'au-dessus' : 'sous'} l’horizon,{' '}
+          {formatNumber(Math.abs(position.altitudeDeg), 1)}° {position.isAboveHorizon ? 'au-dessus de' : 'sous'} l’horizon,{' '}
           {formatNumber(position.azimuthDeg)}° {cardinal(position.azimuthDeg)}
         </span>
       </h3>

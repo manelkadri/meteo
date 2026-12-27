@@ -28,7 +28,7 @@ export function PanelSection({ title, aside, children, collapsible, defaultOpen 
     <section className={frame}>
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
         <h2 className="text-xs font-semibold text-ink-2">{title}</h2>
-        {aside && <span className="text-2xs text-ink-3">{aside}</span>}
+        {aside && <span className="min-w-0 truncate text-2xs text-ink-3">{aside}</span>}
       </div>
       {children}
     </section>

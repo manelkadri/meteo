@@ -1,23 +1,22 @@
 import type { GeoJSONSource, ImageSource, Map as MapLibreMap } from 'maplibre-gl'
 import { cellPosition, type WeatherGrid } from '@/frontend/domain/grid'
-import { LAYERS, RASTER_LAYER_IDS, type LayerId, type LayerState } from '@/frontend/domain/layers'
-import { drawField } from '@/frontend/domain/palette'
+import { IMAGE_LAYER_IDS, LAYERS, WIND_STOPS, type LayerId, type LayerState } from '@/frontend/domain/layers'
+import { rgbaCss, samplePalette } from '@/frontend/domain/palette'
+import { CloudLayer, CloudScene } from './cloud-layer'
+import { drawLayer } from './draw-layer'
 import { EMPTY_FEATURES, OUTLINE_LAYER } from './map-style'
+import { WindLayer, type WindState } from './wind-layer'
 
-const WIND_LAYER = 'weather-wind'
 const layerIdOf = (id: LayerId) => `weather-${id}`
+const ARROW_LAYER = layerIdOf('wind')
 
 type Corners = [[number, number], [number, number], [number, number], [number, number]]
 
-/** Speeds (km/h) at which the arrow changes colour, darker than the raster palette to stay readable. */
-const ARROWS: [minSpeed: number, color: string][] = [
-  [0, '#3e7c96'],
-  [10, '#1f8aa3'],
-  [20, '#d08a12'],
-  [35, '#dc6836'],
-  [55, '#ab2d44'],
-  [80, '#7c1f3e'],
-]
+/** Speeds (km/h) at which the arrow gets darker. */
+const ARROWS = [0, 10, 20, 35, 55, 80].map((minSpeed) => ({
+  minSpeed,
+  color: rgbaCss(samplePalette(WIND_STOPS, minSpeed + 5)),
+}))
 
 function drawArrow(color: string): ImageData {
   const size = 64
@@ -51,25 +50,37 @@ function windFeatures(grid: WeatherGrid, timeIndex: number): GeoJSON.FeatureColl
   return { type: 'FeatureCollection', features }
 }
 
-/** Draws the weather layers of one MapLibre map: coloured fields and wind arrows. */
+/** Draws the weather layers of one MapLibre map. They are all in its stack: their order is the order of the list. */
 export class WeatherLayers {
   private readonly canvases = new Map<LayerId, HTMLCanvasElement>()
+  private readonly wind: WindLayer
+  private readonly sky: CloudScene
+  private readonly clouds: Map<LayerId, CloudLayer>
 
   constructor(private readonly map: MapLibreMap) {
-    ARROWS.forEach(([minSpeed, color]) => map.addImage(`wind-${minSpeed}`, drawArrow(color)))
+    this.wind = new WindLayer(layerIdOf('wind-particles'), map)
+    this.sky = new CloudScene(map)
+    this.clouds = new Map([
+      ['clouds-low', new CloudLayer(layerIdOf('clouds-low'), 'low', this.sky)],
+      ['clouds-mid', new CloudLayer(layerIdOf('clouds-mid'), 'mid', this.sky)],
+      ['clouds-high', new CloudLayer(layerIdOf('clouds-high'), 'high', this.sky)],
+    ])
+    for (const layer of [...this.clouds.values(), this.wind]) map.addLayer(layer, OUTLINE_LAYER)
+
+    ARROWS.forEach(({ minSpeed, color }) => map.addImage(`wind-${minSpeed}`, drawArrow(color)))
     const [first, ...others] = ARROWS
-    map.addSource(WIND_LAYER, { type: 'geojson', data: EMPTY_FEATURES })
+    map.addSource(ARROW_LAYER, { type: 'geojson', data: EMPTY_FEATURES })
     map.addLayer(
       {
-        id: WIND_LAYER,
+        id: ARROW_LAYER,
         type: 'symbol',
-        source: WIND_LAYER,
+        source: ARROW_LAYER,
         layout: {
           'icon-image': [
             'step',
             ['get', 'speed'],
-            `wind-${first[0]}`,
-            ...others.flatMap(([minSpeed]) => [minSpeed, `wind-${minSpeed}`]),
+            `wind-${first.minSpeed}`,
+            ...others.flatMap(({ minSpeed }) => [minSpeed, `wind-${minSpeed}`]),
           ] as never,
           'icon-size': ['interpolate', ['linear'], ['get', 'speed'], 0, 0.3, 20, 0.38, 45, 0.48, 80, 0.6],
           'icon-rotate': ['get', 'rotation'],
@@ -91,25 +102,37 @@ export class WeatherLayers {
       [grid.east, grid.south],
       [grid.west, grid.south],
     ]
-    for (const id of RASTER_LAYER_IDS) {
+    for (const id of IMAGE_LAYER_IDS) {
       if (!visible.has(id)) continue
       const canvas = this.canvases.get(id) ?? document.createElement('canvas')
       this.canvases.set(id, canvas)
-      drawField(LAYERS[id], grid, timeIndex, canvas)
+      drawLayer(LAYERS[id], grid, timeIndex, canvas)
 
       const layerId = layerIdOf(id)
       if (!this.map.getSource(layerId)) {
         this.map.addSource(layerId, { type: 'image', coordinates: corners })
         this.map.addLayer(
           { id: layerId, type: 'raster', source: layerId, paint: { 'raster-fade-duration': 0 } },
-          WIND_LAYER,
+          OUTLINE_LAYER,
         )
       }
       this.map.getSource<ImageSource>(layerId)?.updateImage({ image: canvas, coordinates: corners })
     }
+    for (const [id, layer] of this.clouds) {
+      if (visible.has(id)) layer.setField(grid, grid.values[LAYERS[id].variable], timeIndex)
+    }
     this.map
-      .getSource<GeoJSONSource>(WIND_LAYER)
+      .getSource<GeoJSONSource>(ARROW_LAYER)
       ?.setData(visible.has('wind') ? windFeatures(grid, timeIndex) : EMPTY_FEATURES)
+  }
+
+  setWind(state: WindState) {
+    this.wind.update(state)
+  }
+
+  /** The sun of the selected hour lights the clouds. */
+  setSun(azimuthDeg: number, altitudeDeg: number) {
+    this.sky.setSun(azimuthDeg, altitudeDeg)
   }
 
   /** Visibility, opacity and stacking order: no data is redrawn. */
@@ -119,8 +142,11 @@ export class WeatherLayers {
       const layerId = layerIdOf(id)
       if (!this.map.getLayer(layerId)) continue
       this.map.setLayoutProperty(layerId, 'visibility', visible ? 'visible' : 'none')
-      this.map.setPaintProperty(layerId, id === 'wind' ? 'icon-opacity' : 'raster-opacity', opacity)
+      const drawnByUs = id === 'wind-particles' ? this.wind : this.clouds.get(id)
+      if (drawnByUs) drawnByUs.opacity = opacity
+      else this.map.setPaintProperty(layerId, id === 'wind' ? 'icon-opacity' : 'raster-opacity', opacity)
       this.map.moveLayer(layerId, OUTLINE_LAYER)
     }
+    this.map.triggerRepaint()
   }
 }

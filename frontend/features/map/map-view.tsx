@@ -1,7 +1,7 @@
 'use client'
 
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { useEffect, useEffectEvent, useMemo, useRef, type RefObject } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { FRANCE_BOUNDS } from '@/frontend/domain/grid'
 import type { LayerId } from '@/frontend/domain/layers'
 import { Failure, Loading } from '@/frontend/ui/feedback'
@@ -11,31 +11,33 @@ import { ForecastFailure, MapControls, MapCredits, MapNotice } from './overlays'
 import { Legend } from './legend'
 import { BASEMAP_IDS, HILLSHADE_LAYER, TERRAIN_SOURCE, basemapLayer } from './map-style'
 import { FIT_FRANCE, useMap, type LoadedMap } from './use-map'
-import { WindEngine } from './wind-engine'
 
 const RELIEF_PITCH = 52
 
 /** Flat map and 3D relief, both drawn by MapLibre. */
 export function MapView() {
+  const [generation, setGeneration] = useState(0)
+  return <MapEngine key={generation} onReset={() => setGeneration((current) => current + 1)} />
+}
+
+function MapEngine({ onReset }: { onReset: () => void }) {
   const workspace = useWorkspace()
   const { basemap, view, selectPoint, reportView, forecast, registerCapture } = workspace
   const container = useRef<HTMLDivElement>(null)
-  const windCanvas = useRef<HTMLCanvasElement>(null)
   const { loaded, failed } = useMap({
     container,
     basemap,
     initialView: view,
     onClick: selectPoint,
     onView: reportView,
+    onReset,
   })
 
   useEffect(() => {
     if (!loaded) return
     return registerCapture(() => {
       loaded.map.redraw()
-      const canvases = [loaded.map.getCanvas()]
-      if (windCanvas.current) canvases.push(windCanvas.current)
-      return canvases
+      return [loaded.map.getCanvas()]
     })
   }, [loaded, registerCapture])
 
@@ -44,12 +46,11 @@ export function MapView() {
   useFlight(loaded)
   usePin(loaded)
   useWeather(loaded)
-  useWind(loaded, windCanvas)
+  useWind(loaded)
 
   return (
     <div className="absolute inset-0">
       <div ref={container} role="region" aria-label="Carte météo" className="size-full bg-[#dfe8ee]" />
-      <canvas ref={windCanvas} className="pointer-events-none absolute inset-0 size-full" aria-hidden />
 
       <MapControls onZoomIn={() => loaded?.map.zoomIn()} onZoomOut={() => loaded?.map.zoomOut()} />
       <Legend />
@@ -85,7 +86,7 @@ function useBasemap(loaded: LoadedMap | null) {
   }, [loaded, basemap])
 }
 
-/** Terrain mesh, tilt of the camera, and shading lit by the sun of the selected hour. */
+/** Terrain mesh, tilt of the camera. The relief and the clouds are lit by the sun of the selected hour. */
 function useRelief(loaded: LoadedMap | null) {
   const { mode, exaggeration, hillshade, astronomy } = useWorkspace()
   const relief = mode === '3d'
@@ -115,12 +116,14 @@ function useRelief(loaded: LoadedMap | null) {
 
   const sun = astronomy?.sun.position
   const azimuth = sun ? Math.round(sun.azimuthDeg) % 360 : 315
-  const strength = sun ? Math.max(0, Math.min(1, Math.sin((sun.altitudeDeg * Math.PI) / 180) * 2.2)) : 0.7
+  const altitude = sun ? Math.round(sun.altitudeDeg) : 45
+  const strength = Math.max(0, Math.min(1, Math.sin((altitude * Math.PI) / 180) * 2.2))
   useEffect(() => {
     if (!loaded) return
+    loaded.weather.setSun(azimuth, altitude)
     loaded.map.setPaintProperty(HILLSHADE_LAYER, 'hillshade-illumination-direction', azimuth)
     loaded.map.setPaintProperty(HILLSHADE_LAYER, 'hillshade-exaggeration', 0.12 + 0.5 * strength)
-  }, [loaded, azimuth, strength])
+  }, [loaded, azimuth, altitude, strength])
 }
 
 function useFlight(loaded: LoadedMap | null) {
@@ -166,25 +169,11 @@ function useWeather(loaded: LoadedMap | null) {
   }, [weather, grid, items])
 }
 
-function useWind(loaded: LoadedMap | null, canvas: RefObject<HTMLCanvasElement | null>) {
+function useWind(loaded: LoadedMap | null) {
   const { forecast, timeline, layers } = useWorkspace()
   const reducedMotion = usePrefersReducedMotion()
-  const engine = useRef<WindEngine | null>(null)
-  useEffect(() => {
-    if (!loaded || !canvas.current) return
-    const created = new WindEngine(loaded.map, canvas.current)
-    engine.current = created
-    return () => {
-      created.destroy()
-      engine.current = null
-    }
-  }, [loaded, canvas])
-
-  const layer = layers.items.find((item) => item.id === 'wind-particles')
   const { speed, density } = layers.wind
-  const running = Boolean(layer?.visible) && !reducedMotion
-  const opacity = layer?.opacity ?? 1
   useEffect(() => {
-    engine.current?.update({ grid: forecast.grid, timeIndex: timeline.index, running, opacity, speed, density })
-  }, [loaded, forecast.grid, timeline.index, running, opacity, speed, density])
+    loaded?.weather.setWind({ grid: forecast.grid, timeIndex: timeline.index, running: !reducedMotion, speed, density })
+  }, [loaded, forecast.grid, timeline.index, reducedMotion, speed, density])
 }

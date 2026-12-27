@@ -19,14 +19,14 @@ export function Legend() {
     >
       <ul className="space-y-2.5">
         {shown.map((id) => {
-          const { name, unit, ticks, domain, stops } = LAYERS[id]
+          const { name, unit, ticks, domain, stops, drawing } = LAYERS[id]
           return (
             <li key={id}>
               <p className="flex justify-between text-xs">
                 <span className="font-medium">{name}</span>
                 <span className="text-ink-3">{unit}</span>
               </p>
-              <PaletteScale stops={stops} domain={domain} ticks={ticks} className="mt-1" />
+              <PaletteScale stops={stops} domain={domain} drawing={drawing} ticks={ticks} className="mt-1" />
             </li>
           )
         })}

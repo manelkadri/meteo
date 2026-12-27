@@ -27,10 +27,16 @@ function stop(value: number, hex: string, alpha = 1): ColorStop {
   return { value, rgba: [...hexToRgb(hex), alpha] }
 }
 
+/**
+ * Each kind of layer is drawn its own way, so that several can be read one on top of the other:
+ * only the temperature fills the map with colours.
+ */
+export type LayerDrawing = 'fill' | 'clouds' | 'dots' | 'streaks' | 'arrows' | 'trails'
+
 export interface LayerDef {
   id: LayerId
   name: string
-  kind: 'raster' | 'wind' | 'particles'
+  drawing: LayerDrawing
   variable: GridVariable
   unit: string
   domain: [number, number]
@@ -63,60 +69,21 @@ const TEMPERATURE_STOPS: ColorStop[] = [
   stop(36, '#8f2230'),
 ]
 
-/** Cloud layers carry their own alpha ramp: denser cover hides more of the map. */
-const CLOUDS_LOW_STOPS: ColorStop[] = [
-  stop(0, '#f1f7fb', 0),
-  stop(15, '#eef5fa', 0.06),
-  stop(40, '#eef5fa', 0.26),
-  stop(70, '#f0f6fa', 0.56),
-  stop(100, '#f2f8fc', 0.84),
-]
-const CLOUDS_MID_STOPS: ColorStop[] = [
-  stop(0, '#f4f7fb', 0),
-  stop(15, '#f2f6fb', 0.05),
-  stop(40, '#f2f6fb', 0.22),
-  stop(70, '#f4f8fc', 0.5),
-  stop(100, '#f6fafe', 0.78),
-]
-const CLOUDS_HIGH_STOPS: ColorStop[] = [
-  stop(0, '#e9f3ff', 0),
-  stop(15, '#e7f1fd', 0.04),
-  stop(40, '#e7f1fd', 0.18),
-  stop(70, '#ebf4ff', 0.42),
-  stop(100, '#eef6ff', 0.68),
-]
+/** Outline of the symbols of the legend: on the map, clouds are volumes and take their colour from the sun. */
+const CLOUD_STOPS: ColorStop[] = [stop(0, '#8595a8'), stop(100, '#8595a8')]
 
-const RAIN_STOPS: ColorStop[] = [
-  stop(0, '#6fb1ef', 0),
-  stop(0.2, '#6fb1ef', 0.5),
-  stop(0.8, '#4a93e6', 0.85),
-  stop(2, '#3c63cf'),
-  stop(4, '#6f3fc4'),
-  stop(8, '#d6468f'),
-]
+const RAIN_STOPS: ColorStop[] = [stop(0, '#2563eb'), stop(2, '#4338ca'), stop(4, '#7e22ce'), stop(8, '#be185d')]
 
-const HUMIDITY_STOPS: ColorStop[] = [
-  stop(0, '#caa06a'),
-  stop(25, '#d9c78f'),
-  stop(50, '#a5d3b7'),
-  stop(75, '#58b6a9'),
-  stop(100, '#1f6f87'),
-]
+const HUMIDITY_STOPS: ColorStop[] = [stop(40, '#2b8a86'), stop(70, '#0f6b72'), stop(100, '#064650')]
 
-export const WIND_STOPS: ColorStop[] = [
-  stop(0, '#4e7f99'),
-  stop(15, '#2f9fb5'),
-  stop(30, '#e3a93c'),
-  stop(50, '#de6a35'),
-  stop(75, '#b02e45'),
-  stop(90, '#7a1f3d'),
-]
+/** Ink, not colours: the wind stays readable on any temperature. */
+export const WIND_STOPS: ColorStop[] = [stop(0, '#76818f'), stop(20, '#465160'), stop(50, '#1f2733'), stop(90, '#05070a')]
 
 export const LAYERS: Record<LayerId, LayerDef> = {
   temperature: {
     id: 'temperature',
     name: 'Température',
-    kind: 'raster',
+    drawing: 'fill',
     variable: 'temperature_2m',
     unit: '°C',
     domain: [-12, 36],
@@ -130,7 +97,7 @@ export const LAYERS: Record<LayerId, LayerDef> = {
   wind: {
     id: 'wind',
     name: 'Vent à 10 m',
-    kind: 'wind',
+    drawing: 'arrows',
     variable: 'wind_speed_10m',
     unit: 'km/h',
     domain: [0, 90],
@@ -139,12 +106,12 @@ export const LAYERS: Record<LayerId, LayerDef> = {
     format: (v) => `${formatNumber(v, 0)} km/h`,
     defaultVisible: false,
     defaultOpacity: 0.95,
-    summary: 'Vitesse et direction du vent à 10 m : la flèche pointe là où le vent va.',
+    summary: 'Vitesse et direction du vent à 10 m. La flèche pointe là où le vent va, plus grande et plus foncée s’il est fort.',
   },
   'wind-particles': {
     id: 'wind-particles',
     name: 'Vent animé',
-    kind: 'particles',
+    drawing: 'trails',
     variable: 'wind_speed_10m',
     unit: 'km/h',
     domain: [0, 90],
@@ -153,55 +120,54 @@ export const LAYERS: Record<LayerId, LayerDef> = {
     format: (v) => `${formatNumber(v, 0)} km/h`,
     defaultVisible: true,
     defaultOpacity: 0.9,
-    summary:
-      'Traînées animées qui suivent la direction et la vitesse du vent à 10 m.',
+    summary: 'Lignes qui avancent avec le vent à 10 m, plus épaisses et plus foncées quand il est fort.',
   },
   'clouds-high': {
     id: 'clouds-high',
     name: 'Nuages hauts',
-    kind: 'raster',
+    drawing: 'clouds',
     variable: 'cloud_cover_high',
     unit: '%',
     domain: [0, 100],
     ticks: [0, 25, 50, 75, 100],
-    stops: CLOUDS_HIGH_STOPS,
+    stops: CLOUD_STOPS,
     format: (v) => `${formatNumber(v, 0)} %`,
     defaultVisible: false,
-    defaultOpacity: 0.9,
-    summary: 'Couverture nuageuse au-dessus de 8 km (cirrus).',
+    defaultOpacity: 0.95,
+    summary: 'Cirrus, au-dessus de 8 km. Plus la couverture est forte, moins il reste de trous.',
   },
   'clouds-mid': {
     id: 'clouds-mid',
     name: 'Nuages moyens',
-    kind: 'raster',
+    drawing: 'clouds',
     variable: 'cloud_cover_mid',
     unit: '%',
     domain: [0, 100],
     ticks: [0, 25, 50, 75, 100],
-    stops: CLOUDS_MID_STOPS,
+    stops: CLOUD_STOPS,
     format: (v) => `${formatNumber(v, 0)} %`,
     defaultVisible: false,
-    defaultOpacity: 0.9,
-    summary: 'Couverture nuageuse entre 3 et 8 km (altocumulus, altostratus).',
+    defaultOpacity: 0.95,
+    summary: 'Altocumulus et altostratus, entre 3 et 8 km. Plus la couverture est forte, moins il reste de trous.',
   },
   'clouds-low': {
     id: 'clouds-low',
     name: 'Nuages bas',
-    kind: 'raster',
+    drawing: 'clouds',
     variable: 'cloud_cover_low',
     unit: '%',
     domain: [0, 100],
     ticks: [0, 25, 50, 75, 100],
-    stops: CLOUDS_LOW_STOPS,
+    stops: CLOUD_STOPS,
     format: (v) => `${formatNumber(v, 0)} %`,
     defaultVisible: true,
-    defaultOpacity: 0.58,
-    summary: 'Couverture nuageuse sous 3 km (stratus, cumulus, brouillard).',
+    defaultOpacity: 0.95,
+    summary: 'Stratus, cumulus et brouillard, sous 3 km. Plus la couverture est forte, moins il reste de trous.',
   },
   rain: {
     id: 'rain',
     name: 'Pluie',
-    kind: 'raster',
+    drawing: 'streaks',
     variable: 'precipitation',
     unit: 'mm/h',
     domain: [0, 8],
@@ -210,21 +176,21 @@ export const LAYERS: Record<LayerId, LayerDef> = {
     format: (v) => `${formatNumber(v, 1)} mm/h`,
     defaultVisible: false,
     defaultOpacity: 0.85,
-    summary: 'Pluie attendue sur l’heure, en millimètres par heure.',
+    summary: 'Pluie attendue sur l’heure. Les traits grandissent avec l’intensité, du bleu au rose.',
   },
   humidity: {
     id: 'humidity',
     name: 'Humidité',
-    kind: 'raster',
+    drawing: 'dots',
     variable: 'relative_humidity_2m',
     unit: '%',
-    domain: [0, 100],
-    ticks: [0, 25, 50, 75, 100],
+    domain: [40, 100],
+    ticks: [40, 60, 80, 100],
     stops: HUMIDITY_STOPS,
     format: (v) => `${formatNumber(v, 0)} %`,
     defaultVisible: false,
     defaultOpacity: 0.8,
-    summary: 'Humidité relative de l’air à 2 m. Proche de 100 %, rosée et brouillard sont possibles.',
+    summary: 'Humidité relative de l’air à 2 m. Les points grossissent avec elle. Proche de 100 %, rosée et brouillard sont possibles.',
   },
 }
 
@@ -243,7 +209,8 @@ export const STACK_ORDER: LayerId[] = [
 /** The globe only draws clouds, as volumes. */
 export const GLOBE_LAYER_IDS: LayerId[] = ['clouds-high', 'clouds-mid', 'clouds-low']
 
-export const RASTER_LAYER_IDS = STACK_ORDER.filter((id) => LAYERS[id].kind === 'raster')
+/** Layers drawn as one image stretched over the map. */
+export const IMAGE_LAYER_IDS = STACK_ORDER.filter((id) => ['fill', 'dots', 'streaks'].includes(LAYERS[id].drawing))
 
 export function defaultLayers(): LayerState[] {
   return STACK_ORDER.map((id) => ({

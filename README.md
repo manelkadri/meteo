@@ -30,31 +30,29 @@ Le site est hébergé sur Vercel, qui reconnaît Next.js et npm sans aucun régl
 
 ### Connaître la météo d'un lieu
 
-Tapez `Lyon` dans la recherche, ou cliquez sur la carte. Le panneau de droite donne les conditions à l'heure choisie, puis le détail en quatre onglets.
+Tapez `Lyon` dans la recherche, ou cliquez sur la carte. Le panneau de droite donne les conditions à l'heure choisie, puis le détail en quatre onglets. La liste des couches, à gauche, passe elle aussi aux valeurs de ce lieu.
 
-![Analyse de Lyon : 8,5 degrés, ressenti, vent, humidité, qualité de l'air et courbe de température sur trois jours](docs/images/analyse.jpg)
+![Analyse de Lyon : 8,6 degrés, ressenti, vent, humidité, qualité de l'air et courbe de température sur trois jours](docs/images/analyse.jpg)
 
 L'onglet Altitude montre le vent, la température et les nuages du sol jusqu'à 9 km environ. L'onglet Modèles compare quatre prévisions du même lieu : quand elles s'écartent, la prévision est moins sûre.
 
 ![Coupe verticale au-dessus de Lyon : flèches de vent et couleurs de température sur six niveaux](docs/images/altitude.jpg)
 
-### Suivre le vent sur le relief
-
-Passez en vue Relief, choisissez le fond Photo, décochez Température et montez l'exagération verticale. Le bouton de lecture fait défiler les heures.
-
-![Alpes et vallée du Rhône en relief sur photo aérienne, avec le vent animé](docs/images/relief.jpg)
-
 ### Voir les nuages en volume
 
-La vue Globe place les nuages en trois étages et éclaire la scène avec le soleil et la lune de l'heure choisie.
+Passez en vue Relief, choisissez le fond Photo, puis décochez Température et Vent animé. Les nuages flottent au-dessus des montagnes, éclairés par le soleil de l'heure choisie. Le bouton de lecture fait défiler les heures, le bouton droit de la souris tourne et incline la vue.
 
-![Globe : couches de nuages au-dessus de la France, panneau du soleil et de la lune](docs/images/globe.jpg)
+![Nuages bas en volume autour des Alpes, sur photo aérienne en relief](docs/images/relief.jpg)
+
+La vue Globe montre la même prévision de plus haut. Les nuages y ont un dessin plus doux, sur trois étages, et le soleil et la lune sont à leur place réelle.
+
+![Globe : nuages sur la France et les Alpes, photo aérienne, panneau du soleil et de la lune](docs/images/globe.jpg)
 
 ### Tracer un profil topographique
 
 Sur le globe, activez Profil topographique, cliquez pour poser les points du tracé et double-cliquez pour finir. Le résultat s'exporte en CSV ou en PNG.
 
-![Profil de 253 km de la Bresse aux Alpes : altitude de 176 à 3733 m, montée, descente et pentes](docs/images/profil.jpg)
+![Profil de 302 km de la Bresse aux Alpes suisses, par le Jura et le Léman : altitude de 215 à 3091 m, montée, descente et pentes](docs/images/profil.jpg)
 
 ### Interroger l'API
 
@@ -155,7 +153,9 @@ Le réseau a 9 niveaux de finesse, chacun deux fois plus serré que le précéde
 ### Ajouter une couche
 
 1. Ajouter la variable dans `GRID_VARIABLES` (`shared/forecast.ts`).
-2. Décrire la couche dans `LAYERS` (`frontend/domain/layers.ts`) : nom, palette, unité. Lui donner une place dans `STACK_ORDER`.
+2. Décrire la couche dans `LAYERS` (`frontend/domain/layers.ts`) : nom, dessin, palette, unité. Lui donner une place dans `STACK_ORDER`.
+
+Chaque type de couche a son propre dessin (`drawing`), pour rester lisible quand plusieurs sont empilées. Seule la température remplit la carte de couleurs. L'humidité se lit en points, la pluie en traits inclinés, le vent en lignes ou en flèches foncées, les nuages en volumes blancs. Une nouvelle couche en aplat (`fill`) se mélangerait à la température : préférer un symbole.
 
 La liste, la légende et l'aide lisent cette description.
 
@@ -167,7 +167,7 @@ Une action a un seul bouton, placé à côté de ce qu'elle change : les couches
 
 **Carte.** Vues 2D, relief et globe. Fonds Plan IGN, OpenStreetMap ou photo aérienne. Relief de 0,5 à 5 fois la hauteur réelle, ombré selon le soleil. Export en PNG.
 
-**Couches.** Vent animé, vent à 10 m, nuages hauts, moyens et bas, pluie, humidité, température. Chacune a son opacité et sa place dans la pile (glisser la poignée, ou flèches du clavier). La liste affiche la moyenne de la zone.
+**Couches.** Vent animé, vent à 10 m, nuages hauts, moyens et bas, pluie, humidité, température. Chacune a son opacité et sa place dans la pile (glisser la poignée, ou flèches du clavier). Une couche cache celles qui sont plus bas dans la liste. La liste affiche les valeurs du lieu choisi, ou la moyenne de la zone tant qu'aucun lieu n'est choisi. Points, traits et flèches grandissent avec la valeur. Les nuages laissent d'autant moins de trous que la couverture est forte.
 
 **Temps.** 72 heures, lecture animée, périodes de jour, lever et coucher du soleil.
 
@@ -188,10 +188,13 @@ Une action a un seul bouton, placé à côté de ce qu'elle change : les couches
 - **Précision.** Les couleurs sont interpolées entre les points de la grille. L'image est plus lisse que le modèle, pas plus précise.
 - **Modèles.** AROME et ICON-D2 ne couvrent que l'Europe de l'Ouest et du centre. Ailleurs, seul ECMWF répond et aucune moyenne n'est calculée.
 - **Plan IGN.** Il n'est détaillé qu'en France. À l'étranger, il devient flou ou blanc au-delà du zoom 7 : prendre OpenStreetMap ou la photo aérienne.
+- **Nuages.** La quantité vient de la prévision, la forme est calculée. Vus de loin, ils sont relevés et épaissis : à l'échelle, ils feraient moins d'un pixel.
 - **Globe.** Il ne dessine que les nuages, à des altitudes schématiques (1,4, 4,8 et 9 km). Pendant la rotation automatique, la nouvelle zone n'est chargée qu'à l'arrêt. WebGL 2 est nécessaire.
 - **Crues et pollens.** Les niveaux de couleur sont indicatifs. Pour une alerte de crue, consulter Vigicrues.
 
 ## Pas encore fait
+
+- vue immersive : se placer debout à un endroit précis et voir autour de soi le ciel, les nuages, la pluie et le vent de l'heure choisie, avec les mesures en surimpression, puis dans un casque de réalité virtuelle. C'est la vraie destination de la vue Globe actuelle, et un projet 3D à part entière.
 
 Prévu dans le cahier des charges :
 

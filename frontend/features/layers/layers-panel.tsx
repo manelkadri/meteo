@@ -1,8 +1,9 @@
 'use client'
 
-import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { GripVertical } from 'lucide-react'
+import { useLocality } from '@/frontend/api/hooks'
 import { BASEMAPS } from '@/frontend/domain/basemaps'
 import { formatNumber } from '@/frontend/domain/format'
 import { meanOverGrid } from '@/frontend/domain/grid'
@@ -14,7 +15,9 @@ import { PanelSection } from '@/frontend/ui/panel-section'
 import { Slider } from '@/frontend/ui/slider'
 import { Switch } from '@/frontend/ui/switch'
 import { usePrefersReducedMotion } from '@/frontend/ui/use-media-query'
+import { usePlaceHours } from '@/frontend/workspace/use-place-hours'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
+import type { GridVariable } from '@/shared/forecast'
 import { ExaggerationSlider } from './exaggeration-slider'
 
 const ROW_HEIGHT = 30
@@ -37,23 +40,46 @@ export function LayersPanel() {
   )
 }
 
+/**
+ * Numbers beside the layers: those of the selected place, the same as in its analysis, or the mean of the zone
+ * without a place. `source` says which.
+ */
+function useLayerValues() {
+  const { point, pointForecast, forecast, timeline } = useWorkspace()
+  const locality = useLocality(point)
+  const place = point && pointForecast.data
+  const { index } = usePlaceHours(place?.times ?? [], place?.timeZone ?? timeline.timeZone)
+  if (place) {
+    return {
+      source: point.name ?? locality.data?.name ?? 'Point choisi',
+      valueOf: (variable: GridVariable) => place.hourly[variable]?.[index],
+    }
+  }
+  const { grid } = forecast
+  return {
+    source: 'Moyenne de la zone',
+    valueOf: (variable: GridVariable) => grid && meanOverGrid(grid, variable, timeline.index),
+  }
+}
+
 function LayerList() {
   const { layers, mode } = useWorkspace()
-  const list = useRef<HTMLUListElement>(null)
+  const { source, valueOf } = useLayerValues()
+  const [dragged, setDragged] = useState<LayerId | null>(null)
 
-  /** Row under the pointer while a handle is dragged. */
-  function dragTo(event: PointerEvent, id: LayerId) {
-    if (!event.currentTarget.hasPointerCapture(event.pointerId) || !list.current) return
-    const top = list.current.getBoundingClientRect().top
-    layers.moveTo(id, Math.floor((event.clientY - top) / ROW_HEIGHT))
+  /** The list follows the pointer, not the handle: a row that changes place in the page loses the pointer. */
+  function drag(event: PointerEvent<HTMLUListElement>) {
+    if (!dragged) return
+    const top = event.currentTarget.getBoundingClientRect().top
+    layers.moveTo(dragged, Math.floor((event.clientY - top) / ROW_HEIGHT))
   }
 
   if (mode === 'immersive') {
     return (
-      <PanelSection title="Nuages" aside="Moyenne de la zone">
+      <PanelSection title="Nuages" aside={source}>
         <ul className="-mx-1.5">
           {GLOBE_LAYER_IDS.map((id) => (
-            <LayerRow key={id} id={id} />
+            <LayerRow key={id} id={id} value={valueOf(LAYERS[id].variable)} />
           ))}
         </ul>
         <p className="mt-1.5 text-2xs text-ink-3">
@@ -64,19 +90,27 @@ function LayerList() {
   }
 
   return (
-    <PanelSection title="Couches" aside="Moyenne de la zone">
-      <ul ref={list} className="-mx-1.5">
+    <PanelSection title="Couches" aside={source}>
+      <ul
+        className={clsx('-mx-1.5', dragged && 'cursor-grabbing')}
+        onPointerMove={drag}
+        onLostPointerCapture={() => setDragged(null)}
+      >
         {layers.items.map((layer, index) => (
           <LayerRow
             key={layer.id}
             id={layer.id}
+            value={valueOf(LAYERS[layer.id].variable)}
             handle={
               <button
                 type="button"
                 aria-label={`Déplacer la couche ${LAYERS[layer.id].name} (flèches haut et bas)`}
                 title="Glisser pour changer l’ordre"
-                onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
-                onPointerMove={(event) => dragTo(event, layer.id)}
+                onPointerDown={(event) => {
+                  event.currentTarget.closest('ul')?.setPointerCapture(event.pointerId)
+                  setDragged(layer.id)
+                  layers.select(layer.id)
+                }}
                 onKeyDown={(event: KeyboardEvent) => {
                   const delta = { ArrowUp: -1, ArrowDown: 1 }[event.key]
                   if (!delta) return
@@ -95,12 +129,11 @@ function LayerList() {
   )
 }
 
-function LayerRow({ id, handle }: { id: LayerId; handle?: ReactNode }) {
-  const { layers, forecast, timeline } = useWorkspace()
-  const { name, format, variable, stops, domain } = LAYERS[id]
+function LayerRow({ id, value, handle }: { id: LayerId; value?: number | null; handle?: ReactNode }) {
+  const { layers } = useWorkspace()
+  const { name, format, stops, domain, drawing } = LAYERS[id]
   const visible = layers.items.some((layer) => layer.id === id && layer.visible)
   const selected = layers.selectedId === id
-  const mean = forecast.grid && meanOverGrid(forecast.grid, variable, timeline.index)
   return (
     <li
       className={clsx('flex items-center gap-1.5 rounded-md pr-2', handle ? 'pl-1' : 'pl-1.5', selected && 'bg-black/[0.07]')}
@@ -123,9 +156,9 @@ function LayerRow({ id, handle }: { id: LayerId; handle?: ReactNode }) {
         onClick={() => layers.select(id)}
         className="ml-1 flex h-full min-w-0 flex-1 items-center gap-2 text-left"
       >
-        <PaletteBar stops={stops} domain={domain} className="h-3 w-5 shrink-0" />
+        <PaletteBar stops={stops} domain={domain} drawing={drawing} className="h-3 w-5 shrink-0" />
         <span className={clsx('min-w-0 flex-1 truncate', !visible && 'text-ink-2')}>{name}</span>
-        <span className="shrink-0 text-xs tabular-nums text-ink-2">{mean != null && format(mean)}</span>
+        <span className="shrink-0 text-xs tabular-nums text-ink-2">{value != null && format(value)}</span>
       </button>
     </li>
   )

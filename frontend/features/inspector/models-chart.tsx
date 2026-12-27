@@ -17,7 +17,7 @@ import {
 import { Segmented } from '@/frontend/ui/segmented'
 import { TimeChart } from '@/frontend/ui/time-chart'
 import type { ModelsForecast } from '@/shared/forecast'
-import { usePlaceHours } from './use-place-hours'
+import { usePlaceHours } from '@/frontend/workspace/use-place-hours'
 
 function scaleFor({ id }: ComparedVariable, values: (number | null)[]): Scale {
   if (id === 'wind_direction_10m') return { min: 0, max: 360, ticks: [0, 90, 180, 270, 360] }

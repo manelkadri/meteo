@@ -19,7 +19,7 @@ import { clockLabel, dayOf, dayTinyLabel, hourOf } from '@/frontend/domain/time'
 import { Failure, Loading } from '@/frontend/ui/feedback'
 import type { SelectedPoint } from '@/frontend/workspace/workspace-context'
 import type { AirForecast, FloodForecast, HourlySeries, PointForecast } from '@/shared/forecast'
-import { usePlaceHours } from './use-place-hours'
+import { usePlaceHours } from '@/frontend/workspace/use-place-hours'
 
 function known(series: HourlySeries | undefined): number[] {
   return (series ?? []).filter((value): value is number => value !== null)

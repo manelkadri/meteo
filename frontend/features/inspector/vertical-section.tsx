@@ -8,7 +8,7 @@ import { rgbaCss, samplePalette } from '@/frontend/domain/palette'
 import { clockLabel, dayOf, dayShortLabel, dayTinyLabel, hourOf } from '@/frontend/domain/time'
 import { PaletteScale } from '@/frontend/ui/palette-scale'
 import { PRESSURE_LEVELS, type PointForecast, type PressureLevel } from '@/shared/forecast'
-import { usePlaceHours } from './use-place-hours'
+import { usePlaceHours } from '@/frontend/workspace/use-place-hours'
 
 const LEVELS = PRESSURE_LEVELS.toReversed()
 const WIDTH = 340

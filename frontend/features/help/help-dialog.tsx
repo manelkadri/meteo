@@ -63,10 +63,10 @@ export function HelpDialog() {
             <Topic title="Couches">
               <ul className="space-y-1.5">
                 {STACK_ORDER.map((id) => {
-                  const { name, summary, stops, domain } = LAYERS[id]
+                  const { name, summary, stops, domain, drawing } = LAYERS[id]
                   return (
                     <li key={id} className="flex gap-2.5">
-                      <PaletteBar stops={stops} domain={domain} className="mt-0.5 h-3.5 w-8 shrink-0" />
+                      <PaletteBar stops={stops} domain={domain} drawing={drawing} className="mt-0.5 h-3.5 w-8 shrink-0" />
                       <span>
                         <span className="text-ink">{name}.</span> {summary}
                       </span>
@@ -105,9 +105,13 @@ export function HelpDialog() {
                 Le relief de la carte et du globe vient de Mapterhorn. À l’échelle × 1, les altitudes sont réelles.
               </p>
               <p>
-                Sur le globe, le soleil et la lune sont placés selon l’heure choisie. Les nuages suivent la couverture
-                prévue, mais leurs altitudes (1,4, 4,8 et 9 km) et leur forme sont schématiques. Le clair de lune est une
-                simulation d’éclairage.
+                Les nuages suivent la couverture prévue, mais leurs altitudes (1,4, 4,8 et 9 km) et leur forme sont
+                schématiques. Le soleil de l’heure choisie les éclaire. En 2D, ils restent transparents pour laisser
+                lire la carte.
+              </p>
+              <p>
+                Sur le globe, le soleil et la lune sont à leur place réelle. Le clair de lune est une simulation
+                d’éclairage.
               </p>
             </Topic>
 

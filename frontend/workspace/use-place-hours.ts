@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react'
 import { indexAtInstant, toInstants } from '@/frontend/domain/time'
-import { useWorkspace } from '@/frontend/workspace/workspace-context'
+import { useWorkspace } from './workspace-context'
 
 /** Links the hours of a place to the timeline: which one is selected, and how to select another. */
 export function usePlaceHours(times: string[], timeZone: string) {

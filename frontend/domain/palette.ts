@@ -1,5 +1,4 @@
-import type { ColorStop, LayerDef } from './layers'
-import type { WeatherGrid } from './grid'
+import type { ColorStop } from './layers'
 
 export type Rgba = [number, number, number, number]
 
@@ -43,88 +42,14 @@ export function paletteGradient(stops: ColorStop[], domain: [number, number]): s
   return `linear-gradient(to right, ${parts.join(', ')})`
 }
 
-const LOOKUP_SIZE = 1024
-const lookups = new Map<LayerDef, Uint8ClampedArray>()
-
-/** Palette resolved once per layer, so that drawing a field is a table lookup per pixel. */
-function lookupFor(def: LayerDef): Uint8ClampedArray {
-  let table = lookups.get(def)
-  if (!table) {
-    table = new Uint8ClampedArray(LOOKUP_SIZE * 4)
-    const [min, max] = def.domain
-    for (let i = 0; i < LOOKUP_SIZE; i++) {
-      const [r, g, b, a] = samplePalette(def.stops, min + ((max - min) * i) / (LOOKUP_SIZE - 1))
-      table.set([r, g, b, a * 255], i * 4)
-    }
-    lookups.set(def, table)
-  }
-  return table
+/** Place of a value in the domain of its layer, from 0 to 1. */
+export function positionIn([min, max]: [number, number], value: number): number {
+  return Math.max(0, Math.min(1, (value - min) / (max - min)))
 }
 
-const PIXELS_PER_CELL = 16
-/** Width of the alpha feather on the four edges, as a fraction of the image. */
-const EDGE_FEATHER = 0.07
-
-function featherAt(position: number): number {
-  const t = Math.min(1, Math.min(position, 1 - position) / EDGE_FEATHER)
-  return t * t * (3 - 2 * t)
-}
-
-function axisWeights(size: number, cells: number) {
-  const index = new Int32Array(size)
-  const fraction = new Float32Array(size)
-  const fade = new Float32Array(size)
-  for (let i = 0; i < size; i++) {
-    const position = (i + 0.5) / size
-    const cell = position * (cells - 1)
-    index[i] = Math.floor(cell)
-    fraction[i] = cell - index[i]
-    fade[i] = featherAt(position)
-  }
-  return { index, fraction, fade }
-}
-
-/**
- * Draws a field onto a canvas: bilinear interpolation of the values, then palette lookup, so that
- * colour boundaries stay true to the numbers. Edges are feathered to hide the end of the grid.
- */
-export function drawField(def: LayerDef, grid: WeatherGrid, timeIndex: number, canvas: HTMLCanvasElement): void {
-  const { cols, rows } = grid
-  const width = cols * PIXELS_PER_CELL
-  const height = rows * PIXELS_PER_CELL
-  if (canvas.width !== width) canvas.width = width
-  if (canvas.height !== height) canvas.height = height
-  const context = canvas.getContext('2d')
-  if (!context) return
-
-  const image = context.createImageData(width, height)
-  const pixels = image.data
-  const field = grid.values[def.variable]
-  const table = lookupFor(def)
-  const [min, max] = def.domain
-  const toLookup = (LOOKUP_SIZE - 1) / (max - min)
-  const x = axisWeights(width, cols)
-  const y = axisWeights(height, rows)
-  const start = timeIndex * grid.cells
-
-  for (let py = 0; py < height; py++) {
-    const row = start + y.index[py] * cols
-    const nextRow = y.index[py] < rows - 1 ? row + cols : row
-    for (let px = 0; px < width; px++) {
-      const col = x.index[px]
-      const nextCol = Math.min(cols - 1, col + 1)
-      const top = field[row + col] + (field[row + nextCol] - field[row + col]) * x.fraction[px]
-      const bottom = field[nextRow + col] + (field[nextRow + nextCol] - field[nextRow + col]) * x.fraction[px]
-      const value = top + (bottom - top) * y.fraction[py]
-      // A missing corner makes the value NaN: leave the pixel transparent.
-      if (Number.isNaN(value)) continue
-      const entry = Math.max(0, Math.min(LOOKUP_SIZE - 1, Math.round((value - min) * toLookup))) * 4
-      const target = (py * width + px) * 4
-      pixels[target] = table[entry]
-      pixels[target + 1] = table[entry + 1]
-      pixels[target + 2] = table[entry + 2]
-      pixels[target + 3] = table[entry + 3] * y.fade[py] * x.fade[px]
-    }
-  }
-  context.putImageData(image, 0, 0)
+/** Size of the symbol drawn for a value, from 0 (none) to 1. The map and its legend share it. */
+export function symbolSize(symbol: 'dots' | 'streaks', position: number): number {
+  if (symbol === 'dots') return position
+  // Light rain already shows. Below 0.1 mm/h there is nothing to see.
+  return position < 0.0125 ? 0 : 0.4 + 0.6 * Math.sqrt(position)
 }
