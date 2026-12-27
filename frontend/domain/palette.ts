@@ -47,9 +47,11 @@ export function positionIn([min, max]: [number, number], value: number): number 
   return Math.max(0, Math.min(1, (value - min) / (max - min)))
 }
 
+export type SymbolDrawing = 'dots' | 'streaks' | 'flakes'
+
 /** Size of the symbol drawn for a value, from 0 (none) to 1. The map and its legend share it. */
-export function symbolSize(symbol: 'dots' | 'streaks', position: number): number {
+export function symbolSize(symbol: SymbolDrawing, position: number): number {
   if (symbol === 'dots') return position
-  // Light rain already shows. Below 0.1 mm/h there is nothing to see.
+  // Light rain and light snow already show. Below 0.1 mm/h of rain there is nothing to see.
   return position < 0.0125 ? 0 : 0.4 + 0.6 * Math.sqrt(position)
 }

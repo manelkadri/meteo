@@ -9,7 +9,9 @@ export type LayerId =
   | 'clouds-mid'
   | 'clouds-high'
   | 'rain'
+  | 'snow'
   | 'humidity'
+  | 'pressure'
 
 export interface ColorStop {
   value: number
@@ -31,7 +33,7 @@ function stop(value: number, hex: string, alpha = 1): ColorStop {
  * Each kind of layer is drawn its own way, so that several can be read one on top of the other:
  * only the temperature fills the map with colours.
  */
-export type LayerDrawing = 'fill' | 'clouds' | 'dots' | 'streaks' | 'arrows' | 'trails'
+export type LayerDrawing = 'fill' | 'clouds' | 'dots' | 'streaks' | 'flakes' | 'isolines' | 'arrows' | 'trails'
 
 export interface LayerDef {
   id: LayerId
@@ -73,6 +75,10 @@ const TEMPERATURE_STOPS: ColorStop[] = [
 const CLOUD_STOPS: ColorStop[] = [stop(0, '#8595a8'), stop(100, '#8595a8')]
 
 const RAIN_STOPS: ColorStop[] = [stop(0, '#2563eb'), stop(2, '#4338ca'), stop(4, '#7e22ce'), stop(8, '#be185d')]
+
+const SNOW_STOPS: ColorStop[] = [stop(0, '#3a6ea8'), stop(4, '#173a6b')]
+
+const PRESSURE_STOPS: ColorStop[] = [stop(960, '#5b2a6e'), stop(1050, '#5b2a6e')]
 
 const HUMIDITY_STOPS: ColorStop[] = [stop(40, '#2b8a86'), stop(70, '#0f6b72'), stop(100, '#064650')]
 
@@ -132,9 +138,9 @@ export const LAYERS: Record<LayerId, LayerDef> = {
     ticks: [0, 25, 50, 75, 100],
     stops: CLOUD_STOPS,
     format: (v) => `${formatNumber(v, 0)} %`,
-    defaultVisible: false,
+    defaultVisible: true,
     defaultOpacity: 0.95,
-    summary: 'Cirrus, au-dessus de 8 km. Plus la couverture est forte, moins il reste de trous.',
+    summary: 'Cirrus, au-dessus de 8 km. Vus par satellite jusqu’à maintenant, dessinés d’après la prévision ensuite.',
   },
   'clouds-mid': {
     id: 'clouds-mid',
@@ -146,9 +152,9 @@ export const LAYERS: Record<LayerId, LayerDef> = {
     ticks: [0, 25, 50, 75, 100],
     stops: CLOUD_STOPS,
     format: (v) => `${formatNumber(v, 0)} %`,
-    defaultVisible: false,
+    defaultVisible: true,
     defaultOpacity: 0.95,
-    summary: 'Altocumulus et altostratus, entre 3 et 8 km. Plus la couverture est forte, moins il reste de trous.',
+    summary: 'Altocumulus et altostratus, entre 3 et 8 km. Le satellite ne montre que ceux que rien ne cache au-dessus.',
   },
   'clouds-low': {
     id: 'clouds-low',
@@ -162,7 +168,7 @@ export const LAYERS: Record<LayerId, LayerDef> = {
     format: (v) => `${formatNumber(v, 0)} %`,
     defaultVisible: true,
     defaultOpacity: 0.95,
-    summary: 'Stratus, cumulus et brouillard, sous 3 km. Plus la couverture est forte, moins il reste de trous.',
+    summary: 'Stratus, cumulus et brouillard, sous 3 km. Le satellite ne montre que ceux que rien ne cache au-dessus.',
   },
   rain: {
     id: 'rain',
@@ -176,7 +182,35 @@ export const LAYERS: Record<LayerId, LayerDef> = {
     format: (v) => `${formatNumber(v, 1)} mm/h`,
     defaultVisible: false,
     defaultOpacity: 0.85,
-    summary: 'Pluie attendue sur l’heure. Les traits grandissent avec l’intensité, du bleu au rose.',
+    summary: 'Eau tombée dans l’heure, y compris la neige une fois fondue. Les traits grandissent avec l’intensité, du bleu au rose.',
+  },
+  snow: {
+    id: 'snow',
+    name: 'Neige',
+    drawing: 'flakes',
+    variable: 'snowfall',
+    unit: 'cm/h',
+    domain: [0, 4],
+    ticks: [0, 1, 2, 3, 4],
+    stops: SNOW_STOPS,
+    format: (v) => `${formatNumber(v, 1)} cm/h`,
+    defaultVisible: false,
+    defaultOpacity: 0.9,
+    summary: 'Neige fraîche tombée dans l’heure. Les flocons grandissent avec elle. L’épaisseur au sol est dans l’analyse d’un lieu.',
+  },
+  pressure: {
+    id: 'pressure',
+    name: 'Pression',
+    drawing: 'isolines',
+    variable: 'pressure_msl',
+    unit: 'hPa',
+    domain: [960, 1050],
+    ticks: [],
+    stops: PRESSURE_STOPS,
+    format: (v) => `${formatNumber(v, 0)} hPa`,
+    defaultVisible: false,
+    defaultOpacity: 0.85,
+    summary: 'Lignes d’égale pression, ramenée au niveau de la mer. Le vent les suit à peu près, et souffle fort là où elles se serrent.',
   },
   humidity: {
     id: 'humidity',
@@ -198,10 +232,12 @@ export const LAYERS: Record<LayerId, LayerDef> = {
 export const STACK_ORDER: LayerId[] = [
   'wind-particles',
   'wind',
+  'pressure',
   'clouds-high',
   'clouds-mid',
   'clouds-low',
   'rain',
+  'snow',
   'humidity',
   'temperature',
 ]
@@ -210,7 +246,7 @@ export const STACK_ORDER: LayerId[] = [
 export const GLOBE_LAYER_IDS: LayerId[] = ['clouds-high', 'clouds-mid', 'clouds-low']
 
 /** Layers drawn as one image stretched over the map. */
-export const IMAGE_LAYER_IDS = STACK_ORDER.filter((id) => ['fill', 'dots', 'streaks'].includes(LAYERS[id].drawing))
+export const IMAGE_LAYER_IDS = STACK_ORDER.filter((id) => !['clouds', 'arrows', 'trails'].includes(LAYERS[id].drawing))
 
 export function defaultLayers(): LayerState[] {
   return STACK_ORDER.map((id) => ({

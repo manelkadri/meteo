@@ -2,6 +2,7 @@ import type { GeoJSONSource, ImageSource, Map as MapLibreMap } from 'maplibre-gl
 import { cellPosition, type WeatherGrid } from '@/frontend/domain/grid'
 import { IMAGE_LAYER_IDS, LAYERS, WIND_STOPS, type LayerId, type LayerState } from '@/frontend/domain/layers'
 import { rgbaCss, samplePalette } from '@/frontend/domain/palette'
+import { CLOUD_LEVELS, type ObservedSky } from '@/frontend/domain/satellite'
 import { CloudLayer, CloudScene } from './cloud-layer'
 import { drawLayer } from './draw-layer'
 import { EMPTY_FEATURES, OUTLINE_LAYER } from './map-style'
@@ -60,11 +61,7 @@ export class WeatherLayers {
   constructor(private readonly map: MapLibreMap) {
     this.wind = new WindLayer(layerIdOf('wind-particles'), map)
     this.sky = new CloudScene(map)
-    this.clouds = new Map([
-      ['clouds-low', new CloudLayer(layerIdOf('clouds-low'), 'low', this.sky)],
-      ['clouds-mid', new CloudLayer(layerIdOf('clouds-mid'), 'mid', this.sky)],
-      ['clouds-high', new CloudLayer(layerIdOf('clouds-high'), 'high', this.sky)],
-    ])
+    this.clouds = new Map(CLOUD_LEVELS.map((id) => [id, new CloudLayer(layerIdOf(id), id, this.sky)]))
     for (const layer of [...this.clouds.values(), this.wind]) map.addLayer(layer, OUTLINE_LAYER)
 
     ARROWS.forEach(({ minSpeed, color }) => map.addImage(`wind-${minSpeed}`, drawArrow(color)))
@@ -128,6 +125,11 @@ export class WeatherLayers {
 
   setWind(state: WindState) {
     this.wind.update(state)
+  }
+
+  /** Clouds seen by the satellite, or null for those of the forecast. */
+  setObservedSky(sky: ObservedSky | null) {
+    this.sky.setObserved(sky)
   }
 
   /** The sun of the selected hour lights the clouds. */

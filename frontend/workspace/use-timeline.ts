@@ -1,10 +1,12 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { indexAtInstant, toInstants } from '@/frontend/domain/time'
 import { DEFAULT_TIME_ZONE } from '@/shared/grid'
 
 const STEP_MS = 850
+/** Steps the playback waits for an image before it goes on without it. */
+const MAX_WAIT = 6
 const MINUTE = 60_000
 
 function subscribeToMinutes(notify: () => void) {
@@ -36,12 +38,23 @@ export function useTimeline(times: string[] | undefined, timeZone: string = DEFA
   const index = selected === null ? nowIndex : indexAtInstant(instants, selected)
   const ready = instants.length > 0
 
+  /** True while the image of the selected hour is on its way: the playback waits for it. */
+  const busy = useRef(false)
+  const setBusy = useCallback((value: boolean) => {
+    busy.current = value
+  }, [])
+
   // Starts again from the first hour after the last one.
   useEffect(() => {
     if (!playing || instants.length === 0) return
+    let waited = 0
     const next = (current: number | null) =>
       instants[(indexAtInstant(instants, current ?? Date.now()) + 1) % instants.length]
-    const id = window.setInterval(() => setSelected(next), STEP_MS)
+    const id = window.setInterval(() => {
+      if (busy.current && waited++ < MAX_WAIT) return
+      waited = 0
+      setSelected(next)
+    }, STEP_MS)
     return () => window.clearInterval(id)
   }, [playing, instants])
 
@@ -66,6 +79,7 @@ export function useTimeline(times: string[] | undefined, timeZone: string = DEFA
     togglePlay: () => setPlaying((current) => ready && !current),
     select: (target: number) => selectInstant(instants[target]),
     selectInstant,
+    setBusy,
     followNow: () => {
       setPlaying(false)
       setSelected(null)

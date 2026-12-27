@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 import type { TerrainProvider } from 'cesium'
 import { Axis3d, Earth, Route } from 'lucide-react'
 import { FRANCE_CENTER, FRANCE_ZOOM } from '@/frontend/domain/grid'
-import { ForecastFailure, MapControls, MapCredits, MapNotice } from '@/frontend/features/map/overlays'
+import { CloudOrigin, ForecastFailure, MapControls, MapCredits, MapNotice } from '@/frontend/features/map/overlays'
 import { Failure, Loading } from '@/frontend/ui/feedback'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
 import { AstronomyPanel } from './astronomy-panel'
@@ -62,6 +62,7 @@ export function ImmersiveView() {
           { label: 'Profil topographique', icon: <Route />, pressed: profile.active, onClick: profile.toggle },
         ]}
       />
+      <CloudOrigin />
       {profile.active ? <ProfilePanel tool={profile} /> : <AstronomyPanel />}
       <MapCredits />
 
@@ -121,8 +122,9 @@ function useSky(loaded: LoadedGlobe | null) {
 }
 
 function useClouds(loaded: LoadedGlobe | null) {
-  const { forecast, timeline, layers, scene, exaggeration, astronomy, astronomyPlace } = useWorkspace()
+  const { forecast, observed, timeline, layers, scene, exaggeration, astronomy, astronomyPlace } = useWorkspace()
   const { grid } = forecast
+  const { sky } = observed
   const { items } = layers
   const { index } = timeline
   const { clouds: settings, quality, lighting } = scene
@@ -133,9 +135,11 @@ function useClouds(loaded: LoadedGlobe | null) {
 
   useEffect(() => {
     const shade = { brightness, visibility }
-    clouds?.update({ grid, timeIndex: index, layers: items, shade, settings, quality, exaggeration })
-  }, [clouds, grid, index, items, brightness, visibility, settings, quality, exaggeration])
-  useEffect(() => clouds?.setDrift(settings.drift), [clouds, settings.drift])
+    clouds?.update({ grid, observed: sky, timeIndex: index, layers: items, shade, settings, quality, exaggeration })
+  }, [clouds, grid, sky, index, items, brightness, visibility, settings, quality, exaggeration])
+  // Only the forecast can drift: the clouds of the satellite are where they were seen.
+  const drift = sky ? 0 : settings.drift
+  useEffect(() => clouds?.setDrift(drift), [clouds, drift])
 }
 
 function useFlight(loaded: LoadedGlobe | null) {

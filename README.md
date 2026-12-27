@@ -1,10 +1,10 @@
 # MétéoGIS
 
-Un logiciel météo dans le navigateur. La carte empile des couches (vent, nuages, pluie, humidité, température) en 2D, en relief ou sur un globe, heure par heure sur trois jours. Un clic sur la carte ouvre l'analyse complète du lieu.
+Un logiciel météo dans le navigateur. La carte empile des couches (vent, pression, nuages, pluie, neige, humidité, température) en 2D, en relief ou sur un globe, heure par heure sur trois jours. Jusqu'à l'heure actuelle, les nuages sont les vrais, vus par satellite. Un clic sur la carte ouvre l'analyse complète du lieu.
 
 Le code est libre, sous [licence MIT](LICENSE). Les bibliothèques, les cartes et les données sont ouvertes elles aussi : la liste complète est [plus bas](#licences). Aucune clé ni variable d'environnement n'est nécessaire.
 
-![Carte 2D de la France : température en couleurs, vent animé, nuages bas, barre du temps sur trois jours](docs/images/carte.jpg)
+![Carte 2D de la France : température en couleurs, vent animé, nuages observés par satellite, barre du temps sur trois jours](docs/images/carte.jpg)
 
 ## Démarrer
 
@@ -32,7 +32,7 @@ Le site est hébergé sur Vercel, qui reconnaît Next.js et npm sans aucun régl
 
 Tapez `Lyon` dans la recherche, ou cliquez sur la carte. Le panneau de droite donne les conditions à l'heure choisie, puis le détail en quatre onglets. La liste des couches, à gauche, passe elle aussi aux valeurs de ce lieu.
 
-![Analyse de Lyon : 8,6 degrés, ressenti, vent, humidité, qualité de l'air et courbe de température sur trois jours](docs/images/analyse.jpg)
+![Analyse de Lyon : 8,7 degrés, ressenti, vent, neige, pression, qualité de l'air et courbe de température sur trois jours](docs/images/analyse.jpg)
 
 L'onglet Altitude montre le vent, la température et les nuages du sol jusqu'à 9 km environ. L'onglet Modèles compare quatre prévisions du même lieu : quand elles s'écartent, la prévision est moins sûre.
 
@@ -42,11 +42,24 @@ L'onglet Altitude montre le vent, la température et les nuages du sol jusqu'à 
 
 Passez en vue Relief, choisissez le fond Photo, puis décochez Température et Vent animé. Les nuages flottent au-dessus des montagnes, éclairés par le soleil de l'heure choisie. Le bouton de lecture fait défiler les heures, le bouton droit de la souris tourne et incline la vue.
 
-![Nuages bas en volume autour des Alpes, sur photo aérienne en relief](docs/images/relief.jpg)
+![Nuages observés par satellite autour des Alpes à midi, en volume sur photo aérienne en relief](docs/images/relief.jpg)
 
-La vue Globe montre la même prévision de plus haut. Les nuages y ont un dessin plus doux, sur trois étages, et le soleil et la lune sont à leur place réelle.
+Une mention en haut de la carte dit toujours d'où viennent les nuages :
 
-![Globe : nuages sur la France et les Alpes, photo aérienne, panneau du soleil et de la lune](docs/images/globe.jpg)
+| Heure choisie | Nuages affichés |
+| --- | --- |
+| passée ou en cours | ceux vus par le satellite Meteosat : forme et hauteur mesurées |
+| à venir, ou zone hors de vue de Meteosat | quantité prévue, forme dessinée |
+
+La vue Globe montre les mêmes nuages de plus haut, avec le soleil et la lune à leur place réelle.
+
+![Globe : nuages observés par satellite sur la France et les Alpes, photo aérienne, panneau du soleil et de la lune](docs/images/globe.jpg)
+
+### Lire le vent et la pression
+
+Cochez Pression et Vent à 10 m, puis décochez les nuages. Chaque ligne relie les lieux de même pression, écrite en hPa. Plus les lignes se serrent, plus le vent est fort.
+
+![Carte de la France : lignes de pression de 1016 à 1032 hPa, flèches de vent et température](docs/images/pression.jpg)
 
 ### Tracer un profil topographique
 
@@ -70,9 +83,9 @@ La réponse contient 72 heures. Chaque liste de `hourly` suit l'ordre de `times`
   "timeZone": "Europe/Paris",
   "times": ["2026-12-27T14:00"],
   "hourly": {
-    "temperature_2m": [8.5],
-    "apparent_temperature": [6.3],
-    "wind_speed_10m": [5.4]
+    "temperature_2m": [8.7],
+    "apparent_temperature": [6.7],
+    "wind_speed_10m": [4.7]
   }
 }
 ```
@@ -105,7 +118,7 @@ Le navigateur ne contacte jamais Open-Meteo directement. Le trajet d'une donnée
 composant -> frontend/api -> app/api -> backend -> Open-Meteo
 ```
 
-Seules les tuiles de carte et de relief sont chargées sans passer par le serveur.
+Seules les tuiles de carte, le relief et les images du satellite sont chargés sans passer par le serveur.
 
 ESLint fait respecter la séparation : `frontend` ne peut pas importer `backend`, `backend` ne peut pas importer `frontend`, et `shared` n'importe ni l'un ni l'autre.
 
@@ -124,9 +137,9 @@ ESLint fait respecter la séparation : `frontend` ne peut pas importer `backend`
 | --- | --- |
 | `workspace/` | la fenêtre et l'état partagé : point choisi, heure, couches, vue, fuseau horaire |
 | `features/` | un dossier par zone de l'écran : `map`, `immersive`, `layers`, `inspector`, `timeline`, `toolbar`, `search`, `help` |
-| `domain/` | calculs sans interface : palettes, soleil et lune, statistiques des modèles, profil topographique, heures |
+| `domain/` | calculs sans interface : palettes, soleil et lune, lecture des images du satellite, statistiques des modèles, profil topographique, heures |
 | `ui/` | contrôles réutilisables : bouton, curseur, sélecteur, graphique horaire |
-| `api/` | seul endroit qui parle au serveur |
+| `api/` | seul endroit qui parle au serveur (`client.ts`) et au satellite (`satellite.ts`) |
 
 Les couleurs, tailles de texte et ombres sont définies en tête de `app/globals.css`.
 
@@ -150,12 +163,22 @@ Open-Meteo compte un appel par point demandé. Tous les points de la carte sont 
 
 Le réseau a 9 niveaux de finesse, chacun deux fois plus serré que le précédent. Les points d'un niveau appartiennent aussi à tous les niveaux plus fins. Le niveau choisi est le plus fin qui tient en 220 points.
 
+### Les nuages du satellite
+
+EUMETSAT publie ses images sur [EUMETView](https://view.eumetsat.int/), sans clé. Pour chaque heure ronde, `frontend/domain/satellite.ts` en combine deux ou trois sur la zone affichée :
+
+- la photo en couleurs (Meteosat de troisième génération), quand il fait jour ;
+- l'image de chaleur, la nuit et au crépuscule ;
+- la hauteur du sommet des nuages, qui les range en bas, moyens et hauts.
+
+L'image d'une heure paraît environ 25 minutes plus tard. En attendant, l'application montre celle d'avant et l'indique. Seules les heures rondes sont utilisées, parce que ce sont elles qu'EUMETSAT place sous licence CC BY 4.0. Les images plus rapprochées et récentes ont d'autres conditions.
+
 ### Ajouter une couche
 
-1. Ajouter la variable dans `GRID_VARIABLES` (`shared/forecast.ts`).
+1. Ajouter la variable dans `GRID_VARIABLES` (`shared/forecast.ts`). La liste en contient dix, le maximum pour un appel : à partir de la onzième, Open-Meteo compte chaque point plus cher.
 2. Décrire la couche dans `LAYERS` (`frontend/domain/layers.ts`) : nom, dessin, palette, unité. Lui donner une place dans `STACK_ORDER`.
 
-Chaque type de couche a son propre dessin (`drawing`), pour rester lisible quand plusieurs sont empilées. Seule la température remplit la carte de couleurs. L'humidité se lit en points, la pluie en traits inclinés, le vent en lignes ou en flèches foncées, les nuages en volumes blancs. Une nouvelle couche en aplat (`fill`) se mélangerait à la température : préférer un symbole.
+Chaque type de couche a son propre dessin (`drawing`), pour rester lisible quand plusieurs sont empilées. Seule la température remplit la carte de couleurs. L'humidité se lit en points, la pluie en traits inclinés, la neige en flocons, la pression en lignes, le vent en traînées ou en flèches foncées, les nuages en volumes blancs. Une nouvelle couche en aplat (`fill`) se mélangerait à la température : préférer un symbole.
 
 La liste, la légende et l'aide lisent cette description.
 
@@ -167,13 +190,14 @@ Une action a un seul bouton, placé à côté de ce qu'elle change : les couches
 
 **Carte.** Vues 2D, relief et globe. Fonds Plan IGN, OpenStreetMap ou photo aérienne. Relief de 0,5 à 5 fois la hauteur réelle, ombré selon le soleil. Export en PNG.
 
-**Couches.** Vent animé, vent à 10 m, nuages hauts, moyens et bas, pluie, humidité, température. Chacune a son opacité et sa place dans la pile (glisser la poignée, ou flèches du clavier). Une couche cache celles qui sont plus bas dans la liste. La liste affiche les valeurs du lieu choisi, ou la moyenne de la zone tant qu'aucun lieu n'est choisi. Points, traits et flèches grandissent avec la valeur. Les nuages laissent d'autant moins de trous que la couverture est forte.
+**Couches.** Vent animé, vent à 10 m, pression, nuages hauts, moyens et bas, pluie, neige, humidité, température. Chacune a son opacité et sa place dans la pile (glisser la poignée, ou flèches du clavier). Une couche cache celles qui sont plus bas dans la liste. La liste affiche les valeurs du lieu choisi, ou la moyenne de la zone tant qu'aucun lieu n'est choisi. Points, traits, flocons et flèches grandissent avec la valeur. Les nuages viennent du satellite jusqu'à l'heure actuelle, puis de la prévision.
 
 **Temps.** 72 heures, lecture animée, périodes de jour, lever et coucher du soleil.
 
 **Analyse d'un point.**
 
-- Heures : température et ressenti, vent et rafales, pluie, nuages.
+- Conditions à l'heure choisie, avec la neige au sol et la pression.
+- Heures : température et ressenti, vent et rafales, pluie et neige, nuages.
 - Altitude : coupe verticale de 1000 à 300 hPa.
 - Modèles : quatre modèles comparés, avec moyenne, minimum, maximum, écart et écart-type.
 - Environnement : qualité de l'air, UV, pollens, cumuls de pluie, débit des rivières.
@@ -188,8 +212,11 @@ Une action a un seul bouton, placé à côté de ce qu'elle change : les couches
 - **Précision.** Les couleurs sont interpolées entre les points de la grille. L'image est plus lisse que le modèle, pas plus précise.
 - **Modèles.** AROME et ICON-D2 ne couvrent que l'Europe de l'Ouest et du centre. Ailleurs, seul ECMWF répond et aucune moyenne n'est calculée.
 - **Plan IGN.** Il n'est détaillé qu'en France. À l'étranger, il devient flou ou blanc au-delà du zoom 7 : prendre OpenStreetMap ou la photo aérienne.
-- **Nuages.** La quantité vient de la prévision, la forme est calculée. Vus de loin, ils sont relevés et épaissis : à l'échelle, ils feraient moins d'un pixel.
-- **Globe.** Il ne dessine que les nuages, à des altitudes schématiques (1,4, 4,8 et 9 km). Pendant la rotation automatique, la nouvelle zone n'est chargée qu'à l'arrêt. WebGL 2 est nécessaire.
+- **Nuages observés.** Le satellite ne voit que le dessus : un nuage bas caché sous un nuage haut manque. Le détail est de 1 à 2 km, l'image devient donc un voile flou quand on zoome sur une ville. Les nuages hauts sont décalés d'une dizaine de kilomètres vers le nord, parce que Meteosat regarde depuis l'équateur. Leur épaisseur est supposée. Les pourcentages de la liste restent ceux de la prévision et peuvent différer de l'image.
+- **Nuages prévus.** La quantité vient de la prévision, la forme est calculée, l'altitude est schématique (1,4, 4,8 et 9 km sur le globe).
+- **Nuages vus de loin.** Ils sont relevés et épaissis : à l'échelle, ils feraient moins d'un pixel.
+- **Pluie et neige.** La couche Pluie compte toute l'eau tombée, neige fondue comprise. La couche Neige donne les centimètres frais de l'heure.
+- **Globe.** Il ne dessine que les nuages. Pendant la rotation automatique, la nouvelle zone n'est chargée qu'à l'arrêt. WebGL 2 est nécessaire.
 - **Crues et pollens.** Les niveaux de couleur sont indicatifs. Pour une alerte de crue, consulter Vigicrues.
 
 ## Pas encore fait
@@ -233,6 +260,7 @@ Les paquets installés indirectement ont eux aussi une licence libre (MIT, ISC, 
 | Usage | Source | Licence |
 | --- | --- | --- |
 | Prévisions | Open-Meteo, avec les modèles de Météo-France, du DWD et de l'ECMWF | données CC BY 4.0, logiciel AGPL-3.0 |
+| Nuages observés | [EUMETSAT](https://view.eumetsat.int/), satellites Meteosat, images modifiées | CC BY 4.0 (images des heures rondes) |
 | Air, UV, pollens | Copernicus CAMS, par Open-Meteo | CC BY 4.0 |
 | Débit des rivières | Copernicus GloFAS, par Open-Meteo | CC BY 4.0 |
 | Recherche d'un lieu | GeoNames, par Open-Meteo | CC BY 4.0 |

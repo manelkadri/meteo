@@ -1,8 +1,11 @@
 import type { Material, Primitive } from 'cesium'
 import type { WeatherGrid } from '@/frontend/domain/grid'
 import { CLOUD_LEVEL_ALTITUDES, QUALITIES, type CloudSettings, type QualityMode } from '@/frontend/domain/immersion'
-import { GLOBE_LAYER_IDS, LAYERS, type LayerId, type LayerState } from '@/frontend/domain/layers'
+import { GLOBE_LAYER_IDS, LAYERS, type LayerState } from '@/frontend/domain/layers'
 import { cloudNoise } from '@/frontend/domain/noise'
+import { mercatorY } from '@/frontend/domain/projection'
+import { CLOUD_BANDS, CLOUD_LEVELS, HIGHEST_TOP, type CloudLayerId, type ObservedSky } from '@/frontend/domain/satellite'
+import type { BBox } from '@/shared/grid'
 import type { Globe } from './create-globe'
 import type { CloudShade } from './light'
 
@@ -15,7 +18,7 @@ interface CloudLevel {
   stretch: number
 }
 
-const LEVELS: Partial<Record<LayerId, CloudLevel>> = {
+const LEVELS: Record<CloudLayerId, CloudLevel> = {
   'clouds-low': { altitude: CLOUD_LEVEL_ALTITUDES.low, thickness: 1100, opacity: 1, stretch: 1 },
   'clouds-mid': { altitude: CLOUD_LEVEL_ALTITUDES.mid, thickness: 1300, opacity: 0.9, stretch: 1.6 },
   'clouds-high': { altitude: CLOUD_LEVEL_ALTITUDES.high, thickness: 700, opacity: 0.7, stretch: 3 },
@@ -33,7 +36,7 @@ const DRIFT_SPEEDUP = 900
  * exceeds 1 − cover, so 60 % of cover fills 60 % of the ground. The upper sheets keep only the
  * heart of each cloud, which gives it a rounded top.
  */
-const SHADER = `
+const FORECAST_SHADER = `
 uniform sampler2D cover;
 uniform sampler2D noise;
 uniform vec2 repeat;
@@ -56,14 +59,40 @@ czm_material czm_getMaterial(czm_materialInput materialInput) {
   return material;
 }`
 
+/**
+ * Clouds seen by the satellite: `sky` holds their cover, their brightness and the height of their top. A cloud
+ * between two sheets is shared between them, so that it floats at its own height.
+ */
+const OBSERVED_SHADER = `
+uniform sampler2D sky;
+uniform float altitude;
+uniform float spacing;
+uniform float lowest;
+uniform float highest;
+uniform float opacity;
+uniform vec3 tint;
+
+czm_material czm_getMaterial(czm_materialInput materialInput) {
+  vec3 seen = texture(sky, materialInput.st).rgb;
+  float top = clamp(seen.b * ${HIGHEST_TOP.toFixed(1)}, lowest, highest);
+  float share = max(0.0, 1.0 - abs(top - altitude) / spacing);
+
+  czm_material material = czm_getDefaultMaterial(materialInput);
+  material.diffuse = tint * seen.g;
+  material.alpha = 1.0 - pow(1.0 - 0.98 * seen.r * opacity, share);
+  return material;
+}`
+
 interface Sheet {
-  layer: LayerId
+  layer: CloudLayerId
   primitive: Primitive
   material: Material
 }
 
 export interface CloudScene {
   grid: WeatherGrid | null
+  /** Clouds seen by the satellite. When there are some, they replace those of the forecast. */
+  observed: ObservedSky | null
   timeIndex: number
   layers: LayerState[]
   shade: CloudShade
@@ -76,7 +105,7 @@ export interface CloudScene {
 export class CloudField {
   private sheets: Sheet[] = []
   private builtFor = ''
-  private readonly patterns = new Map<LayerId, HTMLCanvasElement>()
+  private readonly patterns = new Map<CloudLayerId, HTMLCanvasElement>()
   /** Position of the pattern: its anchor on the ground, plus the way travelled with the wind. */
   private anchor = { x: 0, y: 0 }
   private travelled = { x: 0, y: 0 }
@@ -86,14 +115,34 @@ export class CloudField {
 
   constructor(private readonly globe: Globe) {}
 
-  update({ grid, timeIndex, layers, shade, settings, quality, exaggeration }: CloudScene) {
-    const visible = layers.filter((layer) => layer.visible && GLOBE_LAYER_IDS.includes(layer.id))
-    this.build(grid, visible.map((layer) => layer.id), QUALITIES[quality].cloudSheets, exaggeration)
-    if (!grid) {
-      this.globe.widget.scene.requestRender()
-      return
-    }
+  update({ grid, observed, timeIndex, layers, shade, settings, quality, exaggeration }: CloudScene) {
+    const visible = layers.flatMap(({ id, visible: shown, opacity }) => (shown && isCloud(id) ? [{ id, opacity }] : []))
+    const ids = visible.map(({ id }) => id)
+    this.build(observed ?? grid, observed !== null, ids, QUALITIES[quality].cloudSheets, exaggeration)
+    if (observed) this.showObserved(observed, visible, shade)
+    else if (grid) this.showForecast(grid, timeIndex, visible, shade, settings, QUALITIES[quality].cloudDensity)
+    else this.globe.widget.scene.requestRender()
+  }
 
+  private showObserved(sky: ObservedSky, visible: ShownCloud[], shade: CloudShade) {
+    const images = new Map(visible.map(({ id }) => [id, drawSky(sky, id)]))
+    const tint = new this.globe.library.Cartesian3(shade.brightness, shade.brightness, shade.brightness)
+    for (const { layer, material } of this.sheets) Object.assign(material.uniforms, { sky: images.get(layer), tint })
+    this.afterNextFrame(() => {
+      for (const { layer, material } of this.sheets) {
+        material.uniforms.opacity = visible.find(({ id }) => id === layer)!.opacity * shade.visibility
+      }
+    })
+  }
+
+  private showForecast(
+    grid: WeatherGrid,
+    timeIndex: number,
+    visible: ShownCloud[],
+    shade: CloudShade,
+    settings: CloudSettings,
+    density: number,
+  ) {
     const { library } = this.globe
     const { west, south, east, north, cols, rows } = grid
     const tile = {
@@ -106,9 +155,8 @@ export class CloudField {
 
     const { sheets } = this
     const covers = new Map(visible.map(({ id }) => [id, drawCover(grid, id, timeIndex)]))
-    const density = QUALITIES[quality].cloudDensity
     const opacities = sheets.map(({ layer, material }) => {
-      const level = LEVELS[layer]!
+      const level = LEVELS[layer]
       const count = sheets.filter((sheet) => sheet.layer === layer).length
       const { opacity } = visible.find(({ id }) => id === layer)!
       const total = Math.min(0.97, opacity * level.opacity * shade.visibility * density)
@@ -166,36 +214,34 @@ export class CloudField {
     const { Cartesian2 } = this.globe.library
     // The pattern moves with the wind, so it is read from upwind.
     const offset = new Cartesian2(this.anchor.x - this.travelled.x, this.anchor.y - this.travelled.y)
-    for (const { material } of this.sheets) material.uniforms.offset = offset
+    for (const { material } of this.sheets) if ('offset' in material.uniforms) material.uniforms.offset = offset
   }
 
   /** Geometry only depends on the zone and on the stack: changing the hour does not rebuild it. */
-  private build(grid: WeatherGrid | null, ids: LayerId[], count: number, exaggeration: number) {
+  private build(area: BBox | null, observed: boolean, ids: CloudLayerId[], count: number, exaggeration: number) {
     const { library, widget } = this.globe
     const { primitives } = widget.scene
-    const key = grid ? [grid.west, grid.south, grid.east, grid.north, ids, count, exaggeration].join('|') : ''
+    const key = area
+      ? [observed, area.west, area.south, area.east, area.north, ids, count, exaggeration].join('|')
+      : ''
     if (key === this.builtFor) return
     this.builtFor = key
     for (const { primitive } of this.sheets) primitives.remove(primitive)
     this.sheets = []
-    if (!grid) return
+    if (!area) return
 
-    const rectangle = library.Rectangle.fromDegrees(grid.west, grid.south, grid.east, grid.north)
+    const rectangle = library.Rectangle.fromDegrees(area.west, area.south, area.east, area.north)
     for (const layer of ids) {
-      const { altitude, thickness } = LEVELS[layer]!
       for (let i = 0; i < count; i++) {
-        const height = count > 1 ? i / (count - 1) : 0.3
-        const material = new library.Material({
-          translucent: true,
-          fabric: { uniforms: { ...this.placeholders(), height }, source: SHADER },
-        })
+        const { altitude, fabric } = observed ? this.observedSheet(layer, i, count) : this.forecastSheet(layer, i, count)
+        const material = new library.Material({ translucent: true, fabric })
         const primitive = primitives.add(
           new library.Primitive({
             geometryInstances: new library.GeometryInstance({
               geometry: new library.RectangleGeometry({
                 rectangle,
                 // Raised with the relief, so that a summit stays on the right side of the clouds.
-                height: (altitude + thickness * height) * exaggeration,
+                height: altitude * exaggeration,
                 vertexFormat: library.EllipsoidSurfaceAppearance.VERTEX_FORMAT,
               }),
             }),
@@ -208,31 +254,59 @@ export class CloudField {
     }
   }
 
-  /** Types and starting values of the shader inputs. The sheet stays clear until its images are ready. */
-  private placeholders() {
+  // Types and starting values of the shader inputs. A sheet stays clear until its images are ready.
+
+  private forecastSheet(layer: CloudLayerId, index: number, count: number) {
     const { Cartesian2, Cartesian3 } = this.globe.library
-    const empty = document.createElement('canvas')
-    empty.width = empty.height = 1
-    return {
-      cover: empty,
-      noise: empty,
+    const { altitude, thickness } = LEVELS[layer]
+    const height = count > 1 ? index / (count - 1) : 0.3
+    const uniforms = {
+      cover: emptyCanvas(1, 1),
+      noise: emptyCanvas(1, 1),
       repeat: new Cartesian2(1, 1),
       offset: new Cartesian2(),
+      height,
       opacity: 0,
       tint: new Cartesian3(1, 1, 1),
     }
+    return { altitude: altitude + thickness * height, fabric: { uniforms, source: FORECAST_SHADER } }
   }
 
-  private pattern(layer: LayerId): HTMLCanvasElement {
+  private observedSheet(layer: CloudLayerId, index: number, count: number) {
+    const { Cartesian3 } = this.globe.library
+    const [from, to] = CLOUD_BANDS[layer]
+    const spacing = (to - from) / count
+    const altitude = from + (index + 0.5) * spacing
+    const uniforms = {
+      sky: emptyCanvas(1, 1),
+      altitude,
+      spacing,
+      // The first and the last sheets take all that is beyond them.
+      lowest: from + 0.5 * spacing,
+      highest: to - 0.5 * spacing,
+      opacity: 0,
+      tint: new Cartesian3(1, 1, 1),
+    }
+    return { altitude, fabric: { uniforms, source: OBSERVED_SHADER } }
+  }
+
+  private pattern(layer: CloudLayerId): HTMLCanvasElement {
     let canvas = this.patterns.get(layer)
     if (!canvas) {
       const seed = GLOBE_LAYER_IDS.indexOf(layer) * 10
-      canvas = grayscale(NOISE_PX, NOISE_PX, cloudNoise(NOISE_PX, LEVELS[layer]!.stretch, seed))
+      canvas = grayscale(NOISE_PX, NOISE_PX, cloudNoise(NOISE_PX, LEVELS[layer].stretch, seed))
       this.patterns.set(layer, canvas)
     }
     return canvas
   }
 }
+
+interface ShownCloud {
+  id: CloudLayerId
+  opacity: number
+}
+
+const isCloud = (id: string): id is CloudLayerId => id in LEVELS
 
 /** Mean wind of the zone, in repetitions of the pattern per second. */
 function meanWind(grid: WeatherGrid, timeIndex: number, tile: { x: number; y: number }) {
@@ -252,13 +326,11 @@ function meanWind(grid: WeatherGrid, timeIndex: number, tile: { x: number; y: nu
 const SMOOTHING = 8
 
 /** Forecast cover as a small grey image, north at the top, enlarged so that cells do not show. */
-function drawCover(grid: WeatherGrid, id: LayerId, timeIndex: number): HTMLCanvasElement {
+function drawCover(grid: WeatherGrid, id: CloudLayerId, timeIndex: number): HTMLCanvasElement {
   const start = timeIndex * grid.cells
   const cover = grid.values[LAYERS[id].variable].subarray(start, start + grid.cells)
   const cells = grayscale(grid.cols, grid.rows, cover.map((percent) => (percent || 0) / 100))
-  const canvas = document.createElement('canvas')
-  canvas.width = grid.cols * SMOOTHING
-  canvas.height = grid.rows * SMOOTHING
+  const canvas = emptyCanvas(grid.cols * SMOOTHING, grid.rows * SMOOTHING)
   const context = canvas.getContext('2d')
   if (context) {
     context.imageSmoothingQuality = 'high'
@@ -267,10 +339,45 @@ function drawCover(grid: WeatherGrid, id: LayerId, timeIndex: number): HTMLCanva
   return canvas
 }
 
-function grayscale(width: number, height: number, values: Float32Array): HTMLCanvasElement {
+/**
+ * One level of the clouds seen by the satellite, as colours: cover, brightness, height of the top. The globe
+ * spaces the latitudes evenly, unlike the map: rows are taken where they belong.
+ */
+function drawSky(sky: ObservedSky, id: CloudLayerId): HTMLCanvasElement {
+  const { width, height, pixels, tops, north, south } = sky
+  const rank = CLOUD_LEVELS.indexOf(id)
+  const canvas = emptyCanvas(width, height)
+  const context = canvas.getContext('2d')
+  if (!context) return canvas
+  const image = context.createImageData(width, height)
+  const [top, bottom] = [mercatorY(north), mercatorY(south)]
+  for (let y = 0; y < height; y++) {
+    const lat = north + ((south - north) * (y + 0.5)) / height
+    const position = (mercatorY(lat) - top) / (bottom - top)
+    const row = Math.min(height - 1, Math.floor(position * height)) * width
+    const topRow = Math.min(tops.height - 1, Math.floor(position * tops.height)) * tops.width
+    for (let x = 0; x < width; x++) {
+      const from = (row + x) * 4
+      const to = (y * width + x) * 4
+      image.data[to] = pixels[from + rank]
+      image.data[to + 1] = pixels[from + 3]
+      image.data[to + 2] = tops.values[topRow + Math.floor((x * tops.width) / width)]
+      image.data[to + 3] = 255
+    }
+  }
+  context.putImageData(image, 0, 0)
+  return canvas
+}
+
+function emptyCanvas(width: number, height: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
+  return canvas
+}
+
+function grayscale(width: number, height: number, values: Float32Array): HTMLCanvasElement {
+  const canvas = emptyCanvas(width, height)
   const context = canvas.getContext('2d')
   if (!context) return canvas
   const image = context.createImageData(width, height)

@@ -6,11 +6,14 @@ import { computeAstronomy } from '@/frontend/domain/astronomy'
 import type { BasemapId } from '@/frontend/domain/basemaps'
 import { downloadMapImage } from '@/frontend/domain/export-image'
 import { FRANCE_CENTER, type MapView } from '@/frontend/domain/grid'
+import { LAYERS } from '@/frontend/domain/layers'
 import { DEFAULT_IMMERSION, EXAGGERATION_DEFAULT, type ImmersionSettings } from '@/frontend/domain/immersion'
 import { clockLabel, dayLongLabel, timeZoneCity } from '@/frontend/domain/time'
+import { mapCredits } from '@/frontend/domain/tiles'
 import { DEFAULT_TIME_ZONE } from '@/shared/grid'
 import { useForecastGrid } from './use-forecast-grid'
 import { useLayers } from './use-layers'
+import { useObservedSky } from './use-observed-sky'
 import { useTimeline } from './use-timeline'
 
 export type ViewMode = '2d' | '3d' | 'immersive'
@@ -58,6 +61,10 @@ function useWorkspaceState() {
   const layers = useLayers()
   const forecast = useForecastGrid(timeZone)
   const timeline = useTimeline(forecast.grid?.times, forecast.grid?.timeZone)
+  const cloudsShown = layers.items.some(({ id, visible }) => visible && LAYERS[id].drawing === 'clouds')
+  const observed = useObservedSky(forecast.grid, timeline, cloudsShown)
+  const { setBusy } = timeline
+  useEffect(() => setBusy(observed.state === 'loading'), [setBusy, observed.state])
 
   const { cover } = forecast
   const reportView = useCallback(
@@ -111,7 +118,8 @@ function useWorkspaceState() {
       ? `${dayLongLabel(time)}, ${clockLabel(time)} (heure de ${timeZoneCity(timeline.timeZone)})`
       : 'MétéoGIS'
     try {
-      await downloadMapImage(canvases, caption, `meteogis-${time?.replace(/[:T]/g, '-') ?? 'carte'}.png`)
+      const name = `meteogis-${time?.replace(/[:T]/g, '-') ?? 'carte'}.png`
+      await downloadMapImage(canvases, caption, mapCredits(cloudsShown ? observed.sky : null), name)
       setNotice('Image enregistrée dans les téléchargements.')
     } catch (error) {
       console.warn('Export de la carte', error)
@@ -155,6 +163,9 @@ function useWorkspaceState() {
     layers,
     forecast,
     timeline,
+    cloudsShown,
+    /** Clouds seen by the satellite at the selected hour, when it has already come. */
+    observed,
     astronomy,
     /** Place used for the sun and the moon: the selected point, or the centre of the view. */
     astronomyPlace: target,

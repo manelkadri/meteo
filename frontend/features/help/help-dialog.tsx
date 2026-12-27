@@ -9,6 +9,7 @@ import { PaletteBar } from '@/frontend/ui/palette-scale'
 
 const LINKS = [
   { label: 'Open-Meteo', href: 'https://open-meteo.com/' },
+  { label: 'EUMETSAT', href: 'https://view.eumetsat.int/' },
   { label: 'Géoplateforme IGN', href: 'https://geoservices.ign.fr/' },
   { label: 'OpenStreetMap', href: 'https://www.openstreetmap.org/' },
   { label: 'Mapterhorn', href: 'https://mapterhorn.com/' },
@@ -76,6 +77,23 @@ export function HelpDialog() {
               </ul>
             </Topic>
 
+            <Topic title="Nuages observés et nuages prévus">
+              <p>
+                Jusqu’à l’heure actuelle, les nuages sont ceux vus par le satellite Meteosat : photo le jour, chaleur la
+                nuit, hauteur mesurée du sommet. Une image arrive environ 25 minutes après l’heure ronde. En attendant,
+                la carte montre la précédente. L’heure de l’image est écrite en haut de la carte.
+              </p>
+              <p>
+                Pour les heures à venir, aucune image n’existe : la quantité de nuages vient de la prévision, leur forme
+                est dessinée. C’est aussi le cas là où Meteosat ne voit pas, comme en Amérique.
+              </p>
+              <p>
+                Le satellite ne voit que le dessus. Un nuage bas caché sous un nuage haut n’apparaît pas, et les nuages
+                hauts sont décalés d’une dizaine de kilomètres vers le nord. Les pourcentages de la liste restent ceux de
+                la prévision.
+              </p>
+            </Topic>
+
             <Topic title="Comparaison des modèles">
               <p>
                 AROME HD (1,5 km), AROME (2,5 km), ICON-D2 (2 km) et ECMWF IFS (25 km) sont interrogés séparément. La
@@ -105,8 +123,8 @@ export function HelpDialog() {
                 Le relief de la carte et du globe vient de Mapterhorn. À l’échelle × 1, les altitudes sont réelles.
               </p>
               <p>
-                Les nuages suivent la couverture prévue, mais leurs altitudes (1,4, 4,8 et 9 km) et leur forme sont
-                schématiques. Le soleil de l’heure choisie les éclaire. En 2D, ils restent transparents pour laisser
+                Le soleil de l’heure choisie éclaire les nuages. Ceux du satellite sont à leur hauteur mesurée, ceux de
+                la prévision à une hauteur schématique (1,4, 4,8 et 9 km). En 2D, ils restent transparents pour laisser
                 lire la carte.
               </p>
               <p>
@@ -117,7 +135,8 @@ export function HelpDialog() {
 
             <Topic title="Attributions">
               <p>
-                Données Open-Meteo et Météo-France (CC BY 4.0). Fonds de carte © IGN Géoplateforme et © contributeurs
+                Données Open-Meteo et Météo-France (CC BY 4.0). Images de nuages : données Meteosat EUMETSAT modifiées
+                (CC BY 4.0). Fonds de carte © IGN Géoplateforme et © contributeurs
                 OpenStreetMap. Relief © Mapterhorn. Image de la lune : NASA.
               </p>
               <ul className="flex flex-wrap gap-x-4 gap-y-1">

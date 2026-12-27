@@ -20,8 +20,9 @@ const QUALITY_SEGMENTS = (Object.keys(QUALITIES) as QualityMode[]).map((id) => (
 
 /** Sidebar sections that only concern the globe. */
 export function SceneSettings() {
-  const { scene, setScene } = useWorkspace()
+  const { scene, setScene, observed } = useWorkspace()
   const { atmosphere, lighting, clouds, quality } = scene
+  const seen = observed.sky !== null
   const setAtmosphere = (patch: Partial<AtmosphereSettings>) => setScene({ atmosphere: { ...atmosphere, ...patch } })
   const setLighting = (patch: Partial<LightingSettings>) => setScene({ lighting: { ...lighting, ...patch } })
   const setClouds = (patch: Partial<CloudSettings>) => setScene({ clouds: { ...clouds, ...patch } })
@@ -30,7 +31,7 @@ export function SceneSettings() {
     <>
       <PanelSection title="Nuages en volume" collapsible>
         <div className="space-y-2">
-          <Factor label="Taille" value={clouds.scale} min={0.5} max={2} onChange={(scale) => setClouds({ scale })} />
+          <Factor label="Taille" value={clouds.scale} min={0.5} max={2} onChange={(scale) => setClouds({ scale })} disabled={seen} />
           <Slider
             label="Dérive avec le vent"
             min={0}
@@ -39,10 +40,12 @@ export function SceneSettings() {
             value={clouds.drift}
             valueText={clouds.drift === 0 ? 'Arrêtée' : `${Math.round(clouds.drift * 100)} %`}
             onChange={(drift) => setClouds({ drift })}
+            disabled={seen}
           />
           <Note>
-            Altitudes schématiques : {kilometres(CLOUD_LEVEL_ALTITUDES.low)}, {kilometres(CLOUD_LEVEL_ALTITUDES.mid)} et{' '}
-            {kilometres(CLOUD_LEVEL_ALTITUDES.high)} km. La dérive suit le vent à 10 m, elle est indicative.
+            {seen
+              ? 'Forme et altitude mesurées par le satellite. Ces réglages servent aux nuages dessinés des heures à venir.'
+              : `Altitudes schématiques : ${kilometres(CLOUD_LEVEL_ALTITUDES.low)}, ${kilometres(CLOUD_LEVEL_ALTITUDES.mid)} et ${kilometres(CLOUD_LEVEL_ALTITUDES.high)} km. La dérive suit le vent à 10 m, elle est indicative.`}
           </Note>
         </div>
       </PanelSection>

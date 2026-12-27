@@ -140,6 +140,13 @@ export function computeAstronomy(
   return info
 }
 
+/** Direction of the sun seen from the centre of the Earth: towards 0° N 0° E, 0° N 90° E, and the north pole. */
+export function sunDirection(instant: number): [x: number, y: number, z: number] {
+  const { azimuth, altitude } = getPosition(new Date(instant), 0, 0)
+  const [height, bearing] = [(altitude * Math.PI) / 180, (azimuth * Math.PI) / 180]
+  return [Math.sin(height), Math.cos(height) * Math.sin(bearing), Math.cos(height) * Math.cos(bearing)]
+}
+
 export interface MoonlightEstimate {
   active: boolean
   /** Schematic moonlight intensity factor (0 to 1). Adjusts the simulated directional light, not a physical irradiance. */

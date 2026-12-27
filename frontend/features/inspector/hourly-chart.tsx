@@ -65,6 +65,18 @@ export function HourlyChart({ forecast }: { forecast: PointForecast }) {
             scale={niceScale(valuesOf('precipitation'), { min: 0, minMax: 2, count: 3 })}
             series={[{ label: 'Pluie', color: CHART_COLORS.blue, values: valuesOf('precipitation'), kind: 'bar' }]}
           />
+          {valuesOf('snowfall').some((value) => value) && (
+            <TimeChart
+              {...common}
+              title="Neige"
+              unit="cm/h"
+              digits={1}
+              height={130}
+              legend={false}
+              scale={niceScale(valuesOf('snowfall'), { min: 0, minMax: 2, count: 3 })}
+              series={[{ label: 'Neige', color: CHART_COLORS.aqua, values: valuesOf('snowfall'), kind: 'bar' }]}
+            />
+          )}
           <TimeChart
             {...common}
             title="Probabilité de pluie"

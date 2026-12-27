@@ -1,8 +1,9 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Expand, House, Minus, Plus, Shrink } from 'lucide-react'
-import { MAP_CREDITS } from '@/frontend/domain/tiles'
+import { CalendarClock, Expand, House, Minus, Plus, Satellite, Shrink } from 'lucide-react'
+import { mapCredits } from '@/frontend/domain/tiles'
+import { formatClock } from '@/frontend/domain/time'
 import { IconButton } from '@/frontend/ui/button'
 import { Failure } from '@/frontend/ui/feedback'
 import { toggleFullscreen, useFullscreen } from '@/frontend/ui/use-fullscreen'
@@ -56,9 +57,31 @@ export function MapControls({ onZoomIn, onZoomOut, extra }: MapControlsProps) {
 }
 
 export function MapCredits() {
+  const { cloudsShown, observed } = useWorkspace()
   return (
-    <p className="absolute bottom-0 right-0 max-w-[70%] truncate rounded-tl-md bg-surface/80 px-2 py-0.5 text-2xs text-ink-2">
-      {MAP_CREDITS}
+    <p className="absolute bottom-0 right-0 max-w-[70%] rounded-tl-md bg-surface/80 px-2 py-0.5 text-right text-2xs text-ink-2">
+      {mapCredits(cloudsShown ? observed.sky : null)}
+    </p>
+  )
+}
+
+/** Says whether the clouds on the map were seen by the satellite or are drawn from the forecast. */
+export function CloudOrigin() {
+  const { cloudsShown, observed, timeline } = useWorkspace()
+  if (!cloudsShown || !timeline.ready) return null
+  const { state, sky } = observed
+  const Icon = state === 'forecast' ? CalendarClock : Satellite
+  return (
+    <p
+      role="status"
+      className="absolute left-3 top-3 flex items-center gap-1.5 rounded-md bg-surface/95 px-2 py-1 text-xs shadow-float"
+    >
+      <Icon className={state === 'forecast' ? 'size-3.5 text-ink-3' : 'size-3.5 text-accent'} aria-hidden />
+      {state === 'forecast'
+        ? 'Nuages prévus, forme dessinée'
+        : sky
+          ? `Nuages observés par satellite à ${formatClock(new Date(sky.instant), timeline.timeZone)}`
+          : 'Image satellite en cours de chargement'}
     </p>
   )
 }

@@ -7,7 +7,7 @@ import type { LayerId } from '@/frontend/domain/layers'
 import { Failure, Loading } from '@/frontend/ui/feedback'
 import { usePrefersReducedMotion } from '@/frontend/ui/use-media-query'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
-import { ForecastFailure, MapControls, MapCredits, MapNotice } from './overlays'
+import { CloudOrigin, ForecastFailure, MapControls, MapCredits, MapNotice } from './overlays'
 import { Legend } from './legend'
 import { BASEMAP_IDS, HILLSHADE_LAYER, TERRAIN_SOURCE, basemapLayer } from './map-style'
 import { FIT_FRANCE, useMap, type LoadedMap } from './use-map'
@@ -53,6 +53,7 @@ function MapEngine({ onReset }: { onReset: () => void }) {
       <div ref={container} role="region" aria-label="Carte météo" className="size-full bg-[#dfe8ee]" />
 
       <MapControls onZoomIn={() => loaded?.map.zoomIn()} onZoomOut={() => loaded?.map.zoomOut()} />
+      <CloudOrigin />
       <Legend />
       <MapCredits />
 
@@ -153,7 +154,7 @@ function usePin(loaded: LoadedMap | null) {
 }
 
 function useWeather(loaded: LoadedMap | null) {
-  const { forecast, timeline, layers } = useWorkspace()
+  const { forecast, timeline, layers, observed } = useWorkspace()
   const { grid } = forecast
   const { items } = layers
   const weather = loaded?.weather
@@ -167,6 +168,7 @@ function useWeather(loaded: LoadedMap | null) {
   useEffect(() => {
     if (grid) weather?.applyStack(items)
   }, [weather, grid, items])
+  useEffect(() => weather?.setObservedSky(observed.sky), [weather, observed.sky])
 }
 
 function useWind(loaded: LoadedMap | null) {

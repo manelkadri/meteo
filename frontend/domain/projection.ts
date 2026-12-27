@@ -1,4 +1,4 @@
-import type { WeatherGrid } from '@/frontend/domain/grid'
+import type { BBox } from '@/shared/grid'
 
 const RADIANS = Math.PI / 180
 
@@ -6,8 +6,8 @@ const RADIANS = Math.PI / 180
 export const mercatorX = (lng: number) => (lng + 180) / 360
 export const mercatorY = (lat: number) => 0.5 - Math.log(Math.tan(Math.PI / 4 + (lat * RADIANS) / 2)) / (2 * Math.PI)
 
-/** Latitude at a height of an image laid over the grid, from 0 at the top to 1 at the bottom. */
-export function latitudeAt({ north, south }: WeatherGrid, position: number): number {
+/** Latitude at a height of an image laid over an area, from 0 at the top to 1 at the bottom. */
+export function latitudeAt({ north, south }: Pick<BBox, 'north' | 'south'>, position: number): number {
   const top = mercatorY(north)
   const y = top + (mercatorY(south) - top) * position
   return (2 * Math.atan(Math.exp((0.5 - y) * 2 * Math.PI)) - Math.PI / 2) / RADIANS

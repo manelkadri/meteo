@@ -117,6 +117,7 @@ function Conditions({ point, forecast }: { point: SelectedPoint; forecast: Point
   const airHours = usePlaceHours(air?.times ?? [], air?.timeZone ?? timeZone)
   const airAt = (name: keyof NonNullable<typeof air>['hourly']) => air?.hourly[name]?.[airHours.index]
   const aqi = airAt('european_aqi')
+  const snowDepth = hourly.snow_depth?.[index]
 
   return (
     <section aria-label="Conditions à l’heure choisie">
@@ -139,8 +140,10 @@ function Conditions({ point, forecast }: { point: SelectedPoint; forecast: Point
         <Row label="Rafales">{formatQuantity(hourly.wind_gusts_10m?.[index], 'km/h')}</Row>
         <Row label="Pluie">{formatQuantity(hourly.precipitation?.[index], 'mm', 1)}</Row>
         <Row label="Probabilité">{formatQuantity(hourly.precipitation_probability?.[index], '%')}</Row>
+        <Row label="Neige">{formatQuantity(hourly.snowfall?.[index], 'cm', 1)}</Row>
+        <Row label="Neige au sol">{formatQuantity(snowDepth == null ? null : snowDepth * 100, 'cm')}</Row>
         <Row label="Nuages">{formatQuantity(hourly.cloud_cover?.[index], '%')}</Row>
-        <Row label="Nuages bas">{formatQuantity(hourly.cloud_cover_low?.[index], '%')}</Row>
+        <Row label="Pression">{formatQuantity(hourly.pressure_msl?.[index], 'hPa')}</Row>
         <Row label="Humidité">{formatQuantity(hourly.relative_humidity_2m?.[index], '%')}</Row>
         <Row label="Point de rosée">{formatQuantity(hourly.dew_point_2m?.[index], '°C', 1)}</Row>
         <Row label="Air">

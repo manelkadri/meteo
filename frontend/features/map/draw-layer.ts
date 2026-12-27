@@ -1,11 +1,14 @@
 import { sampleField, type WeatherGrid } from '@/frontend/domain/grid'
 import type { LayerDef } from '@/frontend/domain/layers'
-import { positionIn, rgbaCss, samplePalette, symbolSize } from '@/frontend/domain/palette'
-import { fadeAt, latitudeAt, mercatorX, mercatorY } from './projection'
+import { positionIn, rgbaCss, samplePalette, symbolSize, type SymbolDrawing } from '@/frontend/domain/palette'
+import { drawIsolines } from './isolines'
+import { fadeAt, latitudeAt, mercatorX, mercatorY } from '@/frontend/domain/projection'
 
 /** Draws one layer over the whole grid. The map then stretches the image between its four corners. */
 export function drawLayer(def: LayerDef, grid: WeatherGrid, timeIndex: number, canvas: HTMLCanvasElement): void {
-  if (def.drawing === 'dots' || def.drawing === 'streaks') drawSymbols(def, def.drawing, grid, timeIndex, canvas)
+  const { drawing } = def
+  if (drawing === 'dots' || drawing === 'streaks' || drawing === 'flakes') drawSymbols(def, drawing, grid, timeIndex, canvas)
+  else if (drawing === 'isolines') drawLines(def, grid, timeIndex, canvas)
   else drawFill(def, grid, timeIndex, canvas)
 }
 
@@ -87,24 +90,48 @@ function drawFill(def: LayerDef, grid: WeatherGrid, timeIndex: number, canvas: H
 /** Sharp enough for a dense screen, whatever the zoom before the next grid arrives. */
 const SYMBOL_PIXELS_PER_CELL = 144
 /** Fine enough to read the layers below between the symbols. */
-const SYMBOLS_PER_CELL = { dots: 10, streaks: 7 }
-/** On both symbols, to stand out on dark backgrounds such as the aerial photo. */
+const SYMBOLS_PER_CELL: Record<SymbolDrawing, number> = { dots: 10, streaks: 7, flakes: 6 }
+/** On every symbol, to stand out on dark backgrounds such as the aerial photo. */
 const EDGE_COLOR = 'rgba(255, 255, 255, 0.8)'
+
+/** Canvas at the scale of the symbols, the same on both axes: dots stay round. */
+function prepareSharp({ west, east, north, south, cols }: WeatherGrid, canvas: HTMLCanvasElement) {
+  const width = (cols - 1) * SYMBOL_PIXELS_PER_CELL
+  const height = Math.round((width * (mercatorY(south) - mercatorY(north))) / (mercatorX(east) - mercatorX(west)))
+  return prepare(canvas, width, height)
+}
+
+/** Lines of equal value, faded on the edges like the other layers. */
+function drawLines(def: LayerDef, grid: WeatherGrid, timeIndex: number, canvas: HTMLCanvasElement) {
+  const context = prepareSharp(grid, canvas)
+  if (!context) return
+  const { width, height } = canvas
+  drawIsolines(context, grid, grid.values[def.variable], timeIndex, rgbaCss(def.stops[0].rgba))
+  context.globalCompositeOperation = 'destination-in'
+  for (const [x, y] of [
+    [width, 0],
+    [0, height],
+  ]) {
+    const mask = context.createLinearGradient(0, 0, x, y)
+    for (let i = 0; i <= 20; i++) mask.addColorStop(i / 20, `rgba(0, 0, 0, ${fadeAt(i / 20)})`)
+    context.fillStyle = mask
+    context.fillRect(0, 0, width, height)
+  }
+  context.globalCompositeOperation = 'source-over'
+}
 
 /** Symbols that grow with the value. They leave the layers below visible between them. */
 function drawSymbols(
   def: LayerDef,
-  symbol: 'dots' | 'streaks',
+  symbol: SymbolDrawing,
   grid: WeatherGrid,
   timeIndex: number,
   canvas: HTMLCanvasElement,
 ) {
-  const { west, east, north, south, cols } = grid
-  const width = (cols - 1) * SYMBOL_PIXELS_PER_CELL
-  // Same scale on both axes: dots stay round.
-  const height = Math.round((width * (mercatorY(south) - mercatorY(north))) / (mercatorX(east) - mercatorX(west)))
-  const context = prepare(canvas, width, height)
+  const { west, east } = grid
+  const context = prepareSharp(grid, canvas)
   if (!context) return
+  const { width, height } = canvas
 
   const field = grid.values[def.variable]
   const spacing = SYMBOL_PIXELS_PER_CELL / SYMBOLS_PER_CELL[symbol]
@@ -118,8 +145,7 @@ function drawSymbols(
       const size = symbolSize(symbol, positionIn(def.domain, value)) * fadeAt(x / width) * fadeAt(y / height)
       if (!(size > 0.04)) continue
       const color = rgbaCss(samplePalette(def.stops, value))
-      if (symbol === 'dots') drawDot(context, x, y, size * spacing, color)
-      else drawStreak(context, x, y, size * spacing, color)
+      SYMBOLS[symbol](context, x, y, size * spacing, color)
     }
   }
 }
@@ -146,6 +172,24 @@ function drawStreak(context: CanvasRenderingContext2D, x: number, y: number, siz
   context.strokeStyle = color
   context.stroke()
 }
+
+/** Six branches. */
+function drawFlake(context: CanvasRenderingContext2D, x: number, y: number, size: number, color: string) {
+  context.beginPath()
+  for (let branch = 0; branch < 3; branch++) {
+    const [dx, dy] = [Math.sin((branch * Math.PI) / 3) * size * 0.36, Math.cos((branch * Math.PI) / 3) * size * 0.36]
+    context.moveTo(x - dx, y - dy)
+    context.lineTo(x + dx, y + dy)
+  }
+  context.lineWidth = size * 0.26
+  context.strokeStyle = EDGE_COLOR
+  context.stroke()
+  context.lineWidth = size * 0.12
+  context.strokeStyle = color
+  context.stroke()
+}
+
+const SYMBOLS = { dots: drawDot, streaks: drawStreak, flakes: drawFlake }
 
 function prepare(canvas: HTMLCanvasElement, width: number, height: number): CanvasRenderingContext2D | null {
   if (canvas.width !== width) canvas.width = width

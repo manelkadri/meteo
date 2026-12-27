@@ -7,7 +7,12 @@ export function formatNumber(value: number | null | undefined, digits = 0): stri
   if (value == null || !Number.isFinite(value)) return NO_VALUE
   let formatter = formatters.get(digits)
   if (!formatter) {
-    formatter = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+    formatter = new Intl.NumberFormat('fr-FR', {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+      // 1023 hPa, but 10 000 m.
+      useGrouping: 'min2',
+    })
     formatters.set(digits, formatter)
   }
   return formatter.format(value)

@@ -8,15 +8,18 @@ export type HourlySeries = (number | null)[]
 
 // Grid -----------------------------------------------------------------------
 
+/** Ten at most: beyond, the source counts each point as several calls. */
 export const GRID_VARIABLES = [
   'temperature_2m',
   'relative_humidity_2m',
   'precipitation',
+  'snowfall',
   'cloud_cover_low',
   'cloud_cover_mid',
   'cloud_cover_high',
   'wind_speed_10m',
   'wind_direction_10m',
+  'pressure_msl',
 ] as const
 
 export type GridVariable = (typeof GRID_VARIABLES)[number]
@@ -41,6 +44,11 @@ export const SURFACE_VARIABLES = [
   'dew_point_2m',
   'precipitation',
   'precipitation_probability',
+  /** Centimetres fallen in the hour. */
+  'snowfall',
+  /** Metres on the ground. */
+  'snow_depth',
+  'pressure_msl',
   'cloud_cover',
   'cloud_cover_low',
   'cloud_cover_mid',

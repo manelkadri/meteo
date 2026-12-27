@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { ArrowRight, Cloud } from 'lucide-react'
+import { ArrowRight, Cloud, Snowflake } from 'lucide-react'
 import { formatNumber } from '@/frontend/domain/format'
 import type { ColorStop, LayerDrawing } from '@/frontend/domain/layers'
 import { paletteGradient, positionIn, rgbaCss, samplePalette, symbolSize } from '@/frontend/domain/palette'
@@ -13,6 +13,13 @@ interface PaletteProps {
 
 /** Sample of a layer, drawn as on the map, from the lowest value to the highest. */
 export function PaletteBar({ stops, domain, drawing = 'fill', symbols = 3, className }: PaletteProps & { symbols?: number }) {
+  if (drawing === 'isolines') {
+    return (
+      <svg aria-hidden viewBox="0 0 20 12" className={className} fill="none" stroke={rgbaCss(stops[0].rgba)} strokeWidth={1.4}>
+        <path d="M0 3.5 C6 0.5 13 0.5 20 4 M0 7.5 C6 4.5 13 4.5 20 8 M0 11.5 C6 8.5 13 8.5 20 12" />
+      </svg>
+    )
+  }
   if (drawing !== 'fill' && drawing !== 'trails') {
     return (
       <span aria-hidden className={clsx('flex items-center justify-between', className)}>
@@ -23,6 +30,7 @@ export function PaletteBar({ stops, domain, drawing = 'fill', symbols = 3, class
           if (drawing === 'arrows') return <ArrowRight key={index} color={color} size={6 + 4 * position} strokeWidth={4} />
           if (drawing === 'clouds') return <Cloud key={index} color={color} fill="#ffffff" size={6 + 7 * position} strokeWidth={2.5} />
           const size = symbolSize(drawing, position)
+          if (drawing === 'flakes') return <Snowflake key={index} color={color} size={11 * size} strokeWidth={3} />
           return drawing === 'dots' ? (
             <span key={index} className="rounded-full" style={{ backgroundColor: color, width: 7 * size, height: 7 * size }} />
           ) : (
