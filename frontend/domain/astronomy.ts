@@ -30,7 +30,8 @@ export interface MoonInfo {
   fraction: number
   /** Phase from 0 to 1: 0 = new moon, 0.25 = first quarter, 0.5 = full moon, 0.75 = last quarter. */
   phase: number
-  phaseName: string
+  /** One of the eight named phases, from the new moon. */
+  phaseIndex: number
   ageDays: number
   waxing: boolean
   rise: Date | null
@@ -45,16 +46,6 @@ export interface AstronomyInfo {
 }
 
 const SYNODIC_MONTH_DAYS = 29.530588853
-const MOON_PHASE_NAMES = [
-  'Nouvelle lune',
-  'Premier croissant',
-  'Premier quartier',
-  'Gibbeuse croissante',
-  'Pleine lune',
-  'Gibbeuse décroissante',
-  'Dernier quartier',
-  'Dernier croissant',
-]
 
 function validDate(value: Date | null | undefined): Date | null {
   return value instanceof Date && Number.isFinite(value.getTime()) ? value : null
@@ -62,12 +53,6 @@ function validDate(value: Date | null | undefined): Date | null {
 
 function normalizeDegrees(value: number): number {
   return ((value % 360) + 360) % 360
-}
-
-export function moonPhaseName(phase: number): string {
-  const wrapped = ((phase % 1) + 1) % 1
-  const index = Math.floor(wrapped * 8 + 0.5) % 8
-  return MOON_PHASE_NAMES[index]
 }
 
 const astronomyCache = new Map<string, AstronomyInfo>()
@@ -125,7 +110,7 @@ export function computeAstronomy(
     },
     fraction: Math.max(0, Math.min(1, illumination.fraction)),
     phase,
-    phaseName: moonPhaseName(phase),
+    phaseIndex: Math.round(phase * 8) % 8,
     ageDays: phase * SYNODIC_MONTH_DAYS,
     waxing: typeof illumination.waxing === 'boolean' ? illumination.waxing : phase < 0.5,
     rise: validDate(moonTimes.rise),

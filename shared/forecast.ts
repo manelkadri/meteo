@@ -1,3 +1,4 @@
+import type { ApiErrorKind } from './errors'
 import type { BBox } from './grid'
 
 /** Contracts of the internal API: what `backend/` returns and what `frontend/` receives. */
@@ -9,14 +10,9 @@ export type HourlySeries = (number | null)[]
 // Models ---------------------------------------------------------------------
 
 /** Identifiers checked against Open-Meteo. Each joins the fine and the global versions of one weather service. */
-export const FORECAST_MODELS = [
-  { id: 'meteofrance_seamless', name: 'AROME et ARPEGE', origin: 'Météo-France, 1,5 à 25 km, 4 jours' },
-  { id: 'icon_seamless', name: 'ICON', origin: 'DWD, Allemagne, 2 à 11 km, 7 jours' },
-  { id: 'ecmwf_ifs025', name: 'IFS', origin: 'ECMWF, Europe, 25 km, 7 jours' },
-  { id: 'gfs_seamless', name: 'GFS', origin: 'NOAA, États-Unis, 13 à 25 km, 7 jours' },
-] as const
+export const MODEL_IDS = ['meteofrance_seamless', 'icon_seamless', 'ecmwf_ifs025', 'gfs_seamless'] as const
 
-export type ModelId = (typeof FORECAST_MODELS)[number]['id']
+export type ModelId = (typeof MODEL_IDS)[number]
 
 /** The source takes the best model of each place. */
 export const AUTO_MODEL = 'best_match'
@@ -24,7 +20,7 @@ export const AUTO_MODEL = 'best_match'
 /** Model of the map and of the analysis of a place. */
 export type ModelChoice = typeof AUTO_MODEL | ModelId
 
-export const MODEL_CHOICES: ModelChoice[] = [AUTO_MODEL, ...FORECAST_MODELS.map(({ id }) => id)]
+export const MODEL_CHOICES: ModelChoice[] = [AUTO_MODEL, ...MODEL_IDS]
 
 // Grid -----------------------------------------------------------------------
 
@@ -143,11 +139,8 @@ export type ModelVariable = (typeof MODEL_VARIABLES)[number]
 
 export interface ModelForecast {
   id: ModelId
-  name: string
-  origin: string
-  /** `unavailable`: outside the model coverage. `error`: the call failed. */
-  status: 'ok' | 'unavailable' | 'error'
-  message?: string
+  /** Why there is nothing: `unavailable` outside the model coverage, anything else when the call failed. */
+  failure?: ApiErrorKind
   hourly: Partial<Record<ModelVariable, HourlySeries>>
 }
 

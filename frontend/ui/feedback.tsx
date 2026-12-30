@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { LoaderCircle } from 'lucide-react'
+import { useLanguage } from '@/frontend/language/language-context'
 import { Button } from './button'
 
 export function Loading({ children }: { children: ReactNode }) {
@@ -20,14 +21,15 @@ interface FailureProps {
 }
 
 export function Failure({ title, message, detail, onRetry }: FailureProps) {
+  const { text } = useLanguage()
   return (
     <div role="alert" className="rounded-lg bg-surface p-3 shadow-control">
       <p className="text-sm font-medium">{title}</p>
       <p className="mt-0.5 text-xs text-ink-2">{message}</p>
-      {detail && <p className="mt-1.5 text-2xs text-ink-2 select-text wrap-break-word">Détail : {detail}</p>}
+      {detail && <p className="mt-1.5 text-2xs text-ink-2 select-text wrap-break-word">{text.detail(detail)}</p>}
       {onRetry && (
         <Button className="mt-2" onClick={onRetry}>
-          Réessayer
+          {text.retry}
         </Button>
       )}
     </div>

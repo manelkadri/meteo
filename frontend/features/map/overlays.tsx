@@ -3,13 +3,13 @@
 import { useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { CalendarClock, Expand, House, LoaderCircle, Minus, Plus, Satellite, Shrink } from 'lucide-react'
-import { modelText } from '@/frontend/domain/models'
 import { HOUR_MS } from '@/frontend/domain/satellite'
-import { formatClock } from '@/frontend/domain/time'
+import { useLanguage } from '@/frontend/language/language-context'
 import { IconButton } from '@/frontend/ui/button'
 import { Failure } from '@/frontend/ui/feedback'
 import { toggleFullscreen, useFullscreen } from '@/frontend/ui/use-fullscreen'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
+import { CARD_LOST } from './use-map'
 
 interface Control {
   label: string
@@ -38,16 +38,18 @@ interface MapControlsProps {
 /** Buttons laid over the map: same ones, same place, whichever engine draws it. */
 export function MapControls({ onZoomIn, onZoomOut, extra }: MapControlsProps) {
   const { goHome } = useWorkspace()
+  const { text } = useLanguage()
+  const words = text.map
   const fullscreen = useFullscreen()
   return (
-    <div role="group" aria-label="Contrôles de la carte" className="absolute right-3 top-3 space-y-2">
+    <div role="group" aria-label={words.controls} className="absolute right-3 top-3 space-y-2">
       <ControlGroup
         controls={[
-          { label: 'Zoomer', icon: <Plus />, onClick: onZoomIn },
-          { label: 'Dézoomer', icon: <Minus />, onClick: onZoomOut },
-          { label: 'Revenir sur la France', icon: <House />, onClick: goHome },
+          { label: words.zoomIn, icon: <Plus />, onClick: onZoomIn },
+          { label: words.zoomOut, icon: <Minus />, onClick: onZoomOut },
+          { label: words.home, icon: <House />, onClick: goHome },
           {
-            label: fullscreen ? 'Quitter le plein écran' : 'Plein écran',
+            label: fullscreen ? words.leaveFullscreen : words.enterFullscreen,
             icon: fullscreen ? <Shrink /> : <Expand />,
             onClick: () => void toggleFullscreen(),
           },
@@ -70,19 +72,21 @@ export function MapCredits() {
 /** Says what the satellite has seen and what is only forecast. */
 export function Origins() {
   const { cloudsShown, observed, flashesShown, flashes, timeline } = useWorkspace()
+  const { text, formatClock } = useLanguage()
   if (!timeline.ready) return null
+  const words = text.origins
   const clock = (instant: number) => formatClock(new Date(instant), timeline.timeZone)
 
-  let clouds = 'Image satellite en cours de chargement'
-  if (observed.state === 'none') clouds = 'Nuages prévus, forme dessinée'
-  else if (observed.data) clouds = `Nuages observés par satellite à ${clock(observed.data.instant)}`
+  let clouds = words.cloudsLoading
+  if (observed.state === 'none') clouds = words.cloudsForecast
+  else if (observed.data) clouds = words.cloudsSeen(clock(observed.data.instant))
 
-  let lightning = 'Éclairs en cours de chargement'
-  if (flashes.state === 'none') lightning = 'Éclairs : aucune image pour cette heure'
+  let lightning = words.lightningLoading
+  if (flashes.state === 'none') lightning = words.lightningNone
   else if (flashes.data) {
     const { instant, highest } = flashes.data
-    const period = `de ${clock(instant - HOUR_MS)} à ${clock(instant)}`
-    lightning = highest ? `Éclairs vus par satellite ${period}` : `Aucun éclair vu par satellite ${period}`
+    const describe = highest ? words.lightningSeen : words.lightningAbsent
+    lightning = describe(clock(instant - HOUR_MS), clock(instant))
   }
 
   return (
@@ -159,16 +163,14 @@ interface EngineFailureProps {
  * the page is loaded again when the graphics card has crashed: hence the reload.
  */
 export function EngineFailure({ title, message, error }: EngineFailureProps) {
+  const { text } = useLanguage()
   const [webgl] = useState(askForWebGL2)
+  const reason = error === CARD_LOST ? text.failures.cardLost : error
   return (
     <Failure
       title={title}
-      message={
-        webgl.granted
-          ? message
-          : 'Ce navigateur refuse WebGL 2, nécessaire à l’affichage. Si réessayer ne suffit pas, activez l’accélération graphique dans ses réglages, puis fermez-le et rouvrez-le.'
-      }
-      detail={webgl.granted ? error : webgl.reason}
+      message={webgl.granted ? message : text.failures.webgl}
+      detail={webgl.granted ? reason : webgl.reason}
       onRetry={() => window.location.reload()}
     />
   )
@@ -180,17 +182,18 @@ export function EngineFailure({ title, message, error }: EngineFailureProps) {
  */
 export function ForecastStatus() {
   const { forecast, uncovered, model } = useWorkspace()
+  const { text, describeError } = useLanguage()
   if (!forecast.error) {
     return uncovered ? (
       <p role="status" className="max-w-72 rounded-lg bg-surface/95 px-3 py-2 shadow-float">
-        Le modèle {modelText(model).name} s’arrête avant cette heure. Choisissez un autre modèle ou une heure plus proche.
+        {text.failures.uncovered(text.models[model].name)}
       </p>
     ) : null
   }
   return (
     <Failure
-      title={forecast.grid ? 'Cette zone n’est pas à jour' : 'Prévisions indisponibles'}
-      message={forecast.error.message}
+      title={forecast.grid ? text.failures.zoneOutdated : text.failures.forecast}
+      message={describeError(forecast.error)}
       onRetry={forecast.retry}
     />
   )

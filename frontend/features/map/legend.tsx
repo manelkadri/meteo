@@ -1,12 +1,14 @@
 'use client'
 
-import { LAYERS, WIND_HEIGHTS, isWind } from '@/frontend/domain/layers'
+import { LAYERS, isWind, type LayerId } from '@/frontend/domain/layers'
+import { useLanguage } from '@/frontend/language/language-context'
 import { PaletteScale } from '@/frontend/ui/palette-scale'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
 
 /** Colour scales of the visible layers. */
 export function Legend() {
   const { layers, observed, flashes } = useWorkspace()
+  const { text, layerUnit } = useLanguage()
   const visible = layers.items.filter((layer) => layer.visible).map((layer) => layer.id)
   const clouds = visible.filter((id) => LAYERS[id].drawing === 'clouds')
   const winds = visible.filter(isWind)
@@ -19,28 +21,28 @@ export function Legend() {
     return LAYERS[id].drawing !== 'isolines'
   })
   if (shown.length === 0) return null
-  const height = WIND_HEIGHTS.find(({ id }) => id === layers.windHeight)!
+
+  /** One scale can stand for several layers. */
+  const nameOf = (id: LayerId) => {
+    if (isWind(id)) return text.map.windAt(text.windHeights[layers.windHeight])
+    return id === clouds[0] && clouds.length > 1 ? text.map.clouds : text.layers[id].name
+  }
 
   return (
     <section
-      aria-label="Légende"
+      aria-label={text.map.legend}
       className="absolute bottom-7 left-3 max-h-[55%] w-56 overflow-y-auto rounded-lg bg-surface/95 px-3 py-2.5 shadow-float max-md:hidden"
     >
       <ul className="space-y-2.5">
-        {shown.map((id) => {
-          const { name, unit } = LAYERS[id]
-          return (
-            <li key={id}>
-              <p className="flex justify-between text-xs">
-                <span className="font-medium">
-                  {isWind(id) ? `Vent à ${height.name}` : id === clouds[0] && clouds.length > 1 ? 'Nuages' : name}
-                </span>
-                <span className="text-ink-3">{unit}</span>
-              </p>
-              <PaletteScale palette={LAYERS[id]} className="mt-1" />
-            </li>
-          )
-        })}
+        {shown.map((id) => (
+          <li key={id}>
+            <p className="flex justify-between text-xs">
+              <span className="font-medium">{nameOf(id)}</span>
+              <span className="text-ink-3">{layerUnit(id)}</span>
+            </p>
+            <PaletteScale palette={LAYERS[id]} className="mt-1" />
+          </li>
+        ))}
       </ul>
     </section>
   )

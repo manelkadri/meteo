@@ -1,17 +1,8 @@
-import {
-  FORECAST_MODELS,
-  type HourlySeries,
-  type ModelChoice,
-  type ModelForecast,
-  type ModelId,
-  type ModelVariable,
-} from '@/shared/forecast'
+import type { HourlySeries, ModelChoice, ModelForecast, ModelId, ModelVariable } from '@/shared/forecast'
 import { CHART_COLORS } from './chart-colors'
-import { cardinal, formatNumber, formatQuantity, NO_VALUE } from './format'
 
 export interface ComparedVariable {
   id: ModelVariable
-  label: string
   unit: string
   digits: number
   /** Spreads between models (max minus min) below which they agree, then partly agree. */
@@ -19,11 +10,11 @@ export interface ComparedVariable {
 }
 
 export const COMPARED_VARIABLES: ComparedVariable[] = [
-  { id: 'temperature_2m', label: 'Température', unit: '°C', digits: 1, agreement: [1, 2.5] },
-  { id: 'wind_speed_10m', label: 'Vent', unit: 'km/h', digits: 0, agreement: [3, 8] },
-  { id: 'wind_direction_10m', label: 'Direction', unit: '°', digits: 0 },
-  { id: 'precipitation', label: 'Pluie', unit: 'mm/h', digits: 1, agreement: [0.5, 2] },
-  { id: 'cloud_cover', label: 'Nuages', unit: '%', digits: 0, agreement: [10, 25] },
+  { id: 'temperature_2m', unit: '°C', digits: 1, agreement: [1, 2.5] },
+  { id: 'wind_speed_10m', unit: 'km/h', digits: 0, agreement: [3, 8] },
+  { id: 'wind_direction_10m', unit: '°', digits: 0 },
+  { id: 'precipitation', unit: 'mm/h', digits: 1, agreement: [0.5, 2] },
+  { id: 'cloud_cover', unit: '%', digits: 0, agreement: [10, 25] },
 ]
 
 export const MODEL_COLORS: Record<ModelId, string> = {
@@ -33,29 +24,13 @@ export const MODEL_COLORS: Record<ModelId, string> = {
   gfs_seamless: CHART_COLORS.yellow,
 }
 
-interface ModelText {
-  name: string
-  origin: string
-  /** For the credits of the map. */
-  source: string
-}
-
-const AUTOMATIC: ModelText = {
-  name: 'Automatique',
-  origin: 'Le meilleur modèle de chaque lieu. En France, AROME et ARPEGE, puis un modèle mondial après le 4e jour.',
-  source: 'Météo-France',
-}
-
-const SOURCES: Record<ModelId, string> = {
+/** Weather service behind each choice, for the credits of the map. */
+export const MODEL_SOURCES: Record<ModelChoice, string> = {
+  best_match: 'Météo-France',
   meteofrance_seamless: 'Météo-France',
   icon_seamless: 'DWD',
   ecmwf_ifs025: 'ECMWF',
   gfs_seamless: 'NOAA',
-}
-
-export function modelText(choice: ModelChoice): ModelText {
-  const model = FORECAST_MODELS.find(({ id }) => id === choice)
-  return model ? { name: model.name, origin: model.origin, source: SOURCES[model.id] } : AUTOMATIC
 }
 
 /** A mean or a spread means nothing with a single model. */
@@ -104,27 +79,25 @@ export function statsSeries(models: ModelForecast[], variable: ModelVariable, le
   )
 }
 
-export function formatCompared(variable: ComparedVariable, value: number | null | undefined): string {
-  if (variable.id !== 'wind_direction_10m') return formatQuantity(value, variable.unit, variable.digits)
-  return value == null ? NO_VALUE : `${formatNumber(value)}° ${cardinal(value)}`
-}
+/** `single`: not enough models to tell. `circular`: directions have an average, but no spread. */
+export type Agreement = 'single' | 'circular' | 'full' | 'partial' | 'none'
 
-export function agreementText(variable: ComparedVariable, stats: ModelStats): string {
-  if (stats.count < MIN_MODELS) return 'Il faut au moins deux modèles pour calculer une moyenne et un écart.'
-  if (!variable.agreement || stats.spread === null) return 'Moyenne circulaire des directions.'
+export function agreementOf(variable: ComparedVariable, stats: ModelStats): Agreement {
+  if (stats.count < MIN_MODELS) return 'single'
+  if (!variable.agreement || stats.spread === null) return 'circular'
   const [good, partial] = variable.agreement
-  if (stats.spread <= good) return 'Les modèles sont d’accord.'
-  if (stats.spread <= partial) return 'Les modèles sont partiellement d’accord.'
-  return 'Les modèles divergent : prévision incertaine.'
+  if (stats.spread <= good) return 'full'
+  return stats.spread <= partial ? 'partial' : 'none'
 }
 
-/** "2 modèles sur 4 prévoient de la pluie, au plus 1,2 mm/h". */
-export function rainAgreement(models: ModelForecast[], index: number): string {
+/** How many models see rain, out of those that say something about it, and the highest value. */
+export function rainAgreement(models: ModelForecast[], index: number) {
   const values = models
     .map((model): HourlySeries[number] | undefined => model.hourly.precipitation?.[index])
     .filter((value): value is number => value != null)
-  if (values.length === 0) return 'Aucun modèle ne donne la pluie à cette heure.'
-  const wet = values.filter((value) => value >= 0.1).length
-  if (wet === 0) return `Aucun des ${values.length} modèles ne prévoit de pluie à cette heure.`
-  return `${wet} modèle${wet > 1 ? 's' : ''} sur ${values.length} prévoi${wet > 1 ? 'en' : ''}t de la pluie, au plus ${formatQuantity(Math.max(...values), 'mm/h', 1)}.`
+  return {
+    count: values.length,
+    wet: values.filter((value) => value >= 0.1).length,
+    highest: Math.max(0, ...values),
+  }
 }

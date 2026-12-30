@@ -8,9 +8,10 @@ import { downloadMapImage } from '@/frontend/domain/export-image'
 import { FRANCE_CENTER, fieldAt, groupOf, hasValues, windAt, type MapView } from '@/frontend/domain/grid'
 import { LAYERS, variableOf, type LayerId } from '@/frontend/domain/layers'
 import { DEFAULT_IMMERSION, EXAGGERATION_DEFAULT, type ImmersionSettings } from '@/frontend/domain/immersion'
+import { MODEL_SOURCES } from '@/frontend/domain/models'
 import { completeStack, type SelectedPoint, type ViewMode, type ViewSettings } from '@/frontend/domain/saved-view'
-import { clockLabel, dayLongLabel, timeZoneCity } from '@/frontend/domain/time'
-import { mapCredits } from '@/frontend/domain/tiles'
+import { clockLabel, timeZoneCity } from '@/frontend/domain/time'
+import { useLanguage } from '@/frontend/language/language-context'
 import { AUTO_MODEL, type ModelChoice } from '@/shared/forecast'
 import { DEFAULT_TIME_ZONE } from '@/shared/grid'
 import { useForecastGrid } from './use-forecast-grid'
@@ -33,13 +34,11 @@ const NOTICE_MS = 3200
 /** A long notice stays long enough to be read. */
 const NOTICE_MS_PER_LETTER = 70
 
-const RELIEF_GESTURES =
-  'Pavé tactile : glissez deux doigts pour incliner ou tourner la vue, pincez pour zoomer. Souris : bouton droit.'
-
 /** From this width, the analysis is beside the map. Below, it covers it. */
 const ANALYSIS_BESIDE_MAP = '(min-width: 1024px)'
 
 function useWorkspaceState() {
+  const { text, dayLongLabel } = useLanguage()
   const [mode, setMode] = useState<ViewMode>('2d')
   const [basemap, setBasemap] = useState<BasemapId>('plan-ign')
   const [model, setModel] = useState<ModelChoice>(AUTO_MODEL)
@@ -91,17 +90,19 @@ function useWorkspaceState() {
 
   /** What the map is waiting for, in words. */
   function describeLoading(): string | null {
-    if (pending.base) return 'Chargement des prévisions'
+    if (pending.base) return text.loading.forecast
     const late = shown.filter(({ id }) => {
       const group = groupFor(id)
       return group && pending[group]
     })
-    if (late.length > 0) return `Chargement : ${late.map(({ id }) => LAYERS[id].name).join(', ')}`
-    if (observed.state === 'loading') return 'Chargement des nuages vus par satellite'
-    if (flashes.state === 'loading') return 'Chargement des éclairs vus par satellite'
+    if (late.length > 0) return text.loading.layers(late.map(({ id }) => text.layers[id].name).join(', '))
+    if (observed.state === 'loading') return text.loading.clouds
+    if (flashes.state === 'loading') return text.loading.lightning
     return null
   }
-  const credits = mapCredits(model, observed.data?.instant ?? flashes.data?.instant)
+  /** Attribution required by the licences of the data and of the maps, on screen and in exported images. */
+  const seenAt = observed.data?.instant ?? flashes.data?.instant
+  const credits = text.map.credits(MODEL_SOURCES[model], seenAt ? new Date(seenAt).getUTCFullYear() : null)
 
   const reportView = useCallback(
     (next: MapView) => {
@@ -137,7 +138,7 @@ function useWorkspaceState() {
     setMode(next)
     if (next === '3d' && !gesturesTold.current) {
       gesturesTold.current = true
-      setNotice(RELIEF_GESTURES)
+      setNotice(text.notices.reliefGestures)
     }
   }
 
@@ -152,20 +153,20 @@ function useWorkspaceState() {
   async function exportImage() {
     const canvases = captureRef.current?.()
     if (!canvases) {
-      setNotice('La carte n’est pas encore chargée.')
+      setNotice(text.notices.mapNotReady)
       return
     }
     const { time } = timeline
     const caption = time
-      ? `${dayLongLabel(time)}, ${clockLabel(time)} (heure de ${timeZoneCity(timeline.timeZone)})`
+      ? `${dayLongLabel(time)}, ${clockLabel(time)} (${text.timeOf(timeZoneCity(timeline.timeZone))})`
       : 'MétéoGIS'
     try {
       const name = `meteogis-${time?.replace(/[:T]/g, '-') ?? 'carte'}.png`
       await downloadMapImage(canvases, caption, credits, name)
-      setNotice('Image enregistrée dans les téléchargements.')
+      setNotice(text.notices.exported)
     } catch (error) {
       console.warn('Export de la carte', error)
-      setNotice('Export impossible : le navigateur a bloqué la capture de la carte.')
+      setNotice(text.notices.exportRefused)
     }
   }
 
@@ -204,7 +205,7 @@ function useWorkspaceState() {
     if (saved.instant !== null && saved.instant >= first) timeline.selectInstant(saved.instant)
     else {
       timeline.followNow()
-      if (saved.instant !== null) setNotice('L’heure de cette vue est passée : voici l’heure actuelle.')
+      if (saved.instant !== null) setNotice(text.views.expired)
     }
   }
 

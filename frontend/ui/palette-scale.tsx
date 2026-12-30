@@ -1,6 +1,5 @@
 import clsx from 'clsx'
 import { ArrowRight, ChevronsRight, Cloud, Snowflake } from 'lucide-react'
-import { formatNumber } from '@/frontend/domain/format'
 import type { LayerDef } from '@/frontend/domain/layers'
 import {
   isSymbol,
@@ -11,6 +10,7 @@ import {
   symbolSize,
   type SymbolDrawing,
 } from '@/frontend/domain/palette'
+import { useLanguage } from '@/frontend/language/language-context'
 
 /** What is needed to draw a sample: a layer, or a simple colour scale. */
 type Palette = Pick<LayerDef, 'stops' | 'domain'> & Partial<Pick<LayerDef, 'drawing' | 'dashed' | 'edge'>>
@@ -98,10 +98,11 @@ export function PaletteScale({
   palette,
   className,
 }: {
-  palette: Palette & Pick<LayerDef, 'ticks'> & Partial<Pick<LayerDef, 'formatTick'>>
+  palette: Palette & Pick<LayerDef, 'ticks' | 'perUnit'>
   className?: string
 }) {
-  const { domain, ticks, formatTick = formatNumber } = palette
+  const { formatNumber } = useLanguage()
+  const { domain, ticks, perUnit = 1 } = palette
   const [min, max] = domain
   return (
     <div className={className}>
@@ -112,7 +113,7 @@ export function PaletteScale({
           const shift = position < 3 ? 0 : position > 97 ? -100 : -50
           return (
             <span key={tick} className="absolute" style={{ left: `${position}%`, transform: `translateX(${shift}%)` }}>
-              {formatTick(tick)}
+              {formatNumber(tick / perUnit)}
             </span>
           )
         })}

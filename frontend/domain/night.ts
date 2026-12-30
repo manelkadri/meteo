@@ -1,5 +1,4 @@
 import type { PointForecast, PointVariable } from '@/shared/forecast'
-import { formatQuantity } from './format'
 import { hourOf } from './time'
 
 /** A night in a tent, from the evening to the morning. */
@@ -20,8 +19,10 @@ const CLEAR_SKY = 25
 const CALM_WIND = 10
 
 export interface NightCriterion {
-  label: string
-  value: string
+  id: 'rain' | 'gust' | 'felt' | 'dewGap' | 'storms'
+  value: number | null
+  unit: string
+  digits: number
   /** Points taken from 10, or null when the model does not give the value. */
   penalty: number | null
 }
@@ -88,17 +89,14 @@ function describeNight({ hourly }: PointForecast, from: number, to: number): Nig
   const gust = Math.max(...gusts)
   const coldestFelt = Math.min(...felt)
   const dewGap = Math.max(0, Math.min(...temperature.map((value, index) => value - dewPoint[index])))
-  const energy = valuesOf('cape')
+  const energies = valuesOf('cape')
+  const energy = energies && Math.max(...energies)
   const criteria: NightCriterion[] = [
-    { label: 'Pluie', value: formatQuantity(total, 'mm', 1), penalty: penaltyOf(RAIN, total) },
-    { label: 'Rafale la plus forte', value: formatQuantity(gust, 'km/h'), penalty: penaltyOf(GUSTS, gust) },
-    { label: 'Ressenti le plus froid', value: formatQuantity(coldestFelt, '°C'), penalty: penaltyOf(COLD, coldestFelt) },
-    { label: 'Écart au point de rosée', value: formatQuantity(dewGap, '°C', 1), penalty: penaltyOf(DEW, dewGap) },
-    {
-      label: 'Énergie orageuse',
-      value: formatQuantity(energy && Math.max(...energy), 'J/kg'),
-      penalty: energy && penaltyOf(STORMS, Math.max(...energy)),
-    },
+    { id: 'rain', value: total, unit: 'mm', digits: 1, penalty: penaltyOf(RAIN, total) },
+    { id: 'gust', value: gust, unit: 'km/h', digits: 0, penalty: penaltyOf(GUSTS, gust) },
+    { id: 'felt', value: coldestFelt, unit: '°C', digits: 0, penalty: penaltyOf(COLD, coldestFelt) },
+    { id: 'dewGap', value: dewGap, unit: '°C', digits: 1, penalty: penaltyOf(DEW, dewGap) },
+    { id: 'storms', value: energy, unit: 'J/kg', digits: 0, penalty: energy === null ? null : penaltyOf(STORMS, energy) },
   ]
   const meanClouds = mean(clouds)
   const meanWind = mean(wind)
@@ -118,13 +116,6 @@ function describeNight({ hourly }: PointForecast, from: number, to: number): Nig
 
 export type Comfort = 'good' | 'fair' | 'hard' | 'avoid'
 
-export const COMFORT_NAMES: Record<Comfort, string> = {
-  good: 'Bonne nuit',
-  fair: 'Nuit correcte',
-  hard: 'Nuit difficile',
-  avoid: 'À éviter',
-}
-
 export function comfortOf(score: number): Comfort {
   if (score >= 8) return 'good'
   if (score >= 6) return 'fair'
@@ -132,16 +123,7 @@ export function comfortOf(score: number): Comfort {
 }
 
 /** Water that settles on a tent, from the gap between the temperature and the dew point. */
-export function dewText({ dewGap, lowest }: Night): string {
-  const name = lowest <= 0 ? 'Givre' : 'Rosée'
-  if (dewGap > 3) return `${name} peu probable : l’air reste assez sec.`
-  if (dewGap > 1) return `${name} possible au plus froid de la nuit.`
-  return `${name} probable, et brouillard possible : l’air est presque saturé.`
-}
-
-export function skyText({ clearAndCalm, meanClouds, meanWind }: Night): string {
-  const facts = `Nuages ${formatQuantity(meanClouds, '%')} et vent ${formatQuantity(meanWind, 'km/h')} en moyenne`
-  return clearAndCalm
-    ? `Nuit claire et calme : la température chute fortement, surtout au fond des vallées. ${facts}.`
-    : `Pas de nuit claire et calme. ${facts}.`
+export function dewLikelihood({ dewGap }: Night): 'unlikely' | 'possible' | 'likely' {
+  if (dewGap > 3) return 'unlikely'
+  return dewGap > 1 ? 'possible' : 'likely'
 }

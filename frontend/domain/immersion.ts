@@ -79,8 +79,6 @@ export const DEFAULT_IMMERSION: ImmersionSettings = {
 }
 
 interface Quality {
-  label: string
-  hint: string
   /** Error tolerated by Cesium before it loads finer terrain tiles, in pixels. */
   screenSpaceError: number
   cloudDensity: number
@@ -90,22 +88,16 @@ interface Quality {
 
 export const QUALITIES: Record<QualityMode, Quality> = {
   performance: {
-    label: 'Rapide',
-    hint: 'Relief moins détaillé et nuages allégés, pour les machines modestes.',
     screenSpaceError: 6,
     cloudDensity: 0.8,
     cloudSheets: 1,
   },
   realistic: {
-    label: 'Équilibrée',
-    hint: 'Bon compromis entre le détail et la fluidité.',
     screenSpaceError: 4,
     cloudDensity: 1,
     cloudSheets: 3,
   },
   scientific: {
-    label: 'Fine',
-    hint: 'Relief le plus détaillé et nuages pleins. Demande une bonne carte graphique.',
     screenSpaceError: 2,
     cloudDensity: 1.15,
     cloudSheets: 6,

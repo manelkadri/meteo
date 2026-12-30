@@ -1,5 +1,5 @@
 import 'server-only'
-import { ApiError } from '@/shared/errors'
+import { ApiError, type ApiErrorKind } from '@/shared/errors'
 
 interface FetchJsonOptions {
   timeoutMs?: number
@@ -12,12 +12,11 @@ function reasonOf(body: unknown): string | null {
   return null
 }
 
-/** The source says which of its limits is reached: the wait is not the same. */
-function quotaMessage(reason: string | null): string {
-  if (reason && /minutely/i.test(reason)) return 'Limite de requêtes par minute atteinte. Réessayez dans une minute.'
-  if (reason && /hourly/i.test(reason)) return 'Limite de requêtes par heure atteinte. Réessayez dans une heure au plus.'
-  if (reason && /daily/i.test(reason)) return 'Limite de requêtes par jour atteinte. Réessayez demain.'
-  return 'Limite de requêtes atteinte. Réessayez plus tard.'
+function quotaKind(reason: string | null): ApiErrorKind {
+  if (reason && /minutely/i.test(reason)) return 'quota-minute'
+  if (reason && /hourly/i.test(reason)) return 'quota-hour'
+  if (reason && /daily/i.test(reason)) return 'quota-day'
+  return 'quota'
 }
 
 async function fetchOnce(url: string, timeoutMs: number, headers?: Record<string, string>): Promise<unknown> {
@@ -43,7 +42,7 @@ async function fetchOnce(url: string, timeoutMs: number, headers?: Record<string
   if (!response.ok) {
     const reason = reasonOf(body)
     if (response.status === 429 || (reason && /limit exceeded/i.test(reason))) {
-      throw new ApiError('quota', quotaMessage(reason))
+      throw new ApiError(quotaKind(reason), reason ?? 'Limite de requêtes atteinte.')
     }
     // Open-Meteo answers 400 with a reason when a model does not cover the location.
     if (response.status === 400) throw new ApiError('unavailable', 'Aucune donnée disponible pour ce lieu.')

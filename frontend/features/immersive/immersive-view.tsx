@@ -13,6 +13,7 @@ import {
   MapNotice,
   Origins,
 } from '@/frontend/features/map/overlays'
+import { useLanguage } from '@/frontend/language/language-context'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
 import { AstronomyPanel } from './astronomy-panel'
 import { addPin, sampleAltitudes, setBasemap, setReliefDetail, setTerrain } from './globe/ground'
@@ -27,6 +28,7 @@ const POINT_LEVEL = 12
 /** Globe drawn by Cesium: relief, clouds in volume, sun and moon at the selected hour. */
 export function ImmersiveView() {
   const { view, reportView, selectPoint, loading, registerCapture, notify } = useWorkspace()
+  const { text } = useLanguage()
   const container = useRef<HTMLDivElement>(null)
   const { loaded, terrain, failure } = useGlobe({
     container,
@@ -37,7 +39,7 @@ export function ImmersiveView() {
     },
     onHover: (pixel) => profile.hoverPixel(pixel),
     onView: reportView,
-    onTerrainError: () => notify('Relief indisponible : le globe reste lisse.'),
+    onTerrainError: () => notify(text.notices.noTerrain),
   })
   const profile = useProfile(loaded, terrain)
 
@@ -59,14 +61,14 @@ export function ImmersiveView() {
 
   return (
     <div className="absolute inset-0 bg-[#05090e]">
-      <div ref={container} role="region" aria-label="Globe météo" className="size-full" />
+      <div ref={container} role="region" aria-label={text.map.globeRegion} className="size-full" />
       <MapControls
         onZoomIn={() => loaded?.camera.zoomBy(2)}
         onZoomOut={() => loaded?.camera.zoomBy(0.5)}
         extra={[
-          { label: 'Voir la Terre entière', icon: <Earth />, onClick: () => loaded?.camera.showWholeEarth() },
-          { label: 'Incliner ou redresser la vue', icon: <Axis3d />, onClick: () => loaded?.camera.toggleTilt() },
-          { label: 'Profil topographique', icon: <Route />, pressed: profile.active, onClick: profile.toggle },
+          { label: text.map.wholeEarth, icon: <Earth />, onClick: () => loaded?.camera.showWholeEarth() },
+          { label: text.map.toggleTilt, icon: <Axis3d />, onClick: () => loaded?.camera.toggleTilt() },
+          { label: text.profile.title, icon: <Route />, pressed: profile.active, onClick: profile.toggle },
         ]}
       />
       <Origins />
@@ -76,15 +78,15 @@ export function ImmersiveView() {
       <MapNotice>
         {failure ? (
           <EngineFailure
-            title="Le globe ne peut pas s’afficher"
-            message="Une erreur est survenue. La carte 2D et le relief restent disponibles."
+            title={text.failures.globe}
+            message={text.failures.globeMessage}
             error={failure}
           />
         ) : (
           <ForecastStatus />
         )}
       </MapNotice>
-      {!failure && <MapLoading message={loaded ? loading : 'Chargement du globe'} delayed={loaded !== null} />}
+      {!failure && <MapLoading message={loaded ? loading : text.loading.globe} delayed={loaded !== null} />}
     </div>
   )
 }

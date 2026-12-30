@@ -1,5 +1,6 @@
 import 'server-only'
 import type { Locality } from '@/shared/forecast'
+import type { LanguageId } from '@/shared/language'
 import { MemoryCache } from '../cache/memory-cache'
 import { fetchJson } from '../http/fetch-json'
 
@@ -19,14 +20,14 @@ async function findCommune(lat: number, lng: number): Promise<Locality | null> {
   return commune ? { name: commune.nom, department: commune.departement?.nom, region: commune.region?.nom } : null
 }
 
-async function findAbroad(lat: number, lng: number): Promise<Locality | null> {
+async function findAbroad(lat: number, lng: number, language: LanguageId): Promise<Locality | null> {
   const query = new URLSearchParams({
     format: 'jsonv2',
     lat: lat.toFixed(5),
     lon: lng.toFixed(5),
     zoom: '10',
     addressdetails: '1',
-    'accept-language': 'fr',
+    'accept-language': language,
   })
   const raw = await fetchJson<{ name?: string; address?: Record<string, string | undefined> }>(
     `https://nominatim.openstreetmap.org/reverse?${query}`,
@@ -40,9 +41,9 @@ async function findAbroad(lat: number, lng: number): Promise<Locality | null> {
 }
 
 /** Name of the place under a point: French API first, OpenStreetMap elsewhere. Null at sea. */
-export function getLocality(lat: number, lng: number): Promise<Locality | null> {
-  return cache.getOrLoad(`${lat.toFixed(4)},${lng.toFixed(4)}`, async () => {
+export function getLocality(lat: number, lng: number, language: LanguageId): Promise<Locality | null> {
+  return cache.getOrLoad(`${language},${lat.toFixed(4)},${lng.toFixed(4)}`, async () => {
     const commune = await findCommune(lat, lng).catch(() => null)
-    return commune ?? findAbroad(lat, lng)
+    return commune ?? findAbroad(lat, lng, language)
   })
 }

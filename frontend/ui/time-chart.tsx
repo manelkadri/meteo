@@ -4,8 +4,8 @@ import { useState, type PointerEvent } from 'react'
 import clsx from 'clsx'
 import { areaPath, bandPath, linePath, niceScale, type Scale } from '@/frontend/domain/chart'
 import { CHART_INK } from '@/frontend/domain/chart-colors'
-import { formatNumber } from '@/frontend/domain/format'
-import { clockLabel, dayTinyLabel, timeAxis } from '@/frontend/domain/time'
+import { clockLabel } from '@/frontend/domain/time'
+import { useLanguage } from '@/frontend/language/language-context'
 import type { HourlySeries } from '@/shared/forecast'
 
 export interface ChartSeries {
@@ -53,6 +53,7 @@ export function TimeChart({
   height = 170,
   legend = true,
 }: TimeChartProps) {
+  const { text, formatNumber, dayTinyLabel, timeAxis } = useLanguage()
   const [hovered, setHovered] = useState<number | null>(null)
   const [showTable, setShowTable] = useState(false)
   const last = Math.max(1, times.length - 1)
@@ -99,7 +100,7 @@ export function TimeChart({
         viewBox={`0 0 ${WIDTH} ${height}`}
         className="mt-1 block w-full touch-pan-y select-none text-[11px]"
         role="img"
-        aria-label={`${title}, heure par heure. Les valeurs sont disponibles en tableau.`}
+        aria-label={text.chart.description(title)}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId)
           onSelect(indexAt(event))
@@ -193,14 +194,14 @@ export function TimeChart({
         aria-expanded={showTable}
         className="mt-1 rounded text-xs text-accent hover:underline"
       >
-        {showTable ? 'Masquer le tableau' : 'Voir en tableau'}
+        {showTable ? text.chart.hideTable : text.chart.showTable}
       </button>
       {showTable && (
         <div className="mt-1.5 max-h-52 overflow-auto rounded-md border border-line-soft">
           <table className="w-full text-xs tabular-nums">
             <thead className="sticky top-0 bg-window text-ink-2">
               <tr>
-                <th className="px-2 py-1 text-left font-medium">Heure</th>
+                <th className="px-2 py-1 text-left font-medium">{text.chart.hour}</th>
                 {series.map(({ label }) => (
                   <th key={label} className="px-2 py-1 text-right font-medium">
                     {label}

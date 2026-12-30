@@ -4,29 +4,25 @@ import { useMemo, type CSSProperties } from 'react'
 import clsx from 'clsx'
 import { Pause, Play, Sunrise, Sunset } from 'lucide-react'
 import { daylightPeriods } from '@/frontend/domain/astronomy'
-import {
-  clockLabel,
-  dayOf,
-  dayShortLabel,
-  dayTinyLabel,
-  formatClock,
-  hourOf,
-  relativeDayLabel,
-  timeZoneCity,
-  timeZoneOffsetLabel,
-} from '@/frontend/domain/time'
+import { clockLabel, dayOf, hourOf, timeZoneCity, timeZoneOffsetLabel } from '@/frontend/domain/time'
+import { useLanguage } from '@/frontend/language/language-context'
 import { Button, IconButton } from '@/frontend/ui/button'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
 
 export function TimeBar() {
   const { timeline, astronomy, forecast } = useWorkspace()
+  const { text, formatClock, relativeDayLabel } = useLanguage()
+  const words = text.timeline
   const { ready, time, timeZone, playing, index, nowIndex, now } = timeline
   const offset = index - nowIndex
 
   return (
-    <section aria-label="Barre du temps" className="flex shrink-0 items-center gap-4 border-t border-line bg-window px-3 py-2 max-sm:flex-wrap max-sm:gap-y-2">
+    <section
+      aria-label={words.bar}
+      className="flex shrink-0 items-center gap-4 border-t border-line bg-window px-3 py-2 max-sm:flex-wrap max-sm:gap-y-2"
+    >
       <IconButton
-        label={playing ? 'Arrêter la lecture' : 'Lire heure par heure'}
+        label={playing ? words.stop : words.play}
         icon={playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
         onClick={timeline.togglePlay}
         disabled={!ready}
@@ -40,8 +36,8 @@ export function TimeBar() {
             {offset !== 0 && `${offset > 0 ? '+' : '−'}${Math.abs(offset)} h`}
           </span>
         </p>
-        <p className="truncate text-xs text-ink-2" title={`Fuseau horaire : ${timeZone}`}>
-          {time ? relativeDayLabel(time, timeZone, new Date(now)) : forecast.error ? 'Pas de prévision' : 'Chargement'}
+        <p className="truncate text-xs text-ink-2" title={words.timeZone(timeZone)}>
+          {time ? relativeDayLabel(time, timeZone, new Date(now)) : forecast.error ? words.noForecast : words.loading}
           {time && timeZone !== 'Europe/Paris' && `, ${timeZoneCity(timeZone)}`}
         </p>
       </div>
@@ -50,17 +46,17 @@ export function TimeBar() {
 
       <div className="hidden w-[4.5rem] shrink-0 text-xs tabular-nums text-ink-2 lg:block" title={timeZoneOffsetLabel(timeZone, new Date(timeline.instant))}>
         <p className="flex items-center gap-1.5">
-          <Sunrise className="size-3.5 text-ink-3" aria-label="Lever du soleil" />
+          <Sunrise className="size-3.5 text-ink-3" aria-label={words.sunrise} />
           {formatClock(astronomy?.sun.sunrise, timeZone)}
         </p>
         <p className="mt-0.5 flex items-center gap-1.5">
-          <Sunset className="size-3.5 text-ink-3" aria-label="Coucher du soleil" />
+          <Sunset className="size-3.5 text-ink-3" aria-label={words.sunset} />
           {formatClock(astronomy?.sun.sunset, timeZone)}
         </p>
       </div>
 
       <Button onClick={timeline.followNow} disabled={!ready || offset === 0}>
-        Maintenant
+        {words.now}
       </Button>
     </section>
   )
@@ -69,6 +65,7 @@ export function TimeBar() {
 /** Forecast period: days, daylight, current hour, and the native slider on top. */
 function Track() {
   const { timeline, astronomyPlace } = useWorkspace()
+  const { text, dayShortLabel, dayTinyLabel } = useLanguage()
   const { times, instants, timeZone, index, now, time, ready } = timeline
   const { lat, lng } = astronomyPlace
   const daylight = useMemo(() => daylightPeriods(times, lat, lng, timeZone), [times, lat, lng, timeZone])
@@ -117,7 +114,7 @@ function Track() {
               )}
               style={{ left: `${place(instants[i])}%` }}
             >
-              {hour} h
+              {text.values.hour(hour)}
             </span>
           ) : null
         })}
@@ -129,7 +126,7 @@ function Track() {
         value={index}
         disabled={!ready}
         onChange={(event) => timeline.select(Number(event.target.value))}
-        aria-label="Heure de la prévision"
+        aria-label={text.timeline.hour}
         aria-valuetext={time ? `${dayShortLabel(time)} ${clockLabel(time)}` : undefined}
         className="slider slider-bare relative mb-[14px] mt-[15px] block w-full"
         style={{ '--fill': '0%' } as CSSProperties}

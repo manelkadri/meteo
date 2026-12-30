@@ -8,93 +8,97 @@ import {
   type LightingSettings,
   type QualityMode,
 } from '@/frontend/domain/immersion'
-import { formatNumber } from '@/frontend/domain/format'
 import { ExaggerationSlider } from '@/frontend/features/layers/exaggeration-slider'
+import { useLanguage } from '@/frontend/language/language-context'
 import { PanelSection } from '@/frontend/ui/panel-section'
 import { Segmented } from '@/frontend/ui/segmented'
 import { Slider } from '@/frontend/ui/slider'
 import { Switch } from '@/frontend/ui/switch'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
 
-const QUALITY_SEGMENTS = (Object.keys(QUALITIES) as QualityMode[]).map((id) => ({ id, label: QUALITIES[id].label }))
+const QUALITY_MODES = Object.keys(QUALITIES) as QualityMode[]
 
 /** Sidebar sections that only concern the globe. */
 export function SceneSettings() {
   const { scene, setScene, observed } = useWorkspace()
+  const { text, formatNumber, formatQuantity, formatShare } = useLanguage()
+  const words = text.scene
   const { atmosphere, lighting, clouds, quality } = scene
   const seen = observed.data !== null
   const setAtmosphere = (patch: Partial<AtmosphereSettings>) => setScene({ atmosphere: { ...atmosphere, ...patch } })
   const setLighting = (patch: Partial<LightingSettings>) => setScene({ lighting: { ...lighting, ...patch } })
   const setClouds = (patch: Partial<CloudSettings>) => setScene({ clouds: { ...clouds, ...patch } })
+  const altitude = (level: keyof typeof CLOUD_LEVEL_ALTITUDES) => {
+    const meters = CLOUD_LEVEL_ALTITUDES[level]
+    return formatQuantity(meters / 1000, 'km', meters % 1000 === 0 ? 0 : 1)
+  }
 
   return (
     <>
-      <PanelSection title="Nuages en volume" collapsible>
+      <PanelSection title={words.clouds} collapsible>
         <div className="space-y-2">
-          <Factor label="Taille" value={clouds.scale} min={0.5} max={2} onChange={(scale) => setClouds({ scale })} disabled={seen} />
+          <Factor label={words.size} value={clouds.scale} min={0.5} max={2} onChange={(scale) => setClouds({ scale })} disabled={seen} />
           <Slider
-            label="Dérive avec le vent"
+            label={words.drift}
             min={0}
             max={1}
             step={0.05}
             value={clouds.drift}
-            valueText={clouds.drift === 0 ? 'Arrêtée' : `${Math.round(clouds.drift * 100)} %`}
+            valueText={clouds.drift === 0 ? words.driftStopped : formatShare(clouds.drift)}
             onChange={(drift) => setClouds({ drift })}
             disabled={seen}
           />
           <Note>
-            {seen
-              ? 'Forme et altitude mesurées par le satellite. Ces réglages servent aux nuages dessinés des heures à venir.'
-              : `Altitudes schématiques : ${kilometres(CLOUD_LEVEL_ALTITUDES.low)}, ${kilometres(CLOUD_LEVEL_ALTITUDES.mid)} et ${kilometres(CLOUD_LEVEL_ALTITUDES.high)} km. La dérive suit le vent à 10 m, elle est indicative.`}
+            {seen ? words.cloudsSeen : words.cloudsDrawn(altitude('low'), altitude('mid'), altitude('high'))}
           </Note>
         </div>
       </PanelSection>
 
-      <PanelSection title="Relief" collapsible>
+      <PanelSection title={words.relief} collapsible>
         <Switch
-          label="Terrain en 3D"
+          label={words.terrain}
           checked={scene.terrainEnabled}
           onChange={(terrainEnabled) => setScene({ terrainEnabled })}
         />
         <ExaggerationSlider disabled={!scene.terrainEnabled} />
       </PanelSection>
 
-      <PanelSection title="Lumière" collapsible>
-        <Switch label="Soleil visible" checked={scene.sunEnabled} onChange={(sunEnabled) => setScene({ sunEnabled })} />
-        <Switch label="Lune visible" checked={scene.moonEnabled} onChange={(moonEnabled) => setScene({ moonEnabled })} />
+      <PanelSection title={words.light} collapsible>
+        <Switch label={words.sun} checked={scene.sunEnabled} onChange={(sunEnabled) => setScene({ sunEnabled })} />
+        <Switch label={words.moon} checked={scene.moonEnabled} onChange={(moonEnabled) => setScene({ moonEnabled })} />
         <Switch
-          label="Ombres portées du relief"
-          hint="Demande une bonne carte graphique"
+          label={words.shadows}
+          hint={words.shadowsHint}
           checked={lighting.shadows}
           onChange={(shadows) => setLighting({ shadows })}
         />
         <div className="mt-1.5 space-y-2">
-          <Factor label="Lumière du soleil" value={lighting.sunIntensity} onChange={(sunIntensity) => setLighting({ sunIntensity })} />
+          <Factor label={words.sunlight} value={lighting.sunIntensity} onChange={(sunIntensity) => setLighting({ sunIntensity })} />
           <Factor
-            label="Clair de lune (simulé)"
+            label={words.moonlight}
             min={0}
             value={lighting.moonIntensity}
             onChange={(moonIntensity) => setLighting({ moonIntensity })}
           />
-          <Factor label="Lumière ambiante" value={lighting.ambient} onChange={(ambient) => setLighting({ ambient })} />
+          <Factor label={words.ambient} value={lighting.ambient} onChange={(ambient) => setLighting({ ambient })} />
         </div>
       </PanelSection>
 
-      <PanelSection title="Atmosphère" collapsible defaultOpen={false}>
+      <PanelSection title={words.atmosphere} collapsible defaultOpen={false}>
         <Switch
-          label="Ciel et horizon"
+          label={words.sky}
           checked={atmosphere.enabled}
           onChange={(enabled) => setAtmosphere({ enabled })}
         />
         <div className="mt-1.5 space-y-2">
           <Factor
-            label="Luminosité du ciel"
+            label={words.skyBrightness}
             value={atmosphere.intensity}
             onChange={(intensity) => setAtmosphere({ intensity })}
             disabled={!atmosphere.enabled}
           />
           <Factor
-            label="Brume"
+            label={words.haze}
             min={0.3}
             max={2.5}
             value={atmosphere.haze}
@@ -102,57 +106,55 @@ export function SceneSettings() {
             disabled={!atmosphere.enabled}
           />
           <Factor
-            label="Halo à l’horizon"
+            label={words.halo}
             min={0}
             value={atmosphere.horizon}
             onChange={(horizon) => setAtmosphere({ horizon })}
             disabled={!atmosphere.enabled}
           />
           <Slider
-            label="Teinte du ciel"
+            label={words.hue}
             min={-0.5}
             max={0.5}
             step={0.05}
             value={atmosphere.hue}
-            valueText={atmosphere.hue === 0 ? 'Naturelle' : `${atmosphere.hue > 0 ? '+' : ''}${formatNumber(atmosphere.hue, 2)}`}
+            valueText={atmosphere.hue === 0 ? words.naturalHue : `${atmosphere.hue > 0 ? '+' : ''}${formatNumber(atmosphere.hue, 2)}`}
             onChange={(hue) => setAtmosphere({ hue })}
             disabled={!atmosphere.enabled}
           />
         </div>
       </PanelSection>
 
-      <PanelSection title="Rotation" collapsible defaultOpen={false}>
+      <PanelSection title={words.rotation} collapsible defaultOpen={false}>
         <Switch
-          label="Rotation automatique"
+          label={words.autoRotate}
           checked={scene.autoRotate}
           onChange={(autoRotate) => setScene({ autoRotate })}
         />
         <Factor
-          label="Vitesse"
+          label={words.speed}
           min={0.1}
           step={0.1}
           value={scene.rotationSpeed}
           onChange={(rotationSpeed) => setScene({ rotationSpeed })}
           disabled={!scene.autoRotate}
         />
-        <Note className="mt-1.5">Les nuages de la nouvelle zone se chargent à l’arrêt de la rotation.</Note>
+        <Note className="mt-1.5">{words.rotationNote}</Note>
       </PanelSection>
 
-      <PanelSection title="Qualité d’affichage" collapsible>
+      <PanelSection title={words.quality} collapsible>
         <Segmented
-          label="Qualité d’affichage"
-          segments={QUALITY_SEGMENTS}
+          label={words.quality}
+          segments={QUALITY_MODES.map((id) => ({ id, label: words.qualities[id].label }))}
           value={quality}
           onChange={(next) => setScene({ quality: next })}
           stretch
         />
-        <Note className="mt-1.5">{QUALITIES[quality].hint}</Note>
+        <Note className="mt-1.5">{words.qualities[quality].hint}</Note>
       </PanelSection>
     </>
   )
 }
-
-const kilometres = (meters: number) => formatNumber(meters / 1000, meters % 1000 === 0 ? 0 : 1)
 
 function Note({ children, className }: { children: React.ReactNode; className?: string }) {
   return <p className={`text-2xs text-ink-3 ${className ?? ''}`}>{children}</p>
@@ -170,5 +172,6 @@ interface FactorProps {
 
 /** Slider around a normal value of 100 %. */
 function Factor({ min = 0.2, max = 2, step = 0.05, value, ...props }: FactorProps) {
-  return <Slider min={min} max={max} step={step} value={value} valueText={`${Math.round(value * 100)} %`} {...props} />
+  const { formatShare } = useLanguage()
+  return <Slider min={min} max={max} step={step} value={value} valueText={formatShare(value)} {...props} />
 }

@@ -1,18 +1,17 @@
-import { NO_VALUE } from './format'
-
 /**
  * Open-Meteo returns wall-clock labels ("2026-12-26T14:00") without offset. Every function here
- * takes the IANA zone those labels belong to, so that daylight saving stays correct.
+ * takes the IANA zone those labels belong to, so that daylight saving stays correct. What depends on the language is
+ * in `format.ts`.
  */
 
 const partsFormatters = new Map<string, Intl.DateTimeFormat>()
-const clockFormatters = new Map<string, Intl.DateTimeFormat>()
 
 function pad2(value: number): string {
   return String(value).padStart(2, '0')
 }
 
-function zonedParts(date: Date, timeZone: string) {
+/** Calendar and clock of a zone at a given instant. */
+export function zonedParts(date: Date, timeZone: string) {
   let formatter = partsFormatters.get(timeZone)
   if (!formatter) {
     formatter = new Intl.DateTimeFormat('en-US', {
@@ -82,64 +81,6 @@ export function dayOf(iso: string): string {
 /** "14:00" */
 export function clockLabel(iso: string): string {
   return iso.slice(11, 16) || '00:00'
-}
-
-function dayFormatter(options: Intl.DateTimeFormatOptions) {
-  const formatter = new Intl.DateTimeFormat('fr-FR', { ...options, timeZone: 'UTC' })
-  return (iso: string) => {
-    const label = formatter.format(new Date(`${dayOf(iso)}T00:00:00Z`))
-    return label.charAt(0).toUpperCase() + label.slice(1)
-  }
-}
-
-/** "Samedi 26 décembre" */
-export const dayLongLabel = dayFormatter({ weekday: 'long', day: 'numeric', month: 'long' })
-/** "Sam. 26 déc." */
-export const dayShortLabel = dayFormatter({ weekday: 'short', day: 'numeric', month: 'short' })
-/** "Sam. 26" */
-export const dayTinyLabel = dayFormatter({ weekday: 'short', day: 'numeric' })
-
-/** Days and hours to write under a narrow chart. The longer the period, the fewer the hours. */
-export function timeAxis(times: string[]) {
-  const long = times.length > 96
-  return {
-    days: times.flatMap((iso, index) =>
-      index === 0 || dayOf(iso) !== dayOf(times[index - 1])
-        ? [{ index, label: long ? dayTinyLabel(iso) : dayShortLabel(iso) }]
-        : [],
-    ),
-    hours: times.flatMap((iso, index) => {
-      const hour = hourOf(iso)
-      return hour === 12 || (!long && (hour === 6 || hour === 18)) ? [{ index, hour }] : []
-    }),
-  }
-}
-
-/** "Aujourd’hui", "Demain" or the short date. */
-export function relativeDayLabel(iso: string, timeZone: string, now: Date): string {
-  const p = zonedParts(now, timeZone)
-  const days = Math.round((Date.parse(dayOf(iso)) - Date.UTC(p.year, p.month - 1, p.day)) / 86_400_000)
-  if (days === 0) return 'Aujourd’hui'
-  if (days === 1) return 'Demain'
-  return dayShortLabel(iso)
-}
-
-/** An instant as HH:MM in the given zone. */
-export function formatClock(date: Date | null | undefined, timeZone: string): string {
-  if (!date || Number.isNaN(date.getTime())) return NO_VALUE
-  let formatter = clockFormatters.get(timeZone)
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone })
-    clockFormatters.set(timeZone, formatter)
-  }
-  return formatter.format(date)
-}
-
-/** An instant as "lun. 28 déc., 14:00" in the given zone. */
-export function formatMoment(instant: number, timeZone: string): string {
-  const date = new Date(instant)
-  const day = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone }).format(date)
-  return `${day}, ${formatClock(date, timeZone)}`
 }
 
 /** Index of the last instant that is not after `target` (0 when all are after). */

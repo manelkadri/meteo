@@ -2,10 +2,12 @@
 
 import { useMemo, useState, type PointerEvent } from 'react'
 import { CHART_INK } from '@/frontend/domain/chart-colors'
-import { cardinal, formatQuantity, NO_VALUE } from '@/frontend/domain/format'
+import { NO_VALUE } from '@/frontend/domain/format'
 import { ALTITUDE_TEMPERATURE } from '@/frontend/domain/layers'
 import { rgbaCss, samplePalette } from '@/frontend/domain/palette'
-import { clockLabel, dayTinyLabel, timeAxis } from '@/frontend/domain/time'
+import { clockLabel } from '@/frontend/domain/time'
+import { useLanguage } from '@/frontend/language/language-context'
+import { InfoTip } from '@/frontend/ui/info-tip'
 import { PaletteScale } from '@/frontend/ui/palette-scale'
 import { PRESSURE_LEVELS, type PointForecast, type PressureLevel } from '@/shared/forecast'
 import { usePlaceHours } from '@/frontend/workspace/use-place-hours'
@@ -23,13 +25,10 @@ function meanAltitude(forecast: PointForecast, level: PressureLevel): number | n
   return heights.length ? heights.reduce((sum, value) => sum + value, 0) / heights.length : null
 }
 
-function altitudeLabel(meters: number | null): string {
-  if (meters === null) return NO_VALUE
-  return meters >= 1000 ? formatQuantity(meters / 1000, 'km', 1) : formatQuantity(Math.round(meters / 10) * 10, 'm')
-}
-
 /** Temperature, clouds and wind above the point: one column per hour, one row per pressure level. */
 export function VerticalSection({ forecast }: { forecast: PointForecast }) {
+  const { text, cardinal, dayTinyLabel, formatQuantity, timeAxis } = useLanguage()
+  const words = text.vertical
   const { times, hourly, timeZone } = forecast
   const hours = usePlaceHours(times, timeZone)
   const [hovered, setHovered] = useState<number | null>(null)
@@ -78,6 +77,12 @@ export function VerticalSection({ forecast }: { forecast: PointForecast }) {
     [hourly, times, column],
   )
 
+  function altitudeLabel(level: PressureLevel): string {
+    const meters = meanAltitude(forecast, level)
+    if (meters === null) return NO_VALUE
+    return meters >= 1000 ? formatQuantity(meters / 1000, 'km', 1) : formatQuantity(Math.round(meters / 10) * 10, 'm')
+  }
+
   function indexAt(event: PointerEvent<SVGElement>): number {
     const box = event.currentTarget.getBoundingClientRect()
     const position = ((event.clientX - box.left) / box.width) * WIDTH
@@ -87,7 +92,10 @@ export function VerticalSection({ forecast }: { forecast: PointForecast }) {
   return (
     <figure className="m-0">
       <figcaption className="flex items-baseline justify-between gap-2">
-        <span className="text-sm font-medium">Coupe verticale</span>
+        <span className="flex items-center gap-1 text-sm font-medium">
+          {words.title}
+          <InfoTip title={words.title}>{words.info}</InfoTip>
+        </span>
         <span className="text-xs tabular-nums text-ink-2">
           {times[focus] && `${dayTinyLabel(times[focus])}, ${clockLabel(times[focus])}`}
         </span>
@@ -97,14 +105,14 @@ export function VerticalSection({ forecast }: { forecast: PointForecast }) {
         viewBox={`0 0 ${WIDTH} ${HEIGHT + 30}`}
         className="mt-2 block w-full touch-pan-y select-none text-[11px]"
         role="img"
-        aria-label="Température, nuages et vent par altitude, heure par heure. Le tableau détaille l’heure choisie."
+        aria-label={words.description}
         onPointerDown={(event) => hours.select(indexAt(event))}
         onPointerMove={(event) => setHovered(indexAt(event))}
         onPointerLeave={() => setHovered(null)}
       >
         {LEVELS.map((level, row) => (
           <text key={level} x={0} y={(row + 0.5) * ROW + 4} fill={CHART_INK.label} className="tabular-nums">
-            {altitudeLabel(meanAltitude(forecast, level))}
+            {altitudeLabel(level)}
           </text>
         ))}
         {cells}
@@ -134,11 +142,11 @@ export function VerticalSection({ forecast }: { forecast: PointForecast }) {
       <table className="mt-3 w-full text-xs tabular-nums">
         <thead className="text-ink-2">
           <tr className="[&>th]:pb-1 [&>th]:font-medium">
-            <th className="text-left">Niveau</th>
-            <th className="text-right">Altitude</th>
-            <th className="text-right">Temp.</th>
-            <th className="text-right">Vent</th>
-            <th className="text-right">Nuages</th>
+            <th className="text-left">{words.level}</th>
+            <th className="text-right">{words.altitude}</th>
+            <th className="text-right">{words.temperature}</th>
+            <th className="text-right">{words.wind}</th>
+            <th className="text-right">{words.clouds}</th>
           </tr>
         </thead>
         <tbody>
@@ -147,7 +155,7 @@ export function VerticalSection({ forecast }: { forecast: PointForecast }) {
               <th scope="row" className="text-left font-normal">
                 {level} hPa
               </th>
-              <td>{altitudeLabel(meanAltitude(forecast, level))}</td>
+              <td>{altitudeLabel(level)}</td>
               <td>{formatQuantity(hourly[`temperature_${level}hPa`]?.[focus], '°C', 1)}</td>
               <td>
                 {formatQuantity(hourly[`wind_speed_${level}hPa`]?.[focus], 'km/h')}{' '}
@@ -160,7 +168,7 @@ export function VerticalSection({ forecast }: { forecast: PointForecast }) {
       </table>
 
       <div className="mt-3 text-xs text-ink-2">
-        <p>Fond : température (°C). Voile blanc : nuages. Flèches : direction du vent.</p>
+        <p>{words.key}</p>
         <PaletteScale palette={ALTITUDE_TEMPERATURE} className="mt-1.5" />
       </div>
     </figure>

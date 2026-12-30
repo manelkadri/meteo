@@ -3,5 +3,5 @@ import { REVERSE_TTL_SECONDS, getLocality } from '@/backend/places/reverse.servi
 
 export const GET = jsonRoute(REVERSE_TTL_SECONDS, (query) => {
   const { lat, lng } = query.coordinates()
-  return getLocality(lat, lng)
+  return getLocality(lat, lng, query.language())
 })

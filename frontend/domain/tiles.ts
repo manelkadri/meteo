@@ -1,17 +1,4 @@
-import type { ModelChoice } from '@/shared/forecast'
 import type { BasemapId } from './basemaps'
-import { modelText } from './models'
-
-/**
- * Attribution required by the licences of the data and of the maps, on screen and in exported images. `observedAt`:
- * instant of the images of the satellite, when some are shown.
- */
-export function mapCredits(model: ModelChoice, observedAt?: number): string {
-  const satellite = observedAt
-    ? `, données Meteosat EUMETSAT modifiées ${new Date(observedAt).getUTCFullYear()} (CC BY 4.0)`
-    : ''
-  return `Données Open-Meteo, ${modelText(model).source} (CC BY 4.0)${satellite}, © IGN, © OpenStreetMap, © Mapterhorn`
-}
 
 /** Map tiles used by both engines (MapLibre in 2D and relief, Cesium for the globe). */
 

@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { FRANCE_BOUNDS } from '@/frontend/domain/grid'
 import type { LayerId } from '@/frontend/domain/layers'
+import { useLanguage } from '@/frontend/language/language-context'
 import { usePrefersReducedMotion } from '@/frontend/ui/use-media-query'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
 import { EngineFailure, ForecastStatus, MapControls, MapCredits, MapLoading, MapNotice, Origins } from './overlays'
@@ -26,6 +27,7 @@ export function MapView() {
 function MapEngine({ onReset }: { onReset: () => void }) {
   const workspace = useWorkspace()
   const { mode, basemap, view, selectPoint, reportView, forecast, loading, registerCapture } = workspace
+  const { text } = useLanguage()
   const container = useRef<HTMLDivElement>(null)
   const { loaded, failure } = useMap({
     container,
@@ -57,7 +59,7 @@ function MapEngine({ onReset }: { onReset: () => void }) {
 
   return (
     <div className="absolute inset-0">
-      <div ref={container} role="region" aria-label="Carte météo" className="size-full bg-[#dfe8ee]" />
+      <div ref={container} role="region" aria-label={text.map.region} className="size-full bg-[#dfe8ee]" />
 
       <MapControls
         onZoomIn={() => loaded?.map.zoomIn()}
@@ -65,8 +67,8 @@ function MapEngine({ onReset }: { onReset: () => void }) {
         extra={
           mode === '3d'
             ? [
-                { label: 'Incliner vers l’horizon', icon: <ChevronUp />, onClick: () => tilt(PITCH_STEP) },
-                { label: 'Redresser vers le sol', icon: <ChevronDown />, onClick: () => tilt(-PITCH_STEP) },
+                { label: text.map.tiltUp, icon: <ChevronUp />, onClick: () => tilt(PITCH_STEP) },
+                { label: text.map.tiltDown, icon: <ChevronDown />, onClick: () => tilt(-PITCH_STEP) },
               ]
             : undefined
         }
@@ -78,8 +80,8 @@ function MapEngine({ onReset }: { onReset: () => void }) {
       <MapNotice>
         {failure ? (
           <EngineFailure
-            title="La carte ne peut pas s’afficher"
-            message="Une erreur est survenue. Si réessayer ne suffit pas, mettez le navigateur à jour."
+            title={text.failures.map}
+            message={text.failures.mapMessage}
             error={failure}
           />
         ) : (
@@ -87,7 +89,7 @@ function MapEngine({ onReset }: { onReset: () => void }) {
         )}
       </MapNotice>
       {!failure && (
-        <MapLoading message={loaded ? loading : 'Chargement de la carte'} delayed={loaded !== null && forecast.grid !== null} />
+        <MapLoading message={loaded ? loading : text.loading.map} delayed={loaded !== null && forecast.grid !== null} />
       )}
     </div>
   )

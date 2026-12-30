@@ -1,11 +1,12 @@
 import 'server-only'
-import { ApiError, errorMessage } from '@/shared/errors'
+import { ApiError, type ApiErrorKind } from '@/shared/errors'
 import {
   FORECAST_DAYS,
-  FORECAST_MODELS,
+  MODEL_IDS,
   MODEL_VARIABLES,
   type HourlySeries,
   type ModelForecast,
+  type ModelId,
   type ModelsForecast,
 } from '@/shared/forecast'
 import { MemoryCache } from '../cache/memory-cache'
@@ -24,27 +25,25 @@ import {
 /** One entry per model and place: a model that fails is asked again without the others. */
 const cache = new MemoryCache<LoadedModel>(FORECAST_TTL_MS, 400, STALE_FORECAST_MS)
 
-type Model = (typeof FORECAST_MODELS)[number]
-
 interface LoadedModel {
   timeZone?: string
   times: string[]
   forecast: ModelForecast
 }
 
-function failure(model: Model, status: 'unavailable' | 'error', message: string): LoadedModel {
-  return { times: [], forecast: { ...model, status, message, hourly: {} } }
+function failed(id: ModelId, failure: ApiErrorKind): LoadedModel {
+  return { times: [], forecast: { id, failure, hourly: {} } }
 }
 
 /** "Not covered" is an answer worth keeping. Any other failure is thrown. */
-async function loadModel(model: Model, lat: number, lng: number): Promise<LoadedModel> {
+async function loadModel(id: ModelId, lat: number, lng: number): Promise<LoadedModel> {
   try {
     const raw = await callOpenMeteo<RawLocation>(
       'forecast',
       {
         ...pointParams(lat, lng),
         hourly: MODEL_VARIABLES.join(','),
-        models: model.id,
+        models: id,
         forecast_days: FORECAST_DAYS,
         timezone: 'auto',
         wind_speed_unit: 'kmh',
@@ -52,12 +51,10 @@ async function loadModel(model: Model, lat: number, lng: number): Promise<Loaded
       25_000,
     )
     const hourly = pickSeries(raw.hourly, MODEL_VARIABLES)
-    if (!Object.values(hourly).some(hasValues)) return failure(model, 'unavailable', 'Aucune donnée pour ce lieu.')
-    return { timeZone: raw.timezone, times: toTimes(raw.hourly), forecast: { ...model, status: 'ok', hourly } }
+    if (!Object.values(hourly).some(hasValues)) return failed(id, 'unavailable')
+    return { timeZone: raw.timezone, times: toTimes(raw.hourly), forecast: { id, hourly } }
   } catch (error) {
-    if (error instanceof ApiError && error.kind === 'unavailable') {
-      return failure(model, 'unavailable', 'Hors de la zone couverte par le modèle.')
-    }
+    if (error instanceof ApiError && error.kind === 'unavailable') return failed(id, 'unavailable')
     throw error
   }
 }
@@ -73,16 +70,15 @@ function alignOn(axis: string[], times: string[], series: HourlySeries): HourlyS
  */
 export async function getModelsForecast(lat: number, lng: number): Promise<ModelsForecast> {
   const calls = await Promise.allSettled(
-    FORECAST_MODELS.map((model) =>
-      cache.getOrLoad(`${model.id},${pointKey(lat, lng)}`, () => loadModel(model, lat, lng)),
-    ),
+    MODEL_IDS.map((id) => cache.getOrLoad(`${id},${pointKey(lat, lng)}`, () => loadModel(id, lat, lng))),
   )
   const [first] = calls
   if (first.status === 'rejected' && calls.every((call) => call.status === 'rejected')) throw first.reason
 
-  const results = calls.map((call, index) =>
-    call.status === 'fulfilled' ? call.value : failure(FORECAST_MODELS[index], 'error', errorMessage(call.reason)),
-  )
+  const results = calls.map((call, index) => {
+    if (call.status === 'fulfilled') return call.value
+    return failed(MODEL_IDS[index], call.reason instanceof ApiError ? call.reason.kind : 'http')
+  })
   const times = [...new Set(results.flatMap((result) => result.times))].sort()
   const models = results.map(({ times: ownTimes, forecast }) => ({
     ...forecast,

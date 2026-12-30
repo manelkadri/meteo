@@ -1,5 +1,6 @@
 import 'server-only'
 import { ApiError } from '@/shared/errors'
+import { DEFAULT_LANGUAGE, LANGUAGE_IDS, type LanguageId } from '@/shared/language'
 
 function invalid(name: string): ApiError {
   return new ApiError('invalid', `Paramètre « ${name} » absent ou invalide.`)
@@ -45,6 +46,11 @@ export class Query {
       throw invalid(name)
     }
     return value
+  }
+
+  /** Language of the names of places. */
+  language(): LanguageId {
+    return this.choice('language', LANGUAGE_IDS, DEFAULT_LANGUAGE)
   }
 
   coordinates(): { lat: number; lng: number } {

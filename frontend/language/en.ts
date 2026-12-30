@@ -1,0 +1,741 @@
+import type { Texts } from './fr'
+
+/** The interface in English. */
+export const en: Texts = {
+  description:
+    'Layered weather map: temperature, wind, clouds, rain and humidity hour by hour, in 2D, in relief and on a 3D globe, with a comparison of four forecast models.',
+
+  values: {
+    cardinals: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'],
+    percent: '%',
+    perHour: 'per hour',
+    hour: (hour) => `${String(hour).padStart(2, '0')}:00`,
+    duration: (hours, minutes) => `${hours} h ${minutes}`,
+    today: 'Today',
+    tomorrow: 'Tomorrow',
+  },
+
+  retry: 'Try again',
+  detail: (reason) => `Detail: ${reason}`,
+  moreAbout: (label) => `Learn more: ${label}`,
+  timeOf: (city) => `${city} time`,
+
+  errors: {
+    offline: 'Cannot reach the server. Check your Internet connection.',
+    network: 'The data source cannot be reached.',
+    timeout: 'The data source is taking too long to answer.',
+    http: 'The data source returned an error. Try again in a moment.',
+    'quota-minute': 'Request limit per minute reached. Try again in a minute.',
+    'quota-hour': 'Request limit per hour reached. Try again within an hour.',
+    'quota-day': 'Request limit per day reached. Try again tomorrow.',
+    quota: 'Request limit reached. Try again later.',
+    unavailable: 'No weather data for this place.',
+    parse: 'The data source sent an answer that cannot be read.',
+    invalid: 'The server refused the request.',
+    unknown: 'Unknown error.',
+  },
+
+  modes: { '2d': '2D', '3d': 'Relief', immersive: 'Globe' },
+
+  toolbar: {
+    view: 'View',
+    showLayers: 'Show the layers',
+    hideLayers: 'Hide the layers',
+    showAnalysis: 'Show the analysis of the place',
+    hideAnalysis: 'Hide the analysis of the place',
+    export: 'Export',
+    exportTitle: 'Save the map as an image',
+    language: 'Language',
+  },
+
+  search: {
+    label: 'Search for a place',
+    clear: 'Clear the search',
+    results: 'Places found',
+    running: 'Searching',
+    none: 'No place found.',
+  },
+
+  views: {
+    button: 'Views',
+    title: 'Save this view or open a saved one',
+    save: 'Save this view',
+    submit: 'Save',
+    name: 'Name of the view',
+    numbered: (number) => `View ${number}`,
+    privacy: 'Area, layers, model, place and hour are kept in this browser, nowhere else.',
+    list: 'Saved views',
+    now: 'at the current hour',
+    remove: (name) => `Delete the view ${name}`,
+    refused: 'The browser refused to save the view.',
+    expired: 'The hour of this view has passed: here is the current one.',
+  },
+
+  notices: {
+    mapNotReady: 'The map is not loaded yet.',
+    exported: 'Image saved in your downloads.',
+    exportRefused: 'Export failed: the browser blocked the capture of the map.',
+    profileExportFailed: 'The profile could not be exported.',
+    reliefGestures:
+      'Touchpad: slide two fingers to tilt or turn the view, pinch to zoom. Mouse: right button.',
+    noTerrain: 'Relief unavailable: the globe stays smooth.',
+  },
+
+  loading: {
+    map: 'Loading the map',
+    globe: 'Loading the globe',
+    forecast: 'Loading the forecast',
+    layers: (names) => `Loading: ${names}`,
+    clouds: 'Loading the clouds seen by satellite',
+    lightning: 'Loading the lightning seen by satellite',
+    place: 'Loading the forecast of this place',
+    models: 'Asking the four models',
+    air: 'Loading the air quality',
+    rivers: 'Loading the river flow',
+    altitudes: (length) => `Reading the altitudes over ${length}`,
+  },
+
+  map: {
+    main: 'Map',
+    region: 'Weather map',
+    globeRegion: 'Weather globe',
+    controls: 'Map controls',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    home: 'Back to France',
+    enterFullscreen: 'Full screen',
+    leaveFullscreen: 'Leave full screen',
+    tiltUp: 'Tilt towards the horizon',
+    tiltDown: 'Tilt back towards the ground',
+    wholeEarth: 'See the whole Earth',
+    toggleTilt: 'Tilt or straighten the view',
+    legend: 'Legend',
+    windAt: (height) => `Wind at ${height}`,
+    clouds: 'Clouds',
+    credits: (source, satelliteYear) =>
+      `Data by Open-Meteo, ${source} (CC BY 4.0)${
+        satelliteYear ? `, modified EUMETSAT Meteosat data ${satelliteYear} (CC BY 4.0)` : ''
+      }, © IGN, © OpenStreetMap, © Mapterhorn`,
+  },
+
+  origins: {
+    cloudsLoading: 'Satellite image on its way',
+    cloudsForecast: 'Forecast clouds, drawn shapes',
+    cloudsSeen: (time) => `Clouds seen by satellite at ${time}`,
+    lightningLoading: 'Lightning on its way',
+    lightningNone: 'Lightning: no image for this hour',
+    lightningSeen: (from, to) => `Lightning seen by satellite from ${from} to ${to}`,
+    lightningAbsent: (from, to) => `No lightning seen by satellite from ${from} to ${to}`,
+  },
+
+  failures: {
+    map: 'The map cannot be displayed',
+    mapMessage: 'Something went wrong. If trying again is not enough, update your browser.',
+    globe: 'The globe cannot be displayed',
+    globeMessage: 'Something went wrong. The 2D map and the relief are still available.',
+    webgl:
+      'This browser refuses WebGL 2, which the display needs. If trying again is not enough, turn on graphics acceleration in its settings, then close it and open it again.',
+    cardLost: 'the graphics card stopped responding.',
+    zoneOutdated: 'This area is not up to date',
+    forecast: 'Forecast unavailable',
+    uncovered: (model) => `The ${model} model stops before this hour. Choose another model or an earlier hour.`,
+    place: 'Forecast of this place unavailable',
+    models: 'Comparison unavailable',
+    air: 'Air quality unavailable',
+    rivers: 'River flow unavailable',
+  },
+
+  status: {
+    hint: 'Click on the map to analyse a place',
+    point: (coordinates) => `Place: ${coordinates}`,
+    zoom: (level) => `Zoom ${level}`,
+    grid: (cols, rows, step) => `Grid of ${cols} × ${rows} points, every ${step}`,
+    received: (time) => `Open-Meteo, received at ${time}`,
+  },
+
+  timeline: {
+    bar: 'Time bar',
+    play: 'Play hour by hour',
+    stop: 'Stop playing',
+    now: 'Now',
+    hour: 'Hour of the forecast',
+    timeZone: (name) => `Time zone: ${name}`,
+    noForecast: 'No forecast',
+    loading: 'Loading',
+    sunrise: 'Sunrise',
+    sunset: 'Sunset',
+  },
+
+  layers: {
+    temperature: {
+      name: 'Temperature',
+      summary: 'Air temperature 2 m above the ground. Between two points of the forecast, the colour is an estimate.',
+    },
+    wind: {
+      name: 'Wind',
+      summary: 'Speed and direction of the wind. The arrow points where it blows to. The bigger and darker, the stronger.',
+    },
+    gusts: {
+      name: 'Gusts',
+      summary:
+        'Strongest burst of wind in the hour, 10 m above the ground. From 60 km/h, branches can break. The chevrons grow with it, from orange to purple.',
+    },
+    'wind-particles': {
+      name: 'Animated wind',
+      summary: 'The same wind, in motion: the lines move along with it, thicker and darker when it is strong.',
+    },
+    'clouds-high': {
+      name: 'High clouds',
+      summary:
+        'Thin white veils (cirrus), above 8 km. The sun shines through. At 100%, they cover the whole sky. Seen by satellite up to now, then drawn from the forecast.',
+    },
+    'clouds-mid': {
+      name: 'Mid clouds',
+      summary:
+        'Grey layer or small fleecy clouds (altostratus, altocumulus), between 3 and 8 km. They veil or hide the sun. At 100%, they cover the whole sky. The satellite only shows those with nothing above them.',
+    },
+    'clouds-low': {
+      name: 'Low clouds',
+      summary:
+        'Grey sky, big clouds or fog (stratus, cumulus), below 3 km. They hide the sun and the summits, and can bring rain. At 100%, they cover the whole sky. The satellite only shows those with nothing above them.',
+    },
+    rain: {
+      name: 'Rain',
+      summary:
+        'Water fallen in the hour, including snow once melted. 1 mm is one litre per square metre. The strokes grow with the intensity, from blue to pink.',
+    },
+    snow: {
+      name: 'Snow',
+      summary:
+        'Fresh snow fallen in the hour. The flakes grow with it. The depth on the ground is in the analysis of a place.',
+    },
+    'storm-risk': {
+      name: 'Storm risk',
+      summary:
+        'Energy that the air can give to a thunderstorm (CAPE). Low under 500 J/kg, high above 1500. A trigger is needed too: this is a risk, not a storm announced.',
+    },
+    lightning: {
+      name: 'Lightning',
+      summary:
+        'Lightning seen by the Meteosat satellite in the past hour, day and night. The symbol grows with the number of flashes.',
+    },
+    visibility: {
+      name: 'Visibility',
+      summary:
+        'How far you can see. Under 1 km, it is fog. The fog symbol grows as visibility drops, and disappears beyond 10 km.',
+    },
+    'freezing-level': {
+      name: 'Freezing level',
+      summary:
+        'Height above which it freezes, written in metres on each line. Snow usually settles a few hundred metres lower.',
+    },
+    pressure: {
+      name: 'Pressure',
+      summary:
+        'Lines of equal pressure, brought down to sea level. The wind roughly follows them, and blows hard where they are close together.',
+    },
+    humidity: {
+      name: 'Humidity',
+      summary:
+        'Share of water vapour in the air at 2 m. The dots grow with it. Close to 100%, dew and fog are possible.',
+    },
+  },
+
+  windHeights: {
+    '10m': '10 m above ground',
+    '925hPa': '750 m altitude',
+    '850hPa': '1500 m altitude',
+    '700hPa': '3000 m altitude',
+    '500hPa': '5500 m altitude',
+    '300hPa': '9000 m altitude',
+  },
+
+  basemaps: {
+    'plan-ign': { name: 'IGN map', short: 'IGN map' },
+    osm: { name: 'OpenStreetMap', short: 'OSM' },
+    ortho: { name: 'Aerial photo', short: 'Photo' },
+  },
+
+  models: {
+    best_match: {
+      name: 'Automatic',
+      origin: 'The best model for each place. In France, AROME and ARPEGE, then a global model after the 4th day.',
+    },
+    meteofrance_seamless: { name: 'AROME and ARPEGE', origin: 'Météo-France, 1.5 to 25 km, 4 days' },
+    icon_seamless: { name: 'ICON', origin: 'DWD, Germany, 2 to 11 km, 7 days' },
+    ecmwf_ifs025: { name: 'IFS', origin: 'ECMWF, Europe, 25 km, 7 days' },
+    gfs_seamless: { name: 'GFS', origin: 'NOAA, United States, 13 to 25 km, 7 days' },
+  },
+
+  panel: {
+    label: 'Layers and settings',
+    layers: 'Layers',
+    layersInfo:
+      'Tick a layer to see it on the map. The figures are those of the chosen place, or the average of the area on screen. A layer hides those below it: drag its handle to change the order.',
+    clouds: 'Clouds',
+    globeOnlyClouds: 'The globe only draws clouds. The other layers can be seen in 2D and in relief.',
+    chosenPlace: 'Chosen place',
+    zoneMean: 'Average of the area',
+    show: (name) => `Show the layer ${name}`,
+    move: (name) => `Move the layer ${name} (up and down arrows)`,
+    moveHint: 'Drag to change the order',
+    height: 'Height',
+    windHeight: 'Height of the wind',
+    opacity: 'Opacity',
+    speed: 'Speed',
+    density: 'Density',
+    reducedMotion: (wind) =>
+      `Your system asks for fewer animations: the animated wind is not drawn. Use “${wind}” instead.`,
+    notGiven: (model) => `The ${model} model does not give this information. Choose another one.`,
+    noLightning: (stormRisk) =>
+      `The satellite cannot see the hours to come, nor America and Asia. For what comes next, tick “${stormRisk}”.`,
+    model: 'Forecast model',
+    modelInfo:
+      'A model is a program that computes the weather to come. Each weather service has its own, more or less precise, reaching more or less far ahead. Automatic takes the best one for each place.',
+    relief: 'Relief',
+    exaggeration: 'Vertical exaggeration',
+    exaggerationInfo: 'Stretches the mountains upwards to make the relief easier to see. On “Real”, altitudes are true.',
+    actualHeight: 'Real',
+    hillshade: 'Shading by the sun',
+    basemap: 'Base map',
+    reset: 'Reset everything',
+  },
+
+  scene: {
+    clouds: 'Clouds in volume',
+    size: 'Size',
+    drift: 'Drift with the wind',
+    driftStopped: 'Stopped',
+    cloudsSeen: 'Shape and altitude measured by the satellite. These settings are for the drawn clouds of the hours to come.',
+    cloudsDrawn: (low, mid, high) =>
+      `Schematic altitudes: ${low}, ${mid} and ${high}. The drift follows the wind at 10 m, as an indication.`,
+    relief: 'Relief',
+    terrain: '3D terrain',
+    light: 'Light',
+    sun: 'Show the sun',
+    moon: 'Show the moon',
+    shadows: 'Shadows cast by the relief',
+    shadowsHint: 'Needs a good graphics card',
+    sunlight: 'Sunlight',
+    moonlight: 'Moonlight (simulated)',
+    ambient: 'Ambient light',
+    atmosphere: 'Atmosphere',
+    sky: 'Sky and horizon',
+    skyBrightness: 'Brightness of the sky',
+    haze: 'Haze',
+    halo: 'Glow on the horizon',
+    hue: 'Hue of the sky',
+    naturalHue: 'Natural',
+    rotation: 'Rotation',
+    autoRotate: 'Automatic rotation',
+    speed: 'Speed',
+    rotationNote: 'The clouds of the new area load once the rotation stops.',
+    quality: 'Display quality',
+    qualities: {
+      performance: { label: 'Fast', hint: 'Less detailed relief and lighter clouds, for modest computers.' },
+      realistic: { label: 'Balanced', hint: 'A good balance between detail and smoothness.' },
+      scientific: { label: 'Fine', hint: 'The most detailed relief and full clouds. Needs a good graphics card.' },
+    },
+  },
+
+  astronomy: {
+    title: 'Sun and moon',
+    fold: 'Fold the panel',
+    unfold: 'Unfold the panel',
+    short: (sunAltitude, moonShare) => `Sun at ${sunAltitude}, moon ${moonShare} lit`,
+    sun: 'Sun',
+    moon: 'Moon',
+    rise: 'Rises',
+    set: 'Sets',
+    dayLength: 'Day length',
+    sunCourse: 'Course of the sun',
+    above: (angle) => `${angle} above the horizon`,
+    below: (angle) => `${angle} below the horizon`,
+    azimuth: (angle) => `Azimuth ${angle}`,
+    fromTo: (from, to) => `${from} to ${to}`,
+    civil: 'Civil twilight',
+    civilInfo:
+      'From dawn to dusk, as long as the sun is less than 6° below the horizon. You can still see without a lamp.',
+    nautical: 'Nautical twilight',
+    nauticalInfo:
+      'As long as the sun is less than 12° below the horizon. The skyline can still be made out, but a lamp is useful.',
+    astronomical: 'Astronomical twilight',
+    astronomicalInfo:
+      'As long as the sun is less than 18° below the horizon. Outside these hours the night is complete: the right time for the stars.',
+    moonDetail: (share, days) => `${share} lit, ${days} days old`,
+    alwaysUp: 'Above the horizon all day.',
+    alwaysDown: 'Below the horizon all day.',
+    phases: [
+      'New moon',
+      'Waxing crescent',
+      'First quarter',
+      'Waxing gibbous',
+      'Full moon',
+      'Waning gibbous',
+      'Last quarter',
+      'Waning crescent',
+    ],
+  },
+
+  profile: {
+    title: 'Elevation profile',
+    close: 'Close the profile',
+    failed: 'Profile unavailable',
+    reasons: {
+      noTerrain: 'The elevation model is not available.',
+      noAltitude: 'No known altitude along this line.',
+      unreadable: 'The altitudes could not be read. Check your connection.',
+    },
+    clearLine: 'Clear the line',
+    clear: 'Clear',
+    hint: 'Click on the globe to place the points of the line, two at least. Double-click to finish.',
+    point: (number) => `Point ${number}`,
+    compute: 'Compute the profile',
+    distance: 'Distance',
+    lowest: 'Lowest',
+    highest: 'Highest',
+    mean: 'Average',
+    ascent: 'Ascent',
+    descent: 'Descent',
+    meanSlope: 'Mean slope',
+    maxSlope: 'Max. slope',
+    note: (spacing, distance) =>
+      `True altitudes, one point every ${spacing}. Steepest slope ${distance} from the start.`,
+    csv: 'Export as CSV',
+    png: 'Export as PNG',
+    readHint: 'Hover over the curve or the line to read the altitude.',
+    chart: (lowest, highest) =>
+      `Altitude along the line, from ${lowest} to ${highest}. The CSV export gives every value.`,
+    fileName: 'elevation-profile',
+    imagePoints: (distance, count, spacing) => `${distance}, ${count} points every ${spacing}`,
+    imageSlopes: (ascent, descent, mean, steepest, at) =>
+      `Total ascent ${ascent}, descent ${descent}. Mean slope ${mean}, steepest ${steepest} at ${at}.`,
+    imageCredits: 'Altitudes © Mapterhorn, without exaggeration. MétéoGIS.',
+  },
+
+  analysis: {
+    label: 'Analysis of the place',
+    tabsLabel: 'Analysis',
+    tabs: {
+      hourly: 'Hours',
+      night: 'Night',
+      vertical: 'Altitude',
+      models: 'Models',
+      environment: 'Environment',
+    },
+    removePlace: 'Remove this place from the map',
+    searchingPlace: 'Looking up the place',
+    unnamed: 'Unnamed place',
+    noArea: 'Name of the place unavailable',
+    outside: 'Outside known towns',
+    altitude: (value) => `altitude ${value}`,
+  },
+
+  conditions: {
+    label: 'Conditions at the chosen hour',
+    felt: 'Feels like',
+    feltInfo: 'Temperature felt by the skin, with the wind, the humidity and the sun.',
+    model: (name) => `${name} model`,
+    wind: 'Wind',
+    gusts: 'Gusts',
+    rain: 'Rain',
+    probability: 'Chance of rain',
+    probabilityInfo: 'Chance of more than 0.1 mm of rain in the hour.',
+    snow: 'Snow',
+    snowDepth: 'Snow depth',
+    clouds: 'Clouds',
+    pressure: 'Pressure',
+    pressureInfo:
+      'Weight of the air, brought down to sea level: 1013 hPa on average. When it drops fast, the weather often gets worse.',
+    humidity: 'Humidity',
+    dewPoint: 'Dew point',
+    dewPointInfo:
+      'Temperature at which the water in the air settles as drops. The closer it is to the air temperature, the likelier dew and fog are.',
+    air: 'Air',
+    airInfo:
+      'European air quality index. Up to 20, the air is good. Above 60, it is poor. The detail is in the Environment tab.',
+    uv: 'UV index',
+    uvInfo: 'Strength of the sun on the skin, from 0 to more than 10. Protect yourself from 3 upwards.',
+    visibility: 'Visibility',
+    freezing: '0 °C at',
+    freezingInfo: 'Altitude above which it freezes. Snow usually settles a few hundred metres lower.',
+    storm: 'Storms',
+    stormInfo:
+      'Energy that the air can give to a thunderstorm (CAPE). Low under 500 J/kg, high above 1500. This is a risk, not a storm announced.',
+    pollen: 'Pollen',
+    pollenInfo: 'The most present pollen, in grains per m³ of air. The others are in the Environment tab.',
+    noPollen: 'none',
+  },
+
+  chart: {
+    showTable: 'Show as a table',
+    hideTable: 'Hide the table',
+    hour: 'Hour',
+    description: (title) => `${title}, hour by hour. The values are available as a table.`,
+  },
+
+  hourly: {
+    variable: 'Variable of the chart',
+    metrics: { temperature: 'Temperature', wind: 'Wind', rain: 'Rain', clouds: 'Clouds' },
+    temperature: 'Temperature',
+    air: 'Air',
+    felt: 'Feels like',
+    wind: 'Wind at 10 m',
+    meanWind: 'Mean wind',
+    gusts: 'Gusts',
+    rain: 'Rain',
+    snow: 'Snow',
+    rainProbability: 'Chance of rain',
+    probability: 'Chance',
+    clouds: 'Cloud cover',
+    low: 'Low',
+    mid: 'Mid',
+    high: 'High',
+    total: 'Total',
+  },
+
+  night: {
+    none: 'The forecast of this model does not cover a single whole night.',
+    title: 'Nights under the stars',
+    info: 'Each night starts with 10 points and loses some to rain, wind, cold, dew and storms, between 20:00 and 08:00. From 8 up, it is a good night. Under 4, better avoided. Click on a night to see it on the map.',
+    show: 'See the coldest hour of this night',
+    range: (evening, morning) => `${evening} to ${morning}`,
+    comfort: { good: 'Good night', fair: 'Fair night', hard: 'Hard night', avoid: 'Avoid' },
+    period: '20:00 to 08:00',
+    forecast: 'Forecast',
+    points: 'Points',
+    score: 'Camping score',
+    criteria: {
+      rain: 'Rain',
+      gust: 'Strongest gust',
+      felt: 'Coldest feel',
+      dewGap: 'Gap to the dew point',
+      storms: 'Storm energy',
+    },
+    dewGapInfo:
+      'Difference between the temperature and the dew point. Close to 0, the tent and the gear will be wet in the morning.',
+    stormsInfo: 'Energy that the air can give to a thunderstorm (CAPE). Low under 500 J/kg, high above 1500.',
+    dew: {
+      unlikely: (frost) => `${frost ? 'Frost' : 'Dew'} unlikely: the air stays dry enough.`,
+      possible: (frost) => `${frost ? 'Frost' : 'Dew'} possible at the coldest of the night.`,
+      likely: (frost) => `${frost ? 'Frost' : 'Dew'} likely, and fog possible: the air is almost saturated.`,
+    },
+    sky: (clear, clouds, wind) =>
+      `${
+        clear
+          ? 'Clear and calm night: the temperature drops sharply, above all at the bottom of valleys.'
+          : 'Not a clear and calm night.'
+      } Clouds ${clouds} and wind ${wind} on average.`,
+    lowest: (temperature, time) => `Lowest ${temperature} around ${time}.`,
+    disclaimer:
+      'For guidance only. The score knows nothing of the ground, your gear or official warnings. Check the Météo-France warnings before you go.',
+  },
+
+  vertical: {
+    title: 'Vertical section',
+    info: 'The air above the place, from the ground to about 9 km. Each column is an hour, each row an altitude. The level in hPa is the pressure at that height: it drops as you go up.',
+    description: 'Temperature, clouds and wind by altitude, hour by hour. The table details the chosen hour.',
+    level: 'Level',
+    altitude: 'Altitude',
+    temperature: 'Temp.',
+    wind: 'Wind',
+    clouds: 'Clouds',
+    key: 'Background: temperature (°C). White veil: clouds. Arrows: wind direction.',
+  },
+
+  comparison: {
+    variable: 'Compared variable',
+    variables: {
+      temperature_2m: 'Temperature',
+      wind_speed_10m: 'Wind',
+      wind_direction_10m: 'Direction',
+      precipitation: 'Rain',
+      cloud_cover: 'Clouds',
+    },
+    mean: 'Average',
+    failed: 'Error',
+    absent: 'Missing',
+    notCovered: 'Outside the area covered by the model.',
+    agreement: {
+      single: 'At least two models are needed to compute an average and a spread.',
+      circular: 'Circular average of the directions.',
+      full: 'The models agree.',
+      partial: 'The models partly agree.',
+      none: 'The models disagree: uncertain forecast.',
+    },
+    spreadTitle: 'Spread between the models',
+    info: 'Spread: difference between the highest and the lowest model. Standard deviation: usual distance to the average. The smaller they are, the safer the forecast.',
+    spread: (count, min, max, spread, deviation) =>
+      `${count} models, from ${min} to ${max}. Spread ${spread}, standard deviation ${deviation}.`,
+    rainUnknown: 'No model gives the rain at this hour.',
+    rainNone: (count) => `None of the ${count} models forecasts rain at this hour.`,
+    rain: (wet, count, highest) =>
+      `${wet} model${wet > 1 ? 's' : ''} out of ${count} forecast${wet > 1 ? '' : 's'} rain, ${highest} at most.`,
+  },
+
+  environment: {
+    noData: 'No data',
+    levels: ['Low', 'Moderate', 'High', 'Very high'],
+    air: 'Air quality',
+    airInfo: 'European index, from 0 (clean air) to more than 100. It follows the most troublesome pollutant of the hour.',
+    airIndex: 'European index:',
+    airLevels: [
+      { label: 'Good', advice: 'Enjoy the outdoors without any particular care.' },
+      { label: 'Fair', advice: 'Acceptable quality; very sensitive people may feel some discomfort.' },
+      { label: 'Moderate', advice: 'Cut down on long intense efforts if you are sensitive.' },
+      { label: 'Poor', advice: 'Limit outdoor exercise, above all in the evening when ozone is high.' },
+      { label: 'Very poor', advice: 'Avoid outdoor efforts; air your home at the least polluted hours.' },
+      { label: 'Extremely poor', advice: 'Stay indoors.' },
+    ],
+    pollutants: {
+      pm2_5: {
+        label: 'PM2.5',
+        info: 'Particles under 2.5 thousandths of a millimetre: smoke, wood heating, engines. They reach deep into the lungs.',
+      },
+      pm10: {
+        label: 'PM10',
+        info: 'Particles under 10 thousandths of a millimetre: dust, building sites, desert sand.',
+      },
+      nitrogen_dioxide: { label: 'NO₂', info: 'Nitrogen dioxide, mostly from engines. It irritates the airways.' },
+      ozone: {
+        label: 'O₃',
+        info: 'Ozone, formed when the sun heats polluted air. It rises on summer afternoons and irritates the eyes and the throat.',
+      },
+      sulphur_dioxide: { label: 'SO₂', info: 'Sulphur dioxide, from factories, ships and volcanoes.' },
+      carbon_monoxide: { label: 'CO', info: 'Carbon monoxide, from fires and engines. Toxic in high doses.' },
+    },
+    uv: 'UV index',
+    uvNow: 'At the chosen hour:',
+    uvDay: 'UV index of the day',
+    uvPeak: (value, time) => `Highest of the day: ${value} at ${time}.`,
+    uvLevels: [
+      { label: 'Low', advice: 'No particular protection is needed.' },
+      { label: 'Moderate', advice: 'Protection advised: sun cream and a cap around noon.' },
+      { label: 'High', advice: 'Protection needed: sun cream, sunglasses, look for shade.' },
+      { label: 'Very high', advice: 'Avoid the sun between 11:00 and 16:00; full protection.' },
+      { label: 'Extreme', advice: 'Stay in the shade; exposure not advised.' },
+    ],
+    pollen: 'Pollen',
+    pollenInfo:
+      'In grains per m³ of air. The colour goes from low (green) to very high (red), with thresholds of its own for each plant. They are indicative.',
+    pollenOutside: 'Pollen forecasts only cover Europe.',
+    pollens: {
+      grass_pollen: 'Grass',
+      birch_pollen: 'Birch',
+      alder_pollen: 'Alder',
+      mugwort_pollen: 'Mugwort',
+      olive_pollen: 'Olive',
+      ragweed_pollen: 'Ragweed',
+    },
+    rain: 'Rain in the next 24 hours',
+    rainInfo: 'The total is the depth of water fallen. 1 mm is one litre per square metre.',
+    rainLevels: ['Dry weather', 'Light to moderate rain', 'Steady rain possible', 'Heavy rain possible'],
+    total24: 'Total 24 h',
+    total12: 'Total 12 h',
+    strongestHour: 'Strongest hour',
+    rainNote: (probability, days) => `Highest chance over 12 h: ${probability}. By day: ${days}.`,
+    feltAndWind: 'Feel and wind',
+    felt: 'Feels like',
+    wind: (direction) => `Wind ${direction}`,
+    gusts12: 'Gusts over 12 h',
+    feltRange: (from, to) => `Feels like over 12 h: from ${from} to ${to}.`,
+    rivers: 'River flow',
+    riversInfo:
+      'Volume of water passing every second in the closest modelled river. 1 m³/s is 1000 litres per second.',
+    noRiver: 'No modelled river near this place.',
+    peak: (day) => `Peak, ${day}`,
+    trend: 'Over 7 days',
+    trends: { up: 'rising', down: 'falling', flat: 'steady' },
+    riversChart: 'Flow forecast over seven days',
+    riverDay: (day, value, highest) => `${day}: ${value} (high scenario ${highest})`,
+    riversNote: 'GloFAS model, 5 km grid. For flood warnings in France, see Vigicrues.',
+    warnings: 'Weather warnings',
+    warningsNote: 'Not available: the Météo-France warnings need an access key that is not set up.',
+    warningsLink: 'See the official map',
+  },
+
+  help: {
+    button: 'Help',
+    title: 'Sources, methods and limits',
+    close: 'Close the help',
+    topics: [
+      {
+        title: 'Forecasts shown on the map',
+        paragraphs: [
+          'Hourly forecasts by Open-Meteo over seven days. In automatic mode, Open-Meteo takes the best model for each place: in France, AROME and ARPEGE by Météo-France for four days, then a global model. Beyond three or four days, trust the trend, not the exact hour.',
+          'The choice of the model, under the list of layers, applies to the map and to the analysis of a place. Not all of them give everything: only the automatic mode and GFS have the visibility, and neither IFS nor AROME and ARPEGE have the freezing level.',
+          'The map queries a grid of points that follows the area on screen and gets finer as you zoom in. Between the points, colours are interpolated: the image is smoothed, it is not more precise than the model (1.5 to 2.5 km for AROME).',
+        ],
+      },
+      {
+        title: 'Layers',
+        paragraphs: [
+          'The (i) beside each layer says what it shows and how to read it. The same sign appears wherever a word needs explaining.',
+          'The wind is read 10 m above the ground or higher up, from 750 to 9000 m. These heights are rounded: they are pressure levels, which move up and down a little with the weather.',
+        ],
+      },
+      {
+        title: 'Observed clouds and forecast clouds',
+        paragraphs: [
+          'Up to the current hour, the clouds are those seen by the Meteosat satellite: a photo by day, heat by night, and the measured height of their tops. An image arrives about 25 minutes after the hour. Until then, the map shows the previous one. The time of the image is written at the top of the map.',
+          'For the hours to come, no image exists: the amount of cloud comes from the forecast, its shape is drawn. The same goes where Meteosat cannot see, as in America.',
+          'The satellite only sees from above. A low cloud hidden under a high one does not appear, and high clouds are shifted about ten kilometres to the north. The percentages in the list are still those of the forecast.',
+        ],
+      },
+      {
+        title: 'Lightning and storm risk',
+        paragraphs: [
+          'Lightning is observed by Meteosat, up to now, to within 5 km. The satellite misses a few flashes, above all the weakest. Nothing of the kind exists for the hours to come.',
+          'The storm risk is a forecast: the energy available in the air. Neither layer is a warning. In the mountains or at sea, follow the official warnings.',
+        ],
+      },
+      {
+        title: 'Comparison of the models',
+        paragraphs: [
+          'Four services are queried separately: Météo-France (AROME and ARPEGE), the German DWD (ICON), the European centre ECMWF (IFS) and the American NOAA (GFS). Each uses its finest model where it exists, then its global one.',
+          'The average and the spread only use the models that give a value, and need at least two of them. Wind directions are averaged as vectors.',
+        ],
+      },
+      {
+        title: 'Camping score',
+        paragraphs: [
+          'It starts at 10 and loses points to the rain, the strongest gust, the coldest feel, the dew and the storm energy between 20:00 and 08:00. The table in the Night tab shows what each one takes away. The thresholds are our own: this is not an official measure.',
+          'A night is called clear and calm with less than 25% of clouds and less than 10 km/h of wind on average.',
+        ],
+      },
+      {
+        title: 'Saved views',
+        paragraphs: [
+          'The Views button keeps the area, the layers, the model, the place and the hour. Everything stays in this browser: clearing its data also clears the views.',
+        ],
+      },
+      {
+        title: 'Environment',
+        paragraphs: [
+          'Air quality, UV and pollen come from Copernicus CAMS, river flow from GloFAS. The colour thresholds are indicative: they replace neither medical advice nor an official warning. A missing value is shown as missing, never replaced by zero.',
+        ],
+      },
+      {
+        title: 'Base maps',
+        paragraphs: [
+          'The IGN map is only detailed in France. Abroad, it turns blurry or white as you zoom in: choose OpenStreetMap or the aerial photo.',
+        ],
+      },
+      {
+        title: 'Relief and globe',
+        paragraphs: [
+          'In relief, slide two fingers on the touchpad: up or down to tilt the view, sideways to turn it. Pinch to zoom. With a mouse, the wheel zooms and the right button tilts and turns.',
+          'The relief of the map and of the globe comes from Mapterhorn. At × 1, altitudes are true.',
+          'The sun of the chosen hour lights the clouds. Those of the satellite are at their measured height, those of the forecast at a schematic one (1.4, 4.8 and 9 km). In 2D, they stay see-through so that the map can be read.',
+          'On the globe, the sun and the moon are where they really are. The moonlight is a simulation.',
+        ],
+      },
+      {
+        title: 'Credits',
+        paragraphs: [
+          'Data by Open-Meteo, Météo-France, DWD, ECMWF and NOAA (CC BY 4.0). Observed clouds and lightning: modified EUMETSAT Meteosat data (CC BY 4.0). Base maps © IGN Géoplateforme and © OpenStreetMap contributors. Relief © Mapterhorn. Picture of the moon: NASA.',
+        ],
+      },
+    ],
+  },
+}

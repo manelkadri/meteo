@@ -16,7 +16,7 @@ type Result =
   | { status: 'drawing' }
   | { status: 'sampling' }
   | { status: 'ready'; profile: TopographicProfile }
-  | { status: 'failed'; message: string }
+  | { status: 'failed'; reason: 'noTerrain' | 'noAltitude' | 'unreadable' }
 
 const DRAWING: Result = { status: 'drawing' }
 
@@ -53,7 +53,7 @@ export function useProfile(loaded: LoadedGlobe | null, terrain: TerrainProvider 
   async function compute() {
     if (!loaded || vertices.length < 2) return
     if (!terrain) {
-      setResult({ status: 'failed', message: 'Le modèle d’altitude n’est pas disponible.' })
+      setResult({ status: 'failed', reason: 'noTerrain' })
       return
     }
     const current = ++run.current
@@ -63,12 +63,10 @@ export function useProfile(loaded: LoadedGlobe | null, terrain: TerrainProvider 
       const points = sampleLine(vertices)
       const level = terrainLevel(points[points.length - 1].distanceKm)
       const profile = buildProfile(points, await sampleAltitudes(loaded.globe, terrain, level, points))
-      next = profile
-        ? { status: 'ready', profile }
-        : { status: 'failed', message: 'Aucune altitude connue le long de ce tracé.' }
+      next = profile ? { status: 'ready', profile } : { status: 'failed', reason: 'noAltitude' }
     } catch (error) {
       console.warn('Profil topographique', error)
-      next = { status: 'failed', message: 'Les altitudes n’ont pas pu être lues. Vérifiez votre connexion.' }
+      next = { status: 'failed', reason: 'unreadable' }
     }
     if (current === run.current) setResult(next)
   }

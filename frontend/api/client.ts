@@ -11,6 +11,7 @@ import type {
 } from '@/shared/forecast'
 import { ApiError, type ApiErrorBody } from '@/shared/errors'
 import type { GridArea } from '@/shared/grid'
+import type { LanguageId } from '@/shared/language'
 
 /** The only place where the interface talks to the server. */
 
@@ -20,7 +21,7 @@ async function getJson<T>(path: string, params: Record<string, string | number>)
   try {
     response = await fetch(`${path}?${query}`)
   } catch {
-    throw new ApiError('network', 'Connexion au serveur impossible. Vérifiez votre accès à Internet.')
+    throw new ApiError('offline', 'Connexion au serveur impossible.')
   }
   const body: unknown = await response.json().catch(() => null)
   if (!response.ok) {
@@ -48,6 +49,7 @@ export const api = {
   models: (position: Coordinates) => getJson<ModelsForecast>('/api/forecast/models', at(position)),
   airQuality: (position: Coordinates) => getJson<AirForecast>('/api/air-quality', at(position)),
   flood: (position: Coordinates) => getJson<FloodForecast>('/api/flood', at(position)),
-  locality: (position: Coordinates) => getJson<Locality | null>('/api/places/reverse', at(position)),
-  searchPlaces: (query: string) => getJson<Place[]>('/api/places/search', { q: query }),
+  locality: (position: Coordinates, language: LanguageId) =>
+    getJson<Locality | null>('/api/places/reverse', { ...at(position), language }),
+  searchPlaces: (query: string, language: LanguageId) => getJson<Place[]>('/api/places/search', { q: query, language }),
 }

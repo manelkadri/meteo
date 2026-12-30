@@ -1,5 +1,6 @@
 import 'server-only'
 import type { Place } from '@/shared/forecast'
+import type { LanguageId } from '@/shared/language'
 import { MemoryCache } from '../cache/memory-cache'
 import { callOpenMeteo } from '../weather/open-meteo'
 
@@ -25,12 +26,12 @@ function areaLabel(place: RawPlace): string {
   return [...new Set(parts.filter(Boolean))].join(', ')
 }
 
-export function searchPlaces(query: string): Promise<Place[]> {
-  return cache.getOrLoad(query.toLocaleLowerCase('fr'), async () => {
+export function searchPlaces(query: string, language: LanguageId): Promise<Place[]> {
+  return cache.getOrLoad(`${language},${query.toLocaleLowerCase('fr')}`, async () => {
     const raw = await callOpenMeteo<{ results?: RawPlace[] }>('geocoding', {
       name: query,
       count: 7,
-      language: 'fr',
+      language,
       format: 'json',
     })
     return (raw.results ?? []).map((place) => ({

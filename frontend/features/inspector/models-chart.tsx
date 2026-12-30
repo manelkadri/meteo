@@ -4,19 +4,19 @@ import { useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { niceScale, type Scale } from '@/frontend/domain/chart'
 import { AGGREGATE_COLOR } from '@/frontend/domain/chart-colors'
-import { formatNumber, formatQuantity } from '@/frontend/domain/format'
 import {
   COMPARED_VARIABLES,
   MODEL_COLORS,
-  agreementText,
-  formatCompared,
+  agreementOf,
   rainAgreement,
   statsSeries,
   type ComparedVariable,
 } from '@/frontend/domain/models'
+import { useLanguage } from '@/frontend/language/language-context'
+import { InfoTip } from '@/frontend/ui/info-tip'
 import { Segmented } from '@/frontend/ui/segmented'
 import { TimeChart } from '@/frontend/ui/time-chart'
-import type { ModelsForecast } from '@/shared/forecast'
+import type { ModelForecast, ModelsForecast } from '@/shared/forecast'
 import { usePlaceHours } from '@/frontend/workspace/use-place-hours'
 
 function scaleFor({ id }: ComparedVariable, values: (number | null)[]): Scale {
@@ -29,6 +29,8 @@ function scaleFor({ id }: ComparedVariable, values: (number | null)[]): Scale {
 
 export function ModelsChart({ forecast }: { forecast: ModelsForecast }) {
   const { times, timeZone, models } = forecast
+  const { text, cardinal, formatNumber, formatQuantity } = useLanguage()
+  const words = text.comparison
   const [variableId, setVariableId] = useState(COMPARED_VARIABLES[0].id)
   const variable = COMPARED_VARIABLES.find((item) => item.id === variableId)!
   const hours = usePlaceHours(times, timeZone)
@@ -37,17 +39,28 @@ export function ModelsChart({ forecast }: { forecast: ModelsForecast }) {
 
   const compared = models.filter((model) => model.hourly[variableId]?.some((value) => value !== null))
   const series = compared.map((model) => ({
-    label: model.name,
+    label: text.models[model.id].name,
     color: MODEL_COLORS[model.id],
     values: model.hourly[variableId]!,
   }))
   const directions = variableId === 'wind_direction_10m'
 
+  function format(value: number | null | undefined): string {
+    const quantity = formatQuantity(value, variable.unit, variable.digits)
+    return directions && value != null ? `${quantity} ${cardinal(value)}` : quantity
+  }
+
+  /** Where the model comes from, or why it says nothing. */
+  function noteOf({ id, failure }: ModelForecast): string {
+    if (!failure) return text.models[id].origin
+    return failure === 'unavailable' ? words.notCovered : text.errors[failure]
+  }
+
   return (
     <div className="space-y-3">
       <Segmented
-        label="Variable comparée"
-        segments={COMPARED_VARIABLES.map(({ id, label }) => ({ id, label }))}
+        label={words.variable}
+        segments={COMPARED_VARIABLES.map(({ id }) => ({ id, label: words.variables[id] }))}
         value={variableId}
         onChange={setVariableId}
         stretch
@@ -55,7 +68,7 @@ export function ModelsChart({ forecast }: { forecast: ModelsForecast }) {
 
       {series.length > 0 && (
         <TimeChart
-          title={variable.label}
+          title={words.variables[variableId]}
           unit={variable.unit}
           digits={variable.digits}
           times={times}
@@ -69,7 +82,7 @@ export function ModelsChart({ forecast }: { forecast: ModelsForecast }) {
           band={directions ? undefined : { upper: stats.map((item) => item.max), lower: stats.map((item) => item.min) }}
           series={[
             ...series,
-            { label: 'Moyenne', color: AGGREGATE_COLOR, values: stats.map((item) => item.mean), strong: true },
+            { label: words.mean, color: AGGREGATE_COLOR, values: stats.map((item) => item.mean), strong: true },
           ]}
         />
       )}
@@ -86,36 +99,52 @@ export function ModelsChart({ forecast }: { forecast: ModelsForecast }) {
                 style={{ backgroundColor: usable ? MODEL_COLORS[model.id] : 'var(--color-line)' }}
               />
               <span className="min-w-0 flex-1">
-                <span className={clsx('block', !usable && 'text-ink-2')}>{model.name}</span>
-                <span className="block text-2xs text-ink-3">{model.message ?? model.origin}</span>
+                <span className={clsx('block', !usable && 'text-ink-2')}>{text.models[model.id].name}</span>
+                <span className="block text-2xs text-ink-3">{noteOf(model)}</span>
               </span>
               <span className="tabular-nums">
-                {model.status === 'error' ? 'Erreur' : usable ? formatCompared(variable, value) : 'Absent'}
+                {usable ? format(value) : model.failure && model.failure !== 'unavailable' ? words.failed : words.absent}
               </span>
             </li>
           )
         })}
         <li className="flex items-center gap-2 border-t border-line py-1.5 font-medium">
           <span aria-hidden className="h-0.5 w-3 shrink-0 rounded-full bg-ink" />
-          <span className="flex-1">Moyenne</span>
-          <span className="tabular-nums">{formatCompared(variable, current?.mean)}</span>
+          <span className="flex-1">{words.mean}</span>
+          <span className="tabular-nums">{format(current?.mean)}</span>
         </li>
       </ul>
 
       {current && (
         <div className="rounded-lg bg-surface px-3 py-2.5 shadow-control">
-          <p className="font-medium">{agreementText(variable, current)}</p>
+          <p className="flex items-center gap-1 font-medium">
+            {words.agreement[agreementOf(variable, current)]}
+            {!directions && <InfoTip title={words.spreadTitle}>{words.info}</InfoTip>}
+          </p>
           {!directions && current.spread !== null && (
             <p className="mt-0.5 text-xs tabular-nums text-ink-2">
-              {current.count} modèles, de {formatNumber(current.min, variable.digits)} à{' '}
-              {formatQuantity(current.max, variable.unit, variable.digits)}. Écart{' '}
-              {formatQuantity(current.spread, variable.unit, variable.digits)}, écart-type{' '}
-              {formatNumber(current.deviation, variable.digits)}.
+              {words.spread(
+                current.count,
+                formatNumber(current.min, variable.digits),
+                format(current.max),
+                format(current.spread),
+                formatNumber(current.deviation, variable.digits),
+              )}
             </p>
           )}
-          <p className="mt-1 text-xs text-ink-2">{rainAgreement(models, hours.index)}</p>
+          <RainAgreement models={models} index={hours.index} />
         </div>
       )}
     </div>
   )
+}
+
+function RainAgreement({ models, index }: { models: ModelForecast[]; index: number }) {
+  const { text, formatQuantity } = useLanguage()
+  const words = text.comparison
+  const { count, wet, highest } = rainAgreement(models, index)
+  let sentence = words.rainUnknown
+  if (wet > 0) sentence = words.rain(wet, count, formatQuantity(highest, 'mm/h', 1))
+  else if (count > 0) sentence = words.rainNone(count)
+  return <p className="mt-1 text-xs text-ink-2">{sentence}</p>
 }

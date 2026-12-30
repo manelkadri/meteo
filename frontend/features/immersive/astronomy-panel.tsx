@@ -3,15 +3,18 @@
 import { useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import type { BodyPosition, SunInfo } from '@/frontend/domain/astronomy'
-import { cardinal, formatCoordinates, formatNumber, formatQuantity, NO_VALUE } from '@/frontend/domain/format'
-import { formatClock, timeZoneCity } from '@/frontend/domain/time'
+import { timeZoneCity } from '@/frontend/domain/time'
+import { useLanguage } from '@/frontend/language/language-context'
 import { IconButton } from '@/frontend/ui/button'
+import { InfoTip } from '@/frontend/ui/info-tip'
 import { useMediaQuery } from '@/frontend/ui/use-media-query'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
 
 /** Positions of the sun and the moon at the selected hour, for the selected place. */
 export function AstronomyPanel() {
   const { astronomy, astronomyPlace, timeline } = useWorkspace()
+  const { text, formatClock, formatCoordinates, formatDuration, formatNumber, formatQuantity, formatShare } = useLanguage()
+  const words = text.astronomy
   const wide = useMediaQuery('(min-width: 768px)', true)
   const [choice, setChoice] = useState<boolean | null>(null)
   const open = choice ?? wide
@@ -22,13 +25,13 @@ export function AstronomyPanel() {
 
   return (
     <section
-      aria-label="Soleil et lune"
+      aria-label={words.title}
       className="absolute bottom-7 left-3 max-h-[calc(100%-2.5rem)] w-72 max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-lg bg-surface/95 px-3 py-2 shadow-float"
     >
       <header className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">Soleil et lune</h2>
+        <h2 className="text-sm font-semibold">{words.title}</h2>
         <IconButton
-          label={open ? 'Réduire le panneau' : 'Déplier le panneau'}
+          label={open ? words.fold : words.unfold}
           aria-expanded={open}
           icon={open ? <ChevronDown /> : <ChevronUp />}
           onClick={() => setChoice(!open)}
@@ -37,49 +40,50 @@ export function AstronomyPanel() {
       </header>
       {!open && (
         <p className="pb-0.5 text-xs text-ink-2">
-          Soleil à {formatQuantity(sun.position.altitudeDeg, '°')}, lune éclairée à{' '}
-          {formatQuantity(moon.fraction * 100, '%')}
+          {words.short(formatQuantity(sun.position.altitudeDeg, '°'), formatShare(moon.fraction))}
         </p>
       )}
       {open && (
         <>
           <p className="text-xs text-ink-2">
-            {formatCoordinates(astronomyPlace.lng, astronomyPlace.lat, 2)}, heure de {timeZoneCity(timeZone)}
+            {formatCoordinates(astronomyPlace.lng, astronomyPlace.lat, 2)}, {text.timeOf(timeZoneCity(timeZone))}
           </p>
 
-          <Body title="Soleil" position={sun.position}>
+          <Body title={words.sun} position={sun.position}>
             <SunPath sun={sun} instant={instant} />
             <dl className="mt-1.5 grid grid-cols-3 gap-2">
-              <Fact label="Lever">{clock(sun.sunrise)}</Fact>
-              <Fact label="Coucher">{clock(sun.sunset)}</Fact>
-              <Fact label="Durée du jour">{duration(sun.dayLengthMinutes)}</Fact>
+              <Fact label={words.rise}>{clock(sun.sunrise)}</Fact>
+              <Fact label={words.set}>{clock(sun.sunset)}</Fact>
+              <Fact label={words.dayLength}>{formatDuration(sun.dayLengthMinutes)}</Fact>
             </dl>
             <dl className="mt-1.5 text-xs">
-              <Twilight label="Crépuscule civil" from={clock(sun.civilDawn)} to={clock(sun.civilDusk)} />
-              <Twilight label="Crépuscule nautique" from={clock(sun.nauticalDawn)} to={clock(sun.nauticalDusk)} />
-              <Twilight label="Crépuscule astronomique" from={clock(sun.astronomicalDawn)} to={clock(sun.astronomicalDusk)} />
+              <Twilight label={words.civil} info={words.civilInfo}>
+                {words.fromTo(clock(sun.civilDawn), clock(sun.civilDusk))}
+              </Twilight>
+              <Twilight label={words.nautical} info={words.nauticalInfo}>
+                {words.fromTo(clock(sun.nauticalDawn), clock(sun.nauticalDusk))}
+              </Twilight>
+              <Twilight label={words.astronomical} info={words.astronomicalInfo}>
+                {words.fromTo(clock(sun.astronomicalDawn), clock(sun.astronomicalDusk))}
+              </Twilight>
             </dl>
           </Body>
 
-          <Body title="Lune" position={moon.position}>
+          <Body title={words.moon} position={moon.position}>
             <div className="flex items-center gap-2.5">
               <MoonDisc phase={moon.phase} />
               <p className="text-xs">
-                <span className="text-sm">{moon.phaseName}</span>
+                <span className="text-sm">{words.phases[moon.phaseIndex]}</span>
                 <br />
-                <span className="text-ink-2">
-                  Éclairée à {formatQuantity(moon.fraction * 100, '%')}, {formatNumber(moon.ageDays)} jours
-                </span>
+                <span className="text-ink-2">{words.moonDetail(formatShare(moon.fraction), formatNumber(moon.ageDays))}</span>
               </p>
             </div>
             {moon.alwaysUp || moon.alwaysDown ? (
-              <p className="mt-1.5 text-xs text-ink-2">
-                {moon.alwaysUp ? 'Au-dessus de' : 'Sous'} l’horizon toute la journée.
-              </p>
+              <p className="mt-1.5 text-xs text-ink-2">{moon.alwaysUp ? words.alwaysUp : words.alwaysDown}</p>
             ) : (
               <dl className="mt-1.5 grid grid-cols-3 gap-2">
-                <Fact label="Lever">{clock(moon.rise)}</Fact>
-                <Fact label="Coucher">{clock(moon.set)}</Fact>
+                <Fact label={words.rise}>{clock(moon.rise)}</Fact>
+                <Fact label={words.set}>{clock(moon.set)}</Fact>
               </dl>
             )}
           </Body>
@@ -89,20 +93,17 @@ export function AstronomyPanel() {
   )
 }
 
-function duration(minutes: number | null): string {
-  if (minutes === null) return NO_VALUE
-  const total = Math.round(minutes)
-  return `${Math.floor(total / 60)} h ${String(total % 60).padStart(2, '0')}`
-}
-
 function Body({ title, position, children }: { title: string; position: BodyPosition; children: ReactNode }) {
+  const { text, cardinal, formatNumber } = useLanguage()
+  const words = text.astronomy
+  const height = `${formatNumber(Math.abs(position.altitudeDeg), 1)}°`
+  const azimuth = `${formatNumber(position.azimuthDeg)}°`
   return (
     <div className="mt-2 border-t border-line-soft pt-2">
       <h3 className="flex items-baseline justify-between text-xs">
         <span className="font-semibold">{title}</span>
-        <span className="tabular-nums text-ink-2" title={`Azimut ${formatNumber(position.azimuthDeg)}°`}>
-          {formatNumber(Math.abs(position.altitudeDeg), 1)}° {position.isAboveHorizon ? 'au-dessus de' : 'sous'} l’horizon,{' '}
-          {formatNumber(position.azimuthDeg)}° {cardinal(position.azimuthDeg)}
+        <span className="tabular-nums text-ink-2" title={words.azimuth(azimuth)}>
+          {position.isAboveHorizon ? words.above(height) : words.below(height)}, {azimuth} {cardinal(position.azimuthDeg)}
         </span>
       </h3>
       <div className="mt-1.5">{children}</div>
@@ -119,13 +120,14 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-function Twilight({ label, from, to }: { label: string; from: string; to: string }) {
+function Twilight({ label, info, children }: { label: string; info: string; children: ReactNode }) {
   return (
-    <div className="flex justify-between py-px">
-      <dt className="text-ink-2">{label}</dt>
-      <dd className="tabular-nums">
-        {from} à {to}
-      </dd>
+    <div className="flex items-center justify-between">
+      <dt className="flex items-center gap-0.5 text-ink-2">
+        {label}
+        <InfoTip title={label}>{info}</InfoTip>
+      </dt>
+      <dd className="tabular-nums">{children}</dd>
     </div>
   )
 }
@@ -135,6 +137,7 @@ const PATH_CURVE = `M${PATH.left} ${PATH.horizon} Q${PATH.width / 2} ${PATH.top}
 
 /** Schematic course of the sun between its rising and its setting. */
 function SunPath({ sun, instant }: { sun: SunInfo; instant: number }) {
+  const { text } = useLanguage()
   if (!sun.sunrise || !sun.sunset) return null
   const share = (instant - sun.sunrise.getTime()) / (sun.sunset.getTime() - sun.sunrise.getTime())
   const day = share >= 0 && share <= 1
@@ -142,7 +145,7 @@ function SunPath({ sun, instant }: { sun: SunInfo; instant: number }) {
   const x = PATH.left + Math.max(0, Math.min(1, share)) * (PATH.right - PATH.left)
   const y = day ? PATH.horizon + 2 * share * (1 - share) * (PATH.top - PATH.horizon) : PATH.horizon + 7
   return (
-    <svg viewBox={`0 0 ${PATH.width} ${PATH.height}`} className="block w-full" role="img" aria-label="Course du soleil">
+    <svg viewBox={`0 0 ${PATH.width} ${PATH.height}`} className="block w-full" role="img" aria-label={text.astronomy.sunCourse}>
       <path d={PATH_CURVE} fill="#fdf3d3" stroke="#e5b93c" strokeWidth={1.5} />
       <line x1={0} x2={PATH.width} y1={PATH.horizon} y2={PATH.horizon} stroke="#c2c2c8" />
       <circle cx={x} cy={y} r={5.5} fill={day ? '#f2a600' : '#8a8f9d'} stroke="#fff" strokeWidth={2} />

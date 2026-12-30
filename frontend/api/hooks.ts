@@ -3,6 +3,7 @@
 import { useCallback } from 'react'
 import useSWR, { useSWRConfig, type SWRConfiguration } from 'swr'
 import { toWeatherGrid, type WeatherGrid } from '@/frontend/domain/grid'
+import { useLanguage } from '@/frontend/language/language-context'
 import type { GridGroup, ModelChoice } from '@/shared/forecast'
 import type { GridArea } from '@/shared/grid'
 import { api, type Coordinates } from './client'
@@ -46,10 +47,16 @@ export const usePointForecast = (position: Coordinates | null, model: ModelChoic
 export const useModelsForecast = (position: Coordinates | null) => usePointResource('models', position, api.models)
 export const useAirForecast = (position: Coordinates | null) => usePointResource('air', position, api.airQuality)
 export const useFloodForecast = (position: Coordinates | null) => usePointResource('flood', position, api.flood)
-export const useLocality = (position: Coordinates | null) => usePointResource('locality', position, api.locality)
+
+/** Names of places come in the language of the interface. */
+export function useLocality(position: Coordinates | null) {
+  const { id } = useLanguage()
+  return usePointResource(`locality ${id}`, position, (place) => api.locality(place, id))
+}
 
 export function usePlaceSearch(query: string) {
-  return useSWR(query.length >= 2 ? ['places', query] : null, () => api.searchPlaces(query), {
+  const { id } = useLanguage()
+  return useSWR(query.length >= 2 ? ['places', id, query] : null, () => api.searchPlaces(query, id), {
     ...OPTIONS,
     refreshInterval: 0,
     keepPreviousData: true,

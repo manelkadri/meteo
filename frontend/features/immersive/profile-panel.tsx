@@ -4,15 +4,17 @@ import { useId, type PointerEvent, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { areaPath, linePath, niceScale } from '@/frontend/domain/chart'
 import { CHART_COLORS, CHART_INK } from '@/frontend/domain/chart-colors'
-import { formatCoordinates, formatNumber, formatQuantity } from '@/frontend/domain/format'
 import { lineLengthKm, type TopographicProfile } from '@/frontend/domain/topographic-profile'
+import { useLanguage } from '@/frontend/language/language-context'
 import { Button, IconButton } from '@/frontend/ui/button'
 import { Failure, Loading } from '@/frontend/ui/feedback'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
-import { exportProfileCsv, exportProfilePng, formatKm, formatSlope } from './profile-export'
+import { exportProfileCsv, exportProfilePng } from './profile-export'
 import type { ProfileTool } from './use-profile'
 
 export function ProfilePanel({ tool }: { tool: ProfileTool }) {
+  const { text, formatKm } = useLanguage()
+  const words = text.profile
   const titleId = useId()
   const { result, vertices, compute, clear } = tool
   return (
@@ -22,17 +24,17 @@ export function ProfilePanel({ tool }: { tool: ProfileTool }) {
     >
       <header className="flex items-start justify-between gap-2">
         <h2 id={titleId} className="text-sm font-semibold">
-          Profil topographique
+          {words.title}
         </h2>
-        <IconButton label="Fermer le profil" icon={<X />} onClick={tool.toggle} className="-mr-1 -mt-1" />
+        <IconButton label={words.close} icon={<X />} onClick={tool.toggle} className="-mr-1 -mt-1" />
       </header>
 
       {result.status === 'drawing' && <Drawing tool={tool} />}
-      {result.status === 'sampling' && <Loading>Lecture des altitudes sur {formatKm(lineLengthKm(vertices))}</Loading>}
+      {result.status === 'sampling' && <Loading>{text.loading.altitudes(formatKm(lineLengthKm(vertices)))}</Loading>}
       {result.status === 'failed' && (
         <div className="mt-1 space-y-2">
-          <Failure title="Profil indisponible" message={result.message} onRetry={() => void compute()} />
-          <Button onClick={clear}>Effacer le tracé</Button>
+          <Failure title={words.failed} message={words.reasons[result.reason]} onRetry={() => void compute()} />
+          <Button onClick={clear}>{words.clearLine}</Button>
         </div>
       )}
       {result.status === 'ready' && <Result tool={tool} profile={result.profile} />}
@@ -41,16 +43,16 @@ export function ProfilePanel({ tool }: { tool: ProfileTool }) {
 }
 
 function Drawing({ tool: { vertices, compute, clear } }: { tool: ProfileTool }) {
+  const { text, formatCoordinates, formatKm } = useLanguage()
+  const words = text.profile
   return (
     <>
-      <p className="mt-0.5 text-xs text-ink-2">
-        Cliquez sur le globe pour poser les points du tracé, deux au minimum. Double-cliquez pour terminer.
-      </p>
+      <p className="mt-0.5 text-xs text-ink-2">{words.hint}</p>
       {vertices.length > 0 && (
         <ol className="mt-2 max-h-28 overflow-y-auto text-xs tabular-nums">
           {vertices.map(({ lng, lat }, index) => (
             <li key={index} className="flex justify-between border-t border-line-soft py-1">
-              <span className="text-ink-2">Point {index + 1}</span>
+              <span className="text-ink-2">{words.point(index + 1)}</span>
               {formatCoordinates(lng, lat)}
             </li>
           ))}
@@ -58,10 +60,10 @@ function Drawing({ tool: { vertices, compute, clear } }: { tool: ProfileTool }) 
       )}
       <div className="mt-2.5 flex items-center gap-2">
         <Button variant="primary" disabled={vertices.length < 2} onClick={() => void compute()}>
-          Calculer le profil
+          {words.compute}
         </Button>
         <Button disabled={vertices.length === 0} onClick={clear}>
-          Effacer
+          {words.clear}
         </Button>
         <span className="ml-auto text-xs tabular-nums text-ink-2">
           {vertices.length > 1 && formatKm(lineLengthKm(vertices))}
@@ -82,39 +84,41 @@ function Figure({ label, children }: { label: string; children: ReactNode }) {
 
 function Result({ tool, profile }: { tool: ProfileTool; profile: TopographicProfile }) {
   const { notify } = useWorkspace()
+  const language = useLanguage()
+  const { text, formatKm, formatQuantity, formatSlope } = language
+  const words = text.profile
   const { steepest } = profile
 
   async function exportPng() {
     try {
-      await exportProfilePng(profile)
+      await exportProfilePng(profile, language)
     } catch (error) {
       console.warn('Export du profil', error)
-      notify('Export du profil impossible.')
+      notify(text.notices.profileExportFailed)
     }
   }
 
   return (
     <>
       <dl className="mt-1.5 grid grid-cols-4 gap-x-3 gap-y-1.5">
-        <Figure label="Distance">{formatKm(profile.distanceKm)}</Figure>
-        <Figure label="Minimum">{formatQuantity(profile.lowest.altitude, 'm')}</Figure>
-        <Figure label="Maximum">{formatQuantity(profile.highest.altitude, 'm')}</Figure>
-        <Figure label="Moyenne">{formatQuantity(profile.meanAltitude, 'm')}</Figure>
-        <Figure label="Montée">{formatQuantity(profile.ascent, 'm')}</Figure>
-        <Figure label="Descente">{formatQuantity(profile.descent, 'm')}</Figure>
-        <Figure label="Pente moyenne">{formatSlope(profile.meanSlope)}</Figure>
-        <Figure label="Pente max.">{formatSlope(steepest.slope)}</Figure>
+        <Figure label={words.distance}>{formatKm(profile.distanceKm)}</Figure>
+        <Figure label={words.lowest}>{formatQuantity(profile.lowest.altitude, 'm')}</Figure>
+        <Figure label={words.highest}>{formatQuantity(profile.highest.altitude, 'm')}</Figure>
+        <Figure label={words.mean}>{formatQuantity(profile.meanAltitude, 'm')}</Figure>
+        <Figure label={words.ascent}>{formatQuantity(profile.ascent, 'm')}</Figure>
+        <Figure label={words.descent}>{formatQuantity(profile.descent, 'm')}</Figure>
+        <Figure label={words.meanSlope}>{formatSlope(profile.meanSlope)}</Figure>
+        <Figure label={words.maxSlope}>{formatSlope(steepest.slope)}</Figure>
       </dl>
       <ProfileChart tool={tool} profile={profile} />
       <p className="mt-1.5 text-2xs text-ink-3">
-        Altitudes réelles, un point tous les {formatQuantity(profile.spacingMeters, 'm')}. Pente la plus forte à{' '}
-        {formatKm(steepest.distanceKm)} du départ.
+        {words.note(formatQuantity(profile.spacingMeters, 'm'), formatKm(steepest.distanceKm))}
       </p>
       <div className="mt-2.5 flex gap-2">
-        <Button onClick={() => exportProfileCsv(profile)}>Exporter en CSV</Button>
-        <Button onClick={() => void exportPng()}>Exporter en PNG</Button>
+        <Button onClick={() => exportProfileCsv(profile, language)}>{words.csv}</Button>
+        <Button onClick={() => void exportPng()}>{words.png}</Button>
         <Button onClick={tool.clear} className="ml-auto">
-          Effacer
+          {words.clear}
         </Button>
       </div>
     </>
@@ -130,6 +134,7 @@ const BOTTOM = HEIGHT - 18
 
 /** Hover to read a point, here or on the globe. Click to keep it. */
 function ProfileChart({ tool, profile }: { tool: ProfileTool; profile: TopographicProfile }) {
+  const { text, formatCoordinates, formatKm, formatNumber, formatQuantity } = useLanguage()
   const { points, distanceKm, highest, lowest } = profile
   const altitudes = points.map((point) => point.altitude)
   const scale = niceScale(altitudes, { count: 3 })
@@ -155,14 +160,14 @@ function ProfileChart({ tool, profile }: { tool: ProfileTool; profile: Topograph
             <span className="text-ink-2">{formatCoordinates(read.lng, read.lat)}</span>
           </>
         ) : (
-          <span className="text-ink-2">Survolez la courbe ou le tracé pour lire l’altitude.</span>
+          <span className="text-ink-2">{text.profile.readHint}</span>
         )}
       </figcaption>
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         className="mt-1 block w-full touch-pan-y select-none text-[11px] tabular-nums"
         role="img"
-        aria-label={`Altitude le long du tracé, de ${formatQuantity(lowest.altitude, 'm')} à ${formatQuantity(highest.altitude, 'm')}. L’export CSV donne toutes les valeurs.`}
+        aria-label={text.profile.chart(formatQuantity(lowest.altitude, 'm'), formatQuantity(highest.altitude, 'm'))}
         onPointerMove={(event) => tool.hover(indexAt(event))}
         onPointerLeave={() => tool.hover(null)}
         onPointerDown={(event) => tool.pin(indexAt(event))}

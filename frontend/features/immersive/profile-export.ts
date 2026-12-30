@@ -1,26 +1,18 @@
 import { areaPath, linePath, niceScale } from '@/frontend/domain/chart'
 import { CHART_COLORS, CHART_INK } from '@/frontend/domain/chart-colors'
 import { downloadBlob } from '@/frontend/domain/export-image'
-import { formatNumber, formatQuantity } from '@/frontend/domain/format'
 import type { TopographicProfile } from '@/frontend/domain/topographic-profile'
+import type { Language } from '@/frontend/language/languages'
 
-export function formatKm(value: number): string {
-  return formatQuantity(value, 'km', value < 10 ? 2 : 1)
-}
+const fileName = ({ distanceKm }: TopographicProfile, { text }: Language, extension: string) =>
+  `${text.profile.fileName}-${distanceKm.toFixed(1)}km.${extension}`
 
-export function formatSlope(value: number): string {
-  return `${value > 0 ? '+' : ''}${formatQuantity(value, '%', 1)}`
-}
-
-const fileName = ({ distanceKm }: TopographicProfile, extension: string) =>
-  `profil-topographique-${distanceKm.toFixed(1)}km.${extension}`
-
-export function exportProfileCsv(profile: TopographicProfile) {
+export function exportProfileCsv(profile: TopographicProfile, language: Language) {
   const rows = profile.points.map(({ distanceKm, lng, lat, altitude }) =>
     [distanceKm.toFixed(3), lng.toFixed(5), lat.toFixed(5), altitude?.toFixed(1) ?? ''].join(','),
   )
   const csv = ['distance_km,longitude,latitude,altitude_m', ...rows].join('\n')
-  downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), fileName(profile, 'csv'))
+  downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), fileName(profile, language, 'csv'))
 }
 
 const WIDTH = 1200
@@ -28,16 +20,18 @@ const HEIGHT = 600
 const PLOT = { left: 90, right: WIDTH - 48, top: 130, bottom: HEIGHT - 120 }
 
 /** Chart ready to be placed in a report. */
-export async function exportProfilePng(profile: TopographicProfile) {
+export async function exportProfilePng(profile: TopographicProfile, language: Language) {
+  const { text, formatKm, formatQuantity, formatSlope } = language
+  const words = text.profile
   const canvas = document.createElement('canvas')
   canvas.width = WIDTH
   canvas.height = HEIGHT
   const context = canvas.getContext('2d')
   if (!context) throw new Error('Canvas indisponible')
-  const write = (text: string, x: number, y: number, size: number, color: string, weight = 400) => {
+  const write = (line: string, x: number, y: number, size: number, color: string, weight = 400) => {
     context.font = `${weight} ${size}px system-ui, sans-serif`
     context.fillStyle = color
-    context.fillText(text, x, y)
+    context.fillText(line, x, y)
   }
 
   const { points, distanceKm, highest, lowest, steepest } = profile
@@ -48,9 +42,9 @@ export async function exportProfilePng(profile: TopographicProfile) {
 
   context.fillStyle = '#ffffff'
   context.fillRect(0, 0, WIDTH, HEIGHT)
-  write('Profil topographique', 48, 58, 26, '#1d1d1f', 600)
+  write(words.title, 48, 58, 26, '#1d1d1f', 600)
   write(
-    `${formatKm(distanceKm)}, ${points.length} points tous les ${formatQuantity(profile.spacingMeters, 'm')}`,
+    words.imagePoints(formatKm(distanceKm), points.length, formatQuantity(profile.spacingMeters, 'm')),
     48,
     86,
     15,
@@ -96,22 +90,21 @@ export async function exportProfilePng(profile: TopographicProfile) {
 
   context.textAlign = 'left'
   write(
-    `Dénivelé positif ${formatNumber(profile.ascent)} m, négatif ${formatNumber(profile.descent)} m. ` +
-      `Pente moyenne ${formatSlope(profile.meanSlope)}, la plus forte ${formatSlope(steepest.slope)} à ${formatKm(steepest.distanceKm)}.`,
+    words.imageSlopes(
+      formatQuantity(profile.ascent, 'm'),
+      formatQuantity(profile.descent, 'm'),
+      formatSlope(profile.meanSlope),
+      formatSlope(steepest.slope),
+      formatKm(steepest.distanceKm),
+    ),
     48,
     HEIGHT - 52,
     16,
     '#1d1d1f',
   )
-  write(
-    'Altitudes © Mapterhorn, sans exagération. MétéoGIS.',
-    48,
-    HEIGHT - 26,
-    13,
-    CHART_INK.label,
-  )
+  write(words.imageCredits, 48, HEIGHT - 26, 13, CHART_INK.label)
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
   if (!blob) throw new Error('Image vide')
-  downloadBlob(blob, fileName(profile, 'png'))
+  downloadBlob(blob, fileName(profile, language, 'png'))
 }

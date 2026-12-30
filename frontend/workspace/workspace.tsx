@@ -7,7 +7,9 @@ import { MapView } from '@/frontend/features/map/map-view'
 import { MapLoading } from '@/frontend/features/map/overlays'
 import { TimeBar } from '@/frontend/features/timeline/time-bar'
 import { Toolbar } from '@/frontend/features/toolbar/toolbar'
+import { LanguageProvider, useLanguage } from '@/frontend/language/language-context'
 import { useMediaQuery } from '@/frontend/ui/use-media-query'
+import type { LanguageId } from '@/shared/language'
 import { Sidebar } from './sidebar'
 import { StatusBar } from './status-bar'
 import { WorkspaceProvider, useWorkspace } from './workspace-context'
@@ -17,20 +19,28 @@ const ImmersiveView = dynamic(
   () => import('@/frontend/features/immersive/immersive-view').then((module) => module.ImmersiveView),
   {
     ssr: false,
-    loading: () => <MapLoading message="Chargement du globe" />,
+    loading: () => <GlobeLoading />,
   },
 )
 
-export function Workspace() {
+function GlobeLoading() {
+  const { text } = useLanguage()
+  return <MapLoading message={text.loading.globe} />
+}
+
+export function Workspace({ language }: { language: LanguageId }) {
   return (
-    <WorkspaceProvider>
-      <Window />
-    </WorkspaceProvider>
+    <LanguageProvider initial={language}>
+      <WorkspaceProvider>
+        <Window />
+      </WorkspaceProvider>
+    </LanguageProvider>
   )
 }
 
 function Window() {
   const { mode, sidebar, setSidebar, point, analysisOpen, notice } = useWorkspace()
+  const { text } = useLanguage()
   const wide = useMediaQuery('(min-width: 768px)', true)
   const sidebarOpen = sidebar ?? wide
 
@@ -43,7 +53,7 @@ function Window() {
             <LayersPanel />
           </Sidebar>
         )}
-        <main className="relative min-w-0 flex-1 overflow-hidden" aria-label="Carte">
+        <main className="relative min-w-0 flex-1 overflow-hidden" aria-label={text.map.main}>
           {mode === 'immersive' ? <ImmersiveView /> : <MapView />}
           {notice && (
             <p

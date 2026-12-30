@@ -19,7 +19,8 @@ export interface LoadedMap {
 
 export const FIT_FRANCE = { padding: 18 }
 
-export const CARD_LOST = 'la carte graphique a cessé de répondre.'
+/** Reason given instead of an error: the interface puts it in words. */
+export const CARD_LOST = 'card-lost'
 
 /** After a crash of the graphics card, the browser gives the drawing back within a second or two, or never. */
 const RECOVERY_MS = 5000

@@ -6,8 +6,6 @@ import { LAYERS, STACK_ORDER, type LayerState, type WindAnimationState, type Win
 
 export type ViewMode = '2d' | '3d' | 'immersive'
 
-export const MODE_NAMES: Record<ViewMode, string> = { '2d': '2D', '3d': 'Relief', immersive: 'Globe' }
-
 export interface SelectedPoint {
   lng: number
   lat: number

@@ -8,7 +8,11 @@ export const FORECAST_SHARED_SECONDS = 15 * 60
 const STATUS: Record<ApiErrorKind, number> = {
   invalid: 400,
   unavailable: 404,
+  'quota-minute': 429,
+  'quota-hour': 429,
+  'quota-day': 429,
   quota: 429,
+  offline: 502,
   http: 502,
   network: 502,
   parse: 502,

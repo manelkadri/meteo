@@ -3,9 +3,10 @@
 import { useMemo, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Droplets, MoonStar } from 'lucide-react'
-import { formatNumber, formatQuantity } from '@/frontend/domain/format'
-import { COMFORT_NAMES, comfortOf, dewText, listNights, skyText, type Comfort, type Night } from '@/frontend/domain/night'
-import { clockLabel, dayTinyLabel, hourOf } from '@/frontend/domain/time'
+import { comfortOf, dewLikelihood, listNights, type Comfort, type Night } from '@/frontend/domain/night'
+import { clockLabel, hourOf } from '@/frontend/domain/time'
+import { useLanguage } from '@/frontend/language/language-context'
+import { InfoTip } from '@/frontend/ui/info-tip'
 import { usePlaceHours } from '@/frontend/workspace/use-place-hours'
 import type { PointForecast } from '@/shared/forecast'
 
@@ -18,12 +19,10 @@ const COLORS: Record<Comfort, { text: string; bar: string }> = {
 
 const DAY_MS = 86_400_000
 
-/** "Sam. 26 au dim. 27": the day of the evening, then the one of the morning. */
-function nightLabel(times: string[], { from, to }: Night): string {
-  const morning = times[to]
-  const evening =
-    hourOf(times[from]) >= 12 ? times[from] : new Date(Date.parse(`${morning.slice(0, 10)}T00:00:00Z`) - DAY_MS).toISOString()
-  return `${dayTinyLabel(evening)} au ${dayTinyLabel(morning).toLowerCase()}`
+/** Day of the evening, even when the forecast only begins after midnight. */
+function eveningOf(times: string[], { from, to }: Night): string {
+  if (hourOf(times[from]) >= 12) return times[from]
+  return new Date(Date.parse(`${times[to].slice(0, 10)}T00:00:00Z`) - DAY_MS).toISOString()
 }
 
 /**
@@ -32,21 +31,25 @@ function nightLabel(times: string[], { from, to }: Night): string {
  */
 export function NightTab({ forecast }: { forecast: PointForecast }) {
   const { times, timeZone } = forecast
+  const { text, dayInSentence, dayTinyLabel } = useLanguage()
   const hours = usePlaceHours(times, timeZone)
   const all = useMemo(() => listNights(forecast), [forecast])
   const nights = all.filter(({ to }) => to >= hours.nowIndex)
   // The night of the selected hour, or the one that follows it.
   const selected = nights.find(({ to }) => to >= hours.index) ?? nights.at(-1)
-  if (!selected) return <p className="text-ink-2">La prévision de ce modèle ne couvre aucune nuit entière.</p>
+  if (!selected) return <p className="text-ink-2">{text.night.none}</p>
 
   return (
     <div>
-      <h3 className="mb-1.5 font-medium">Nuits à la belle étoile</h3>
+      <h3 className="mb-1.5 flex items-center gap-1 font-medium">
+        {text.night.title}
+        <InfoTip title={text.night.title}>{text.night.info}</InfoTip>
+      </h3>
       <ul className="-mx-1.5">
         {nights.map((night) => (
           <li key={night.from}>
             <NightRow
-              label={nightLabel(times, night)}
+              label={text.night.range(dayTinyLabel(eveningOf(times, night)), dayInSentence(times[night.to]))}
               night={night}
               selected={night === selected}
               onSelect={() => hours.peek(night.coldest)}
@@ -67,12 +70,13 @@ interface NightRowProps {
 }
 
 function NightRow({ label, night, selected, onSelect }: NightRowProps) {
+  const { text, formatNumber } = useLanguage()
   const comfort = comfortOf(night.score)
   return (
     <button
       type="button"
       aria-pressed={selected}
-      title="Voir l’heure la plus froide de cette nuit"
+      title={text.night.show}
       onClick={onSelect}
       className={clsx(
         'flex h-7 w-full items-center gap-2.5 rounded-md px-1.5 text-left',
@@ -83,36 +87,42 @@ function NightRow({ label, night, selected, onSelect }: NightRowProps) {
       <span aria-hidden className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
         <span className={clsx('block h-full rounded-full', COLORS[comfort].bar)} style={{ width: `${night.score * 10}%` }} />
       </span>
-      <span className={clsx('w-24 text-right text-xs', COLORS[comfort].text)}>{COMFORT_NAMES[comfort]}</span>
+      <span className={clsx('w-24 text-right text-xs', COLORS[comfort].text)}>{text.night.comfort[comfort]}</span>
       <span className="w-7 text-right font-medium tabular-nums">{formatNumber(night.score, 1)}</span>
     </button>
   )
 }
 
 function NightDetail({ night, coldestHour }: { night: Night; coldestHour: string }) {
+  const { text, formatNumber, formatQuantity } = useLanguage()
+  const words = text.night
+  const explained = { dewGap: words.dewGapInfo, storms: words.stormsInfo }
   return (
     <>
       <table className="mt-4 w-full text-xs tabular-nums">
         <thead className="text-ink-2">
           <tr className="[&>th]:pb-1 [&>th]:font-medium">
-            <th className="text-left">De 20 h à 8 h</th>
-            <th className="text-right">Prévu</th>
-            <th className="text-right">Points</th>
+            <th className="text-left">{words.period}</th>
+            <th className="text-right">{words.forecast}</th>
+            <th className="text-right">{words.points}</th>
           </tr>
         </thead>
         <tbody>
-          {night.criteria.map(({ label, value, penalty }) => (
-            <tr key={label} className="border-t border-line-soft [&>td]:py-1 [&>td]:text-right">
+          {night.criteria.map(({ id, value, unit, digits, penalty }) => (
+            <tr key={id} className="border-t border-line-soft [&>td]:py-1 [&>td]:text-right">
               <th scope="row" className="text-left font-normal">
-                {label}
+                <span className="flex items-center gap-0.5">
+                  {words.criteria[id]}
+                  {(id === 'dewGap' || id === 'storms') && <InfoTip title={words.criteria[id]}>{explained[id]}</InfoTip>}
+                </span>
               </th>
-              <td>{value}</td>
+              <td>{formatQuantity(value, unit, digits)}</td>
               <td className="w-16">{penalty ? `−${formatNumber(penalty, 1)}` : formatNumber(penalty)}</td>
             </tr>
           ))}
           <tr className="border-t border-line font-medium [&>td]:py-1 [&>td]:text-right">
             <th scope="row" className="text-left font-medium">
-              Note de bivouac
+              {words.score}
             </th>
             <td />
             <td>{formatNumber(night.score, 1)} / 10</td>
@@ -121,15 +131,13 @@ function NightDetail({ night, coldestHour }: { night: Night; coldestHour: string
       </table>
 
       <ul className="mt-3 space-y-2 text-xs text-ink-2">
-        <Remark icon={<Droplets />}>{dewText(night)}</Remark>
+        <Remark icon={<Droplets />}>{words.dew[dewLikelihood(night)](night.lowest <= 0)}</Remark>
         <Remark icon={<MoonStar />}>
-          {skyText(night)} Minimum {formatQuantity(night.lowest, '°C', 1)} vers {coldestHour}.
+          {words.sky(night.clearAndCalm, formatQuantity(night.meanClouds, '%'), formatQuantity(night.meanWind, 'km/h'))}{' '}
+          {words.lowest(formatQuantity(night.lowest, '°C', 1), coldestHour)}
         </Remark>
       </ul>
-      <p className="mt-3 text-2xs text-ink-3">
-        Note indicative : 10 points, moins ceux que retirent la pluie, le vent, le froid, la rosée et l’orage. Elle ne connaît
-        ni le terrain, ni votre matériel, ni les alertes officielles. Consultez la vigilance de Météo-France avant de partir.
-      </p>
+      <p className="mt-3 text-2xs text-ink-3">{words.disclaimer}</p>
     </>
   )
 }

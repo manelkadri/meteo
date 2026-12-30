@@ -3,8 +3,8 @@
 import { useState, type FormEvent } from 'react'
 import { Popover } from '@base-ui/react/popover'
 import { Bookmark, X } from 'lucide-react'
-import { MODE_NAMES, type SavedView } from '@/frontend/domain/saved-view'
-import { formatMoment } from '@/frontend/domain/time'
+import type { SavedView } from '@/frontend/domain/saved-view'
+import { useLanguage } from '@/frontend/language/language-context'
 import { Button, IconButton } from '@/frontend/ui/button'
 import { useSavedViews } from '@/frontend/workspace/saved-views-store'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
@@ -15,7 +15,9 @@ export function ViewsMenu() {
   const { views, save, remove } = useSavedViews()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
-  const suggestion = point?.name ?? `Vue ${views.length + 1}`
+  const { text } = useLanguage()
+  const words = text.views
+  const suggestion = point?.name ?? words.numbered(views.length + 1)
 
   /** The browser can refuse to store data, in a private window for instance. */
   function store(change: () => void) {
@@ -23,7 +25,7 @@ export function ViewsMenu() {
       change()
     } catch (error) {
       console.warn('Vues enregistrées', error)
-      notify('Le navigateur a refusé d’enregistrer la vue.')
+      notify(words.refused)
     }
   }
 
@@ -31,7 +33,7 @@ export function ViewsMenu() {
     event.preventDefault()
     const settings = captureView()
     if (!settings) {
-      notify('La carte n’est pas encore chargée.')
+      notify(text.notices.mapNotReady)
       return
     }
     store(() => {
@@ -44,20 +46,20 @@ export function ViewsMenu() {
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
         render={<Button variant="plain" className="max-lg:px-1.5" />}
-        title="Enregistrer cette vue ou en retrouver une"
+        title={words.title}
       >
         <Bookmark className="size-4" aria-hidden />
-        <span className="max-lg:sr-only">Vues</span>
+        <span className="max-lg:sr-only">{words.button}</span>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner align="end" sideOffset={6} className="z-50">
           <Popover.Popup className="w-72 max-w-[94vw] rounded-lg bg-window shadow-menu outline-none">
             <form onSubmit={handleSubmit} className="p-3">
-              <Popover.Title className="text-xs font-semibold text-ink-2">Enregistrer cette vue</Popover.Title>
+              <Popover.Title className="text-xs font-semibold text-ink-2">{words.save}</Popover.Title>
               <div className="mt-1.5 flex gap-2">
                 <input
                   type="text"
-                  aria-label="Nom de la vue"
+                  aria-label={words.name}
                   placeholder={suggestion}
                   maxLength={60}
                   value={name}
@@ -65,15 +67,13 @@ export function ViewsMenu() {
                   className="h-7 min-w-0 flex-1 rounded-md bg-surface px-2 shadow-control outline-none placeholder:text-ink-3 focus:ring-3 focus:ring-accent/35"
                 />
                 <Button type="submit" variant="primary">
-                  Enregistrer
+                  {words.submit}
                 </Button>
               </div>
-              <p className="mt-2 text-2xs text-ink-3">
-                Zone, couches, modèle, lieu et heure sont gardés dans ce navigateur, nulle part ailleurs.
-              </p>
+              <p className="mt-2 text-2xs text-ink-3">{words.privacy}</p>
             </form>
             {views.length > 0 && (
-              <ul aria-label="Vues enregistrées" className="max-h-72 overflow-y-auto border-t border-line p-1">
+              <ul aria-label={words.list} className="max-h-72 overflow-y-auto border-t border-line p-1">
                 {views.map((view) => (
                   <ViewRow
                     key={view.id}
@@ -103,15 +103,16 @@ interface ViewRowProps {
 }
 
 function ViewRow({ view: { name, mode, instant }, timeZone, onOpen, onRemove }: ViewRowProps) {
+  const { text, formatMoment } = useLanguage()
   return (
     <li className="flex items-center gap-1 rounded-md pr-1 hover:bg-black/[0.05]">
       <button type="button" onClick={onOpen} className="min-w-0 flex-1 rounded-md px-2 py-1 text-left">
         <span className="block truncate">{name}</span>
         <span className="block truncate text-xs text-ink-2">
-          {MODE_NAMES[mode]}, {instant === null ? 'à l’heure actuelle' : formatMoment(instant, timeZone)}
+          {text.modes[mode]}, {instant === null ? text.views.now : formatMoment(instant, timeZone)}
         </span>
       </button>
-      <IconButton label={`Supprimer la vue ${name}`} icon={<X />} onClick={onRemove} />
+      <IconButton label={text.views.remove(name)} icon={<X />} onClick={onRemove} />
     </li>
   )
 }
