@@ -467,6 +467,27 @@ export const en: Texts = {
     noPollen: 'none',
   },
 
+  card: {
+    label: (place) => `Weather in ${place}`,
+    next: 'Next hours',
+  },
+
+  sky: {
+    clear: 'Clear sky',
+    mostlyClear: 'Mostly clear',
+    partlyCloudy: 'Partly cloudy',
+    overcast: 'Overcast',
+    fog: 'Fog',
+    drizzle: 'Drizzle',
+    rain: 'Rain',
+    freezingRain: 'Freezing rain',
+    showers: 'Showers',
+    snow: 'Snow',
+    snowShowers: 'Snow showers',
+    thunderstorm: 'Thunderstorm',
+    hail: 'Storm and hail',
+  },
+
   chart: {
     showTable: 'Show as a table',
     hideTable: 'Hide the table',

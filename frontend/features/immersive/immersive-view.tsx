@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { TerrainProvider } from 'cesium'
 import { Axis3d, Earth, Route } from 'lucide-react'
 import { FRANCE_CENTER, FRANCE_ZOOM } from '@/frontend/domain/grid'
@@ -13,10 +13,11 @@ import {
   MapNotice,
   Origins,
 } from '@/frontend/features/map/overlays'
+import { PointCard, isOnCard, type Follow } from '@/frontend/features/map/point-card'
 import { useLanguage } from '@/frontend/language/language-context'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
 import { AstronomyPanel } from './astronomy-panel'
-import { addPin, sampleAltitudes, setBasemap, setReliefDetail, setTerrain } from './globe/ground'
+import { addPin, followPlace, sampleAltitudes, setBasemap, setReliefDetail, setTerrain } from './globe/ground'
 import { applyLight, cloudShade, setClock } from './globe/light'
 import { ProfilePanel } from './profile-panel'
 import { useGlobe, type LoadedGlobe } from './use-globe'
@@ -30,10 +31,14 @@ export function ImmersiveView() {
   const { view, reportView, selectPoint, loading, registerCapture, notify } = useWorkspace()
   const { text } = useLanguage()
   const container = useRef<HTMLDivElement>(null)
+  const card = useRef<HTMLDivElement>(null)
   const { loaded, terrain, failure } = useGlobe({
     container,
     start: view ? { place: view.center, zoom: view.zoom } : { place: FRANCE_CENTER, zoom: FRANCE_ZOOM },
-    onClick: (place) => (profile.active ? profile.addVertex(place) : selectPoint(place)),
+    onClick: (place, pixel) => {
+      if (profile.active) profile.addVertex(place)
+      else if (!isOnCard(card.current, pixel)) selectPoint(place)
+    },
     onDoubleClick: () => {
       if (profile.active) void profile.compute()
     },
@@ -58,10 +63,13 @@ export function ImmersiveView() {
   useClouds(loaded)
   useFlight(loaded)
   usePoint(loaded, terrain)
+  const follow = useFollow(loaded)
 
   return (
     <div className="absolute inset-0 bg-[#05090e]">
       <div ref={container} role="region" aria-label={text.map.globeRegion} className="size-full" />
+      {/* Out of the way while a line is being drawn. */}
+      {!profile.active && <PointCard ref={card} follow={follow} />}
       <MapControls
         onZoomIn={() => loaded?.camera.zoomBy(2)}
         onZoomOut={() => loaded?.camera.zoomBy(0.5)}
@@ -158,6 +166,12 @@ function useFlight(loaded: LoadedGlobe | null) {
       loaded.camera.show({ ...center, height }, { range, pitch, heading: bearing })
     }
   }, [loaded, flight])
+}
+
+/** Where the selected point is on screen, for its card. */
+function useFollow(loaded: LoadedGlobe | null): Follow | null {
+  const { point } = useWorkspace()
+  return useMemo(() => loaded && point && ((report) => followPlace(loaded.globe, point, report)), [loaded, point])
 }
 
 /** Pin of the selected point, and its altitude read in the elevation model. */

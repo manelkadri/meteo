@@ -34,9 +34,6 @@ const NOTICE_MS = 3200
 /** A long notice stays long enough to be read. */
 const NOTICE_MS_PER_LETTER = 70
 
-/** From this width, the analysis is beside the map. Below, it covers it. */
-const ANALYSIS_BESIDE_MAP = '(min-width: 1024px)'
-
 function useWorkspaceState() {
   const { text, dayLongLabel } = useLanguage()
   const [mode, setMode] = useState<ViewMode>('2d')
@@ -125,11 +122,10 @@ function useWorkspaceState() {
     return () => window.clearTimeout(id)
   }, [notice])
 
+  /** The analysis stays folded if it was: the card on the map gives the weather of the new place. */
   function selectPoint(next: SelectedPoint | null) {
     setPoint(next)
     setTerrainAltitude(null)
-    // Beside the map, the analysis stays folded until it is asked for. Over the map, it was only folded to see the map.
-    if (!window.matchMedia(ANALYSIS_BESIDE_MAP).matches) setAnalysisOpen(true)
   }
 
   function changeMode(next: ViewMode) {

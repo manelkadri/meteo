@@ -6,7 +6,7 @@ import { cloudNoise } from '@/frontend/domain/noise'
 import { mercatorY } from '@/frontend/domain/projection'
 import { CLOUD_BANDS, CLOUD_LEVELS, HIGHEST_TOP, type CloudLayerId, type ObservedSky } from '@/frontend/domain/satellite'
 import type { GridVariable } from '@/shared/forecast'
-import type { BBox } from '@/shared/grid'
+import { gridStep, type BBox } from '@/shared/grid'
 import type { Globe } from './create-globe'
 import type { CloudShade } from './light'
 
@@ -28,6 +28,11 @@ const LEVELS: Record<CloudLayerId, CloudLevel> = {
 const NOISE_PX = 256
 /** Grid cells covered by one repetition of the pattern. */
 const CELLS_PER_TILE = 7
+/**
+ * Levels of the weather grid whose cells give the pattern its sizes, each a quarter of the one before. They never
+ * change with the zoom: a closer view adds a smaller size to the same clouds.
+ */
+const PATTERN_LEVELS = [1, 3, 5, 7]
 const KM_PER_DEGREE = 111.32
 /** Seconds of wind shown per second: real clouds would look still. */
 const DRIFT_SPEEDUP = 900
@@ -42,14 +47,26 @@ uniform sampler2D cover;
 uniform sampler2D noise;
 uniform vec2 repeat;
 uniform vec2 offset;
+uniform vec4 strength;
 uniform float height;
 uniform float opacity;
 uniform vec3 tint;
 
+// Sum of the sizes of the pattern. Like each of them, it is above 1 - c over the share c of the ground.
+float patternAt(vec2 place) {
+  float sum = 0.0;
+  for (int i = 0; i < 4; i++) {
+    float share = clamp(texture(noise, fract(place + float(i) * vec2(0.37, 0.61))).r, 0.02, 0.98);
+    sum += strength[i] * log(share / (1.0 - share));
+    place *= 4.0;
+  }
+  return 1.0 / (1.0 + exp(-sum));
+}
+
 czm_material czm_getMaterial(czm_materialInput materialInput) {
   vec2 st = materialInput.st;
   float amount = texture(cover, st).r;
-  float pattern = texture(noise, fract(st * repeat + offset)).r;
+  float pattern = patternAt(st * repeat + offset);
   float edge = 1.0 - amount * (1.0 - 0.55 * height);
   float cloud = smoothstep(edge - 0.1, edge + 0.22, pattern) * smoothstep(0.03, 0.15, amount);
   vec2 border = smoothstep(0.0, 0.08, st) * smoothstep(0.0, 0.08, 1.0 - st);
@@ -145,11 +162,18 @@ export class CloudField {
     density: number,
   ) {
     const { library } = this.globe
-    const { west, south, east, north, cols, rows } = grid
+    const { west, south, east, north, cols } = grid
+    const largest = gridStep(PATTERN_LEVELS[0])
     const tile = {
-      x: ((east - west) / (cols - 1)) * CELLS_PER_TILE * settings.scale,
-      y: ((north - south) / (rows - 1)) * CELLS_PER_TILE * settings.scale,
+      x: largest.lng * CELLS_PER_TILE * settings.scale,
+      y: largest.lat * CELLS_PER_TILE * settings.scale,
     }
+    // The next size starts to show one level before its own.
+    const strengths = PATTERN_LEVELS.map((level) => {
+      const cells = gridStep(level).lng / ((east - west) / (cols - 1))
+      return cells >= 1 || level === PATTERN_LEVELS[0] ? 1 : cells >= 0.5 ? 0.6 : 0
+    })
+    const together = Math.hypot(...strengths)
     // Tied to the ground: the shapes stay in place when the zone changes.
     this.anchor = { x: west / tile.x, y: south / tile.y }
     this.velocity = driftVelocity(grid, timeIndex, tile)
@@ -165,6 +189,7 @@ export class CloudField {
         cover: covers.get(layer),
         noise: this.pattern(layer),
         repeat: new library.Cartesian2((east - west) / tile.x, (north - south) / tile.y),
+        strength: library.Cartesian4.fromArray(strengths.map((strength) => strength / together)),
         tint: new library.Cartesian3(shade.brightness, shade.brightness, shade.brightness),
       })
       // Sheets add up: each one takes its share so that the stack reaches the wanted opacity.
@@ -258,7 +283,7 @@ export class CloudField {
   // Types and starting values of the shader inputs. A sheet stays clear until its images are ready.
 
   private forecastSheet(layer: CloudLayerId, index: number, count: number) {
-    const { Cartesian2, Cartesian3 } = this.globe.library
+    const { Cartesian2, Cartesian3, Cartesian4 } = this.globe.library
     const { altitude, thickness } = LEVELS[layer]
     const height = count > 1 ? index / (count - 1) : 0.3
     const uniforms = {
@@ -266,6 +291,7 @@ export class CloudField {
       noise: emptyCanvas(1, 1),
       repeat: new Cartesian2(1, 1),
       offset: new Cartesian2(),
+      strength: new Cartesian4(),
       height,
       opacity: 0,
       tint: new Cartesian3(1, 1, 1),

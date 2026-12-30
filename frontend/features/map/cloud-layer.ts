@@ -2,7 +2,7 @@ import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap 
 import { sampleField, type FieldAtHour, type WeatherGrid } from '@/frontend/domain/grid'
 import { CLOUD_BANDS, CLOUD_LEVELS, HIGHEST_TOP, type CloudLayerId, type ObservedSky } from '@/frontend/domain/satellite'
 import { createCloudNoise } from './cloud-noise'
-import { COMPOSE_SHADER, FLAT_OPACITY, FORECAST_SHADER, OBSERVED_SHADER } from './cloud-shaders'
+import { COMPOSE_SHADER, FLAT_OPACITY, FORECAST_SHADER, OBSERVED_SHADER, PATTERN_SIZES } from './cloud-shaders'
 import type { BBox } from '@/shared/grid'
 import { TERRAIN_SOURCE } from './map-style'
 import { fadeAt, latitudeAt, mercatorX, mercatorY } from '@/frontend/domain/projection'
@@ -64,8 +64,17 @@ const SHAPES: Record<CloudLayerId, CloudShape> = {
 
 /** Direction of the threads of the cirrus, west to east with a slight slant. */
 const FLOW_ANGLE = 0.35
-/** Beyond this zoom clouds grow with the map: they have reached their real size. */
-const MAX_PATTERN_ZOOM = 11
+/**
+ * Zoom at which each size of the pattern is as wide as a tile of the map, and its share in the shapes. They are tied
+ * to the ground: zooming in brings a cloud closer and adds details to it, but never replaces it by another one.
+ */
+const PATTERN = [
+  { zoom: 3, share: 0.5 },
+  { zoom: 5, share: 0.9 },
+  { zoom: 7, share: 1 },
+  { zoom: 9, share: 1 },
+  { zoom: 11, share: 1 },
+] as const satisfies { length: typeof PATTERN_SIZES }
 /** Tilt in degrees from which clouds have their full opacity. */
 const FULL_TILT = 40
 /** Pixels for one metre of height, at least: the same lift as the clouds of the forecast. */
@@ -184,13 +193,16 @@ export class CloudScene {
 
   /** Gives the images of the satellite to the shader. The three levels share them. */
   useSky(gl: WebGL2RenderingContext, sky: ObservedSky) {
-    const { observed, sky: pixels, tops } = this.toolsFor(gl)
+    const { observed, sky: pixels, tops: heights } = this.toolsFor(gl)
     observed.texture('u_sky', 0, gl.TEXTURE_2D, pixels)
-    observed.texture('u_tops', 1, gl.TEXTURE_2D, tops)
+    observed.texture('u_tops', 1, gl.TEXTURE_2D, heights)
     if (this.uploaded === sky) return
     this.uploaded = sky
     prepareUpload(gl)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, sky.tops.width, sky.tops.height, 0, gl.RED, gl.UNSIGNED_BYTE, sky.tops.values)
+    const tops = new Uint8Array(sky.tops.values.length * 2)
+    sky.tops.values.forEach((value, i) => tops.set([value, value > 0 ? 255 : 0], i * 2))
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, sky.tops.width, sky.tops.height, 0, gl.RG, gl.UNSIGNED_BYTE, tops)
+    gl.generateMipmap(gl.TEXTURE_2D)
     gl.activeTexture(gl.TEXTURE0)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, sky.width, sky.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, sky.pixels)
   }
@@ -204,7 +216,7 @@ export class CloudScene {
         compose: new ShaderProgram(gl, COMPOSE_SHADER),
         noise: createCloudNoise(gl),
         sky: createTexture(gl, gl.TEXTURE_2D, gl.LINEAR, gl.CLAMP_TO_EDGE),
-        tops: createTexture(gl, gl.TEXTURE_2D, gl.LINEAR, gl.CLAMP_TO_EDGE),
+        tops: createTexture(gl, gl.TEXTURE_2D, gl.LINEAR_MIPMAP_LINEAR, gl.CLAMP_TO_EDGE),
       }
       const supported = Boolean(
         gl.getExtension('EXT_color_buffer_float') ?? gl.getExtension('EXT_color_buffer_half_float'),
@@ -249,6 +261,46 @@ const mapArea = ({ west, north, east, south }: BBox): MapArea => [
 ]
 
 const COVER_PIXELS_PER_CELL = 8
+/** A closer zoom brings a finer forecast of the same hour: its clouds grow or shrink instead of jumping. */
+const REFINE_MS = 900
+
+/** Cover of one level at one hour, in percent, enlarged so that the cells of the grid do not show. */
+interface Cover {
+  grid: WeatherGrid
+  time: string
+  width: number
+  height: number
+  values: Float32Array
+}
+
+function readCover({ grid, field, timeIndex }: FieldAtHour & { field: Float32Array }): Cover {
+  const width = grid.cols * COVER_PIXELS_PER_CELL
+  const height = grid.rows * COVER_PIXELS_PER_CELL
+  const values = new Float32Array(width * height)
+  for (let y = 0; y < height; y++) {
+    const lat = latitudeAt(grid, (y + 0.5) / height)
+    for (let x = 0; x < width; x++) {
+      const lng = grid.west + ((grid.east - grid.west) * (x + 0.5)) / width
+      // A missing value is a clear sky.
+      values[y * width + x] = sampleField(grid, field, timeIndex, lng, lat) || 0
+    }
+  }
+  return { grid, time: grid.times[timeIndex], width, height, values }
+}
+
+/** The former cover, over the area of the new one. Where it knew nothing, the new one is already right. */
+function moveCover(former: Cover, next: Cover): Float32Array {
+  const [west, north, east, south] = mapArea(former.grid)
+  const area = mapArea(next.grid)
+  return next.values.map((value, i) => {
+    const u = area[0] + ((area[2] - area[0]) * ((i % next.width) + 0.5)) / next.width
+    const v = area[1] + ((area[3] - area[1]) * (Math.floor(i / next.width) + 0.5)) / next.height
+    const x = Math.floor(((u - west) / (east - west)) * former.width)
+    const y = Math.floor(((v - north) / (south - north)) * former.height)
+    const known = x >= 0 && y >= 0 && x < former.width && y < former.height
+    return known ? former.values[y * former.width + x] : value
+  })
+}
 
 /** One level of clouds, as a volume that floats above the map. */
 export class CloudLayer implements CustomLayerInterface {
@@ -256,7 +308,9 @@ export class CloudLayer implements CustomLayerInterface {
   opacity = 1
 
   private readonly shape: CloudShape
-  private cover: { pixels: Uint8Array; width: number; height: number; area: MapArea } | null = null
+  private cover: Cover | null = null
+  /** Cover from which the present one grows, and when it started to. */
+  private former: { values: Float32Array; since: number } | null = null
   private coverTexture: WebGLTexture | null = null
   private target: RenderTarget | null = null
   /** Camera and data of the last drawing: nothing is computed again while they stay the same. */
@@ -272,33 +326,36 @@ export class CloudLayer implements CustomLayerInterface {
 
   /** Cover of the whole grid at one hour, from 0 to 100 %. */
   setField(cover: FieldAtHour | null) {
-    this.cover = cover?.field ? this.drawCover(cover.grid, cover.field, cover.timeIndex) : null
+    const { field } = cover ?? {}
+    const next = cover && field ? readCover({ ...cover, field }) : null
+    const refined = this.cover && next && this.cover.grid !== next.grid && this.cover.time === next.time
+    this.former = refined ? { values: moveCover(this.cover!, next), since: performance.now() } : null
+    this.cover = next
     this.drawn = ''
     this.scene.map.triggerRepaint()
   }
 
-  private drawCover(grid: WeatherGrid, field: Float32Array, timeIndex: number) {
-    const width = grid.cols * COVER_PIXELS_PER_CELL
-    const height = grid.rows * COVER_PIXELS_PER_CELL
-    const pixels = new Uint8Array(width * height)
-    for (let y = 0; y < height; y++) {
-      const v = (y + 0.5) / height
-      const lat = latitudeAt(grid, v)
-      for (let x = 0; x < width; x++) {
-        const u = (x + 0.5) / width
-        const percent = sampleField(grid, field, timeIndex, grid.west + (grid.east - grid.west) * u, lat)
-        // A missing value gives NaN, stored as 0: no cloud.
-        pixels[y * width + x] = percent * 2.55 * fadeAt(u) * fadeAt(v)
-      }
-    }
-    return { pixels, width, height, area: mapArea(grid) }
+  /** The cover as an image, on its way from the former one if there is one. */
+  private drawCover({ values, width, height }: Cover): Uint8Array {
+    const { former } = this
+    const progress = former ? ramp(0, REFINE_MS, performance.now() - former.since) : 1
+    if (progress === 1) this.former = null
+    const weight = progress * progress * (3 - 2 * progress)
+    return Uint8Array.from(values, (value, i) => {
+      const percent = former ? former.values[i] + (value - former.values[i]) * weight : value
+      return percent * 2.55 * fadeAt(((i % width) + 0.5) / width) * fadeAt((Math.floor(i / width) + 0.5) / height)
+    })
   }
 
   prerender(gl: WebGL2RenderingContext, input: CustomRenderMethodInput) {
     const { cover, scene } = this
     const { observed } = scene
-    const area = observed ? mapArea(observed) : cover?.area
+    const area = observed ?? cover?.grid
     if (!area) return
+    if (this.former) {
+      this.drawn = ''
+      scene.map.triggerRepaint()
+    }
     const matrix = input.defaultProjectionData.mainMatrix
     const { width, height } = this.targetSize(gl)
     const relief = input.renderTerrainHeightMap ? (scene.map.getTerrain()?.exaggeration ?? 1) : 0
@@ -309,7 +366,8 @@ export class CloudLayer implements CustomLayerInterface {
 
     const tools = scene.toolsFor(gl)
     const program = observed ? tools.observed : tools.forecast
-    const ground = scene.groundOver(area, input.renderTerrainHeightMap, `${camera},${area}`)
+    const edges = mapArea(area)
+    const ground = scene.groundOver(edges, input.renderTerrainHeightMap, `${camera},${edges}`)
     this.target ??= new RenderTarget(gl)
     // Before the textures of the shader: a new size changes the texture in use.
     this.target.begin(width, height)
@@ -318,14 +376,14 @@ export class CloudLayer implements CustomLayerInterface {
     else if (cover) this.useForecast(gl, program, cover, tools.noise)
     if (ground) program.texture('u_ground', 2, gl.TEXTURE_2D, ground)
     else gl.uniform1i(program.at('u_ground'), 2)
-    const view = this.placeCamera(gl, program, matrix, area, relief)
+    const view = this.placeCamera(gl, program, matrix, edges, relief)
     if (observed) gl.uniform1f(program.at('u_rise'), Math.hypot(view.metre, MIN_RISE) * scene.tilt)
     else {
       const { base, depth, minBase, minDepth } = this.shape
       gl.uniform1f(program.at('u_lift'), Math.hypot(base * view.metre, minBase))
       gl.uniform1f(program.at('u_thickness'), Math.hypot(depth * view.metre, minDepth))
       gl.uniform1f(program.at('u_pixel_angle'), (2 * Math.tan(input.fov / 2)) / height)
-      this.placePattern(gl, program, view.centre, view.worldSize, Math.min(scene.map.getZoom(), MAX_PATTERN_ZOOM))
+      this.placePattern(gl, program, view.centre, view.worldSize, scene.map.getZoom())
     }
 
     gl.disable(gl.BLEND)
@@ -342,19 +400,14 @@ export class CloudLayer implements CustomLayerInterface {
     gl.uniform1f(program.at('u_thickness'), this.shape.observedDepth)
   }
 
-  private useForecast(
-    gl: WebGL2RenderingContext,
-    program: ShaderProgram,
-    cover: { pixels: Uint8Array; width: number; height: number },
-    noise: WebGLTexture,
-  ) {
+  private useForecast(gl: WebGL2RenderingContext, program: ShaderProgram, cover: Cover, noise: WebGLTexture) {
     if (!this.coverTexture) this.coverTexture = createTexture(gl, gl.TEXTURE_2D, gl.LINEAR, gl.CLAMP_TO_EDGE)
     program.texture('u_cover', 0, gl.TEXTURE_2D, this.coverTexture)
     prepareUpload(gl)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, cover.width, cover.height, 0, gl.RED, gl.UNSIGNED_BYTE, cover.pixels)
+    const pixels = this.drawCover(cover)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, cover.width, cover.height, 0, gl.RED, gl.UNSIGNED_BYTE, pixels)
     program.texture('u_noise', 1, gl.TEXTURE_3D, noise)
     gl.uniform1f(program.at('u_optical_depth'), this.shape.opticalDepth)
-    gl.uniform1f(program.at('u_softness'), this.shape.softness)
   }
 
   render(gl: WebGL2RenderingContext) {
@@ -403,7 +456,7 @@ export class CloudLayer implements CustomLayerInterface {
     return { metre: pixelsPerMetre * (relief || 1), centre, worldSize }
   }
 
-  /** Clouds keep the same size on the screen: two sizes of the pattern are blended while zooming. */
+  /** Sizes too small for the zoom are left out. They come in little by little. */
   private placePattern(
     gl: WebGL2RenderingContext,
     program: ShaderProgram,
@@ -413,23 +466,32 @@ export class CloudLayer implements CustomLayerInterface {
   ) {
     const [along, across] = this.shape.grain
     const angle = this.level === 'clouds-high' ? FLOW_ANGLE : 0
-    const level = Math.floor(zoom)
+    const sizes = PATTERN.map((size) => ({ ...size, share: size.share * ramp(size.zoom - 3, size.zoom - 1, zoom) }))
+    const shown = sizes.filter(({ share }) => share > 0)
+    const total = Math.hypot(...shown.map(({ share }) => share))
     const matrices: number[] = []
     const shifts: number[] = []
-    for (const size of [level, level + 1]) {
-      const [cos, sin] = [Math.cos(angle) * 2 ** size, Math.sin(angle) * 2 ** size]
+    for (const [rank, size] of shown.entries()) {
+      const [cos, sin] = [Math.cos(angle) * 2 ** size.zoom, Math.sin(angle) * 2 ** size.zoom]
       const pattern = [cos / along, -sin / across, sin / along, cos / across]
       matrices.push(...pattern.map((value) => value / worldSize))
       // The pattern repeats every unit: only the remainder counts, and it keeps its precision.
       shifts.push(
         (pattern[0] * centre[0] + pattern[2] * centre[1]) % 1,
         (pattern[1] * centre[0] + pattern[3] * centre[1]) % 1,
-        SHAPES[this.level].minBase / 97,
+        // Another slice for each level and each size: the same shapes must not come back.
+        SHAPES[this.level].minBase / 97 + rank * 0.37,
       )
     }
     gl.uniformMatrix2fv(program.at('u_pattern'), false, matrices)
     gl.uniform3fv(program.at('u_shift'), shifts)
-    gl.uniform1f(program.at('u_pattern_blend'), zoom - level)
+    gl.uniform1f(program.at('u_upright'), 1 / (512 * along))
+    gl.uniform1fv(program.at('u_strength'), shown.map(({ share }) => share / total))
+    // The wide sizes change slowly: without this, the more there are, the more blurred the edges.
+    const local = Math.hypot(...shown.map((size) => size.share * ramp(zoom - 4, zoom - 1, size.zoom)))
+    gl.uniform1f(program.at('u_softness'), (this.shape.softness * local) / total)
+    gl.uniform1i(program.at('u_wide_sizes'), shown.filter((size) => size.zoom < zoom - 1).length)
+    gl.uniform1i(program.at('u_sizes'), shown.length)
   }
 
   private targetSize(gl: WebGL2RenderingContext) {

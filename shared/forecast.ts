@@ -88,6 +88,8 @@ export const SURFACE_VARIABLES = [
   'cloud_cover_low',
   'cloud_cover_mid',
   'cloud_cover_high',
+  /** State of the sky, as a code of the World Meteorological Organization. */
+  'weather_code',
   'wind_speed_10m',
   'wind_gusts_10m',
   'wind_direction_10m',

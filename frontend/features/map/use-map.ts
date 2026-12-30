@@ -29,7 +29,7 @@ interface UseMapOptions {
   container: RefObject<HTMLDivElement | null>
   basemap: BasemapId
   initialView: MapView | null
-  onClick: (position: { lng: number; lat: number }) => void
+  onClick: (position: { lng: number; lat: number }, pixel: { x: number; y: number }) => void
   onView: (view: MapView) => void
   /** The graphics card came back after a reset: what the layers had stored in it is lost. */
   onReset: () => void
@@ -96,7 +96,7 @@ export function useMap({ container, basemap, initialView, onClick, onView, onRes
           reportView(current)
         })
         current.on('moveend', () => reportView(current))
-        current.on('click', (event) => reportClick({ lng: event.lngLat.lng, lat: event.lngLat.lat }))
+        current.on('click', ({ lngLat, point }) => reportClick({ lng: lngLat.lng, lat: lngLat.lat }, point))
         current.on('mousemove', (event) => setCursor({ lng: event.lngLat.lng, lat: event.lngLat.lat }))
         current.on('mouseout', () => setCursor(null))
         current.on('webglcontextlost', () => {

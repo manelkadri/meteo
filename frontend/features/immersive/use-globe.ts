@@ -27,7 +27,7 @@ interface UseGlobeOptions {
   container: RefObject<HTMLDivElement | null>
   /** Where to look first. */
   start: { place: LngLat; zoom: number }
-  onClick: (place: LngLat) => void
+  onClick: (place: LngLat, pixel: { x: number; y: number }) => void
   onDoubleClick: () => void
   onHover: (pixel: { x: number; y: number }) => void
   onView: (view: MapView) => void
@@ -99,7 +99,7 @@ export function useGlobe({ container, start, ...events }: UseGlobeOptions) {
           const repeated = now - lastClick < DOUBLE_CLICK_MS
           lastClick = now
           const place = repeated ? null : pickGround(globe, position)
-          if (place) reportClick({ lng: place.lng, lat: place.lat })
+          if (place) reportClick({ lng: place.lng, lat: place.lat }, position)
         }, ScreenSpaceEventType.LEFT_CLICK)
         input.setInputAction(() => reportDoubleClick(), ScreenSpaceEventType.LEFT_DOUBLE_CLICK)
         input.setInputAction(({ endPosition }: ScreenSpaceEventHandler.MotionEvent) => {

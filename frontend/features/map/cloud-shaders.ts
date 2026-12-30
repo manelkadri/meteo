@@ -1,5 +1,10 @@
 import { NOISE_SIZE, NOISE_STATISTICS } from './cloud-noise'
 
+/** Sizes of the pattern that are added up. */
+export const PATTERN_SIZES = 5
+/** Share of the billows and of the ragged edges in each size. Their squares add up to about one. */
+const [BILLOWS, EDGES] = [0.94, 0.34]
+
 /** Share of the opacity left on a flat map, which must stay readable through the clouds. */
 export const FLAT_OPACITY = { forecast: 0.58, observed: 0.56 }
 
@@ -22,6 +27,22 @@ out vec4 result;
 
 vec2 inArea(vec3 p) {
   return (p.xy - u_area.xy) / (u_area.zw - u_area.xy);
+}
+
+/**
+ * How far the clouds are drawn from the place they belong to. Seen at a slant, a cloud hides the ground behind it.
+ * As clouds are raised when the map is far, that ground would change with the zoom, and the clouds would slide.
+ */
+vec2 slide = vec2(0.0);
+
+/** In the middle of the screen, a cloud at this height is drawn right in front of its place. */
+void keepInPlace(float height, float land) {
+  slide = u_eye.xy * max(0.0, height - land) / max(1.0, u_eye.z - land);
+}
+
+/** The place a cloud belongs to. */
+vec3 placeOf(vec3 p) {
+  return vec3(p.xy - slide, p.z);
 }
 
 /** Height of the terrain. Zero when the map is flat. */
@@ -61,8 +82,8 @@ float landHeight() {
 /** Part of the line of sight inside a layer of air, over the area covered: its first and last distances. */
 vec2 crossing(vec3 direction, float bottom, float top) {
   vec3 inverse = 1.0 / (direction + vec3(equal(direction, vec3(0.0))) * 1e-6);
-  vec3 low = (vec3(u_area.xy, bottom) - u_eye) * inverse;
-  vec3 high = (vec3(u_area.zw, top) - u_eye) * inverse;
+  vec3 low = (vec3(u_area.xy + slide, bottom) - u_eye) * inverse;
+  vec3 high = (vec3(u_area.zw + slide, top) - u_eye) * inverse;
   vec3 entries = min(low, high);
   vec3 exits = max(low, high);
   return vec2(max(max(entries.x, entries.y), max(entries.z, 0.0)), min(min(exits.x, exits.y), exits.z));
@@ -81,6 +102,7 @@ float jitter() {
  * Lengths are in pixels of the map, from its centre: x to the east, y to the south, z up.
  */
 export const FORECAST_SHADER = `${VIEW}
+const int SIZES = ${PATTERN_SIZES};
 uniform float u_pixel_angle;
 uniform float u_lift;
 uniform float u_thickness;
@@ -88,9 +110,14 @@ uniform float u_optical_depth;
 uniform float u_softness;
 uniform sampler2D u_cover;
 uniform sampler3D u_noise;
-uniform mat2 u_pattern[2];
-uniform vec3 u_shift[2];
-uniform float u_pattern_blend;
+/** The pattern at each size, from the largest. The first sizes are so wide that they do not change inside a cloud. */
+uniform mat2 u_pattern[SIZES];
+uniform vec3 u_shift[SIZES];
+uniform float u_strength[SIZES];
+/** Largest change of the pattern for one pixel of height. */
+uniform float u_upright;
+uniform int u_wide_sizes;
+uniform int u_sizes;
 
 const vec2 MEAN = vec2(${NOISE_STATISTICS.mean.join(', ')});
 const vec2 DEVIATION = vec2(${NOISE_STATISTICS.deviation.join(', ')});
@@ -102,28 +129,37 @@ float depth;
 float footprint = 1.0;
 /** Hollows (0) and bumps (1) of the last cloud sampled. */
 float relief = 0.0;
+/** Sum of the wide sizes of the pattern around the last cloud sampled. */
+float wide = 0.0;
 
 float coverAt(vec3 p) {
-  return texture(u_cover, inArea(p)).r;
+  return texture(u_cover, inArea(placeOf(p))).r;
 }
 
-float patternAt(vec3 p, int size, float detail) {
-  vec3 q = vec3(u_pattern[size] * p.xy, p.z * u_pattern[size][0][0] * 1.6) + u_shift[size];
-  // Far away, a coarser copy of the pattern keeps it from flickering.
-  float blur = log2(footprint * length(u_pattern[size][0]) * ${NOISE_SIZE.toFixed(1)});
-  float billows = (textureLod(u_noise, q, max(blur, 1.0 - detail)).r - MEAN.x) / DEVIATION.x;
-  if (detail == 0.0) return billows;
-  float edges = (textureLod(u_noise, q * 4.0, blur + 2.0).g - MEAN.y) / DEVIATION.y;
-  return billows * 0.94 + edges * 0.34;
+float patternAt(vec3 p, int from, int to, float detail) {
+  // Heights start from the base: the outline of a cloud is the same however high it is raised.
+  vec3 place = vec3(placeOf(p).xy, p.z - base);
+  float sum = 0.0;
+  for (int i = from; i < to; i++) {
+    // The small sizes hardly change with the height: seen from the side, they would be drawn out into threads.
+    vec3 q = vec3(u_pattern[i] * place.xy, place.z * min(u_pattern[i][0][0], u_upright) * 1.6) + u_shift[i];
+    // Far away, a coarser copy of the pattern keeps it from flickering.
+    float blur = log2(footprint * length(u_pattern[i][0]) * ${NOISE_SIZE.toFixed(1)});
+    vec2 values = (textureLod(u_noise, q, max(blur, 1.0 - detail)).rg - MEAN) / DEVIATION;
+    // The ragged edges of a size are drawn by the next one.
+    sum += u_strength[i] * dot(values, vec2(${BILLOWS}, ${EDGES}));
+  }
+  return sum;
+}
+
+/** To call at each new place, before asking for its density. */
+void lookAround(vec3 p) {
+  wide = patternAt(p, 0, u_wide_sizes, 1.0);
 }
 
 /** Between 0 and 1, every value as frequent as the others: a threshold on it is a share of the sky. */
 float shareAt(vec3 p, float detail) {
-  float near = u_pattern_blend;
-  float value = 0.0;
-  if (near < 1.0) value += (1.0 - near) * patternAt(p, 0, detail);
-  if (near > 0.0) value += near * patternAt(p, 1, detail);
-  return 1.0 / (1.0 + exp(-1.7 * value / length(vec2(near, 1.0 - near))));
+  return 1.0 / (1.0 + exp(-1.7 * (wide + patternAt(p, u_wide_sizes, u_sizes, detail))));
 }
 
 /** Flat under, bumpy on top: the higher in the layer, the fewer places the cloud reaches. */
@@ -145,6 +181,7 @@ void main() {
   float room = min(1.0, 0.55 * max(0.0, u_eye.z - land) / (u_lift + u_thickness));
   base = land + u_lift * room;
   depth = u_thickness * room;
+  keepInPlace(base + 0.5 * depth, land);
 
   vec4 end = u_inverse * vec4(v_position, 1.0, 1.0);
   vec3 toEnd = end.xyz / end.w - u_eye;
@@ -169,12 +206,14 @@ void main() {
       float t = entry + (i + grain) * stride;
       vec3 p = u_eye + direction * t;
       footprint = t * u_pixel_angle;
+      float cover = coverAt(p);
+      if (cover < 0.01) continue;
+      lookAround(p);
       // Nothing right in front of the eye: a cloud would hide the whole map.
-      float density = densityAt(p, coverAt(p), 1.0) * smoothstep(40.0, 260.0, t);
+      float density = densityAt(p, cover, 1.0) * smoothstep(40.0, 260.0, t);
       if (density <= 0.0) continue;
 
       float hollow = 1.0 - relief;
-      float cover = coverAt(p);
       float shade = 0.0;
       for (float k = 0.5; k < 3.0; k++) shade += densityAt(p + u_sun * toSun * k, cover, 0.0) * toSun * extinction;
       // Light bounces inside a cloud: even its shaded parts receive some.
@@ -196,6 +235,7 @@ void main() {
     float climb = base + 0.3 * depth - p.z;
     if (climb > 0.0) {
       vec3 under = p + u_sun * climb / u_sun.z;
+      lookAround(under);
       shadow = densityAt(under, coverAt(under), 0.0) * (1.0 - exp(-0.35 * u_optical_depth)) * (0.06 + 0.18 * u_tilt);
     }
   }
@@ -211,6 +251,7 @@ export const OBSERVED_SHADER = `${VIEW}
 const float FLAT_OPACITY = ${FLAT_OPACITY.observed};
 /** Cover of the low, middle and high clouds, then their brightness. */
 uniform sampler2D u_sky;
+/** Height of the top, then 1 where it is known: blurred copies give the mean height around a place. */
 uniform sampler2D u_tops;
 /** Which of the three covers is drawn. */
 uniform vec3 u_level;
@@ -220,6 +261,11 @@ uniform vec3 u_band;
 uniform float u_thickness;
 /** Pixels for one metre of height. */
 uniform float u_rise;
+
+float topAt(vec2 uv, float blur) {
+  vec2 top = textureLod(u_tops, uv, blur).rg;
+  return top.g > 0.0 ? top.r / top.g * u_band.z : 0.0;
+}
 
 vec3 lit(float brightness) {
   // Above white, a thick cloud would lose its colour and a thin one would keep it.
@@ -252,6 +298,9 @@ void main() {
   // Heights are measured from the sea. All the levels shrink together to stay under the eye.
   float rise = u_rise * min(1.0, 0.7 * u_eye.z / (14000.0 * u_rise));
   float depth = u_thickness * rise;
+  // The same shift for the three levels, so that a cloud that spans two of them stays whole.
+  float around = topAt(inArea(u_eye + direction * ground), log2(float(textureSize(u_tops, 0).x) / 6.0));
+  keepInPlace(around * rise, landHeight());
   vec2 inside = crossing(direction, max(0.0, u_band.x * rise - depth), u_band.y * rise);
   float exit = min(inside.y, ground);
   if (exit <= inside.x) return;
@@ -264,12 +313,12 @@ void main() {
   for (float i = 0.0; i < steps && through > 0.02; i++) {
     float t = inside.x + (i + grain) * stride;
     vec3 p = u_eye + direction * t;
-    vec2 uv = inArea(p);
+    vec2 uv = inArea(placeOf(p));
     vec4 sky = texture(u_sky, uv);
     float cover = dot(sky.rgb, u_level);
     if (cover < 0.01) continue;
     float cloud = sky.r + sky.g + sky.b;
-    float top = clamp(texture(u_tops, uv).r * u_band.z, u_band.x, u_band.y) * rise;
+    float top = clamp(topAt(uv, 0.0), u_band.x, u_band.y) * rise;
     float under = (top - p.z) / depth;
     if (under < 0.0 || under > 1.0) continue;
     // Seen from right above, the whole thickness hides as much as in the photo.

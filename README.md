@@ -22,6 +22,10 @@ Tapez un nom dans la recherche ou cliquez sur la carte. Le panneau de droite don
 
 ![Analyse de Lyon : 6,2 degrés, ressenti 3,5, vent, pression, qualité de l'air et courbe de température sur sept jours](docs/images/analyse.jpg)
 
+Repliez ce panneau avec le bouton en haut à droite : une bulle reste sur le point, en 2D, en relief et sur le globe. Elle montre la température, l'état du ciel, le vent, la pluie, l'humidité et les cinq heures suivantes. Le ressenti est dans un encadré de couleur : bleu sous 10 degrés, vert de 10 à 24, jaune à partir de 25.
+
+![Bulle météo sur Blois à midi : 9,1 degrés, ciel couvert, ressenti 6 degrés dans un encadré bleu, vent, pluie, humidité et températures de 13 h à 17 h](docs/images/bulle.jpg)
+
 L'onglet Altitude montre le vent, la température et les nuages du sol jusqu'à 9 km environ.
 
 ![Coupe verticale au-dessus de Lyon : flèches de vent et couleurs de température sur six niveaux, puis le tableau des valeurs](docs/images/altitude.jpg)

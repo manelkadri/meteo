@@ -59,6 +59,29 @@ export function pickGround({ library, widget }: Globe, pixel: Cartesian2): Groun
   }
 }
 
+/** Reports the pixel of a place at each frame, null when it is out of sight. Returns the function that stops. */
+export function followPlace(
+  { library, widget }: Globe,
+  { lng, lat }: LngLat,
+  report: (pixel: { x: number; y: number } | null) => void,
+): () => void {
+  const { scene, camera } = widget
+  const ground = library.Cartographic.fromDegrees(lng, lat)
+  const up = scene.globe.ellipsoid.geodeticSurfaceNormalCartographic(ground)
+
+  function locate() {
+    // The height of the relief as it is drawn, like the pin.
+    ground.height = scene.globe.getHeight(ground) ?? 0
+    const position = library.Cartographic.toCartesian(ground)
+    const toCamera = library.Cartesian3.subtract(camera.positionWC, position, new library.Cartesian3())
+    const behindTheEarth = library.Cartesian3.dot(up, toCamera) < 0
+    report(behindTheEarth ? null : (library.SceneTransforms.worldToWindowCoordinates(scene, position) ?? null))
+  }
+
+  locate()
+  return scene.postRender.addEventListener(locate)
+}
+
 /** Marks the selected point. Returns the function that removes the mark. */
 export function addPin({ library, widget }: Globe, { lng, lat }: LngLat): () => void {
   const pin = widget.entities.add({

@@ -472,6 +472,28 @@ export const fr = {
     noPollen: 'aucun',
   },
 
+  /** Card on the map, beside the selected point. */
+  card: {
+    label: (place: string) => `Météo de ${place}`,
+    next: 'Prochaines heures',
+  },
+
+  sky: {
+    clear: 'Ciel dégagé',
+    mostlyClear: 'Peu nuageux',
+    partlyCloudy: 'Éclaircies',
+    overcast: 'Couvert',
+    fog: 'Brouillard',
+    drizzle: 'Bruine',
+    rain: 'Pluie',
+    freezingRain: 'Pluie verglaçante',
+    showers: 'Averses',
+    snow: 'Neige',
+    snowShowers: 'Averses de neige',
+    thunderstorm: 'Orage',
+    hail: 'Orage et grêle',
+  },
+
   chart: {
     showTable: 'Voir en tableau',
     hideTable: 'Masquer le tableau',

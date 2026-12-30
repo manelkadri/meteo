@@ -11,6 +11,7 @@ import { useWorkspace } from '@/frontend/workspace/workspace-context'
 import { EngineFailure, ForecastStatus, MapControls, MapCredits, MapLoading, MapNotice, Origins } from './overlays'
 import { Legend } from './legend'
 import { BASEMAP_IDS, HILLSHADE_LAYER, TERRAIN_SOURCE, basemapLayer } from './map-style'
+import { PointCard, isOnCard, type Follow } from './point-card'
 import { tiltWithTouchpad } from './touchpad'
 import { FIT_FRANCE, useMap, type LoadedMap } from './use-map'
 
@@ -29,11 +30,14 @@ function MapEngine({ onReset }: { onReset: () => void }) {
   const { mode, basemap, view, selectPoint, reportView, forecast, loading, registerCapture } = workspace
   const { text } = useLanguage()
   const container = useRef<HTMLDivElement>(null)
+  const card = useRef<HTMLDivElement>(null)
   const { loaded, failure } = useMap({
     container,
     basemap,
     initialView: view,
-    onClick: selectPoint,
+    onClick: (place, pixel) => {
+      if (!isOnCard(card.current, pixel)) selectPoint(place)
+    },
     onView: reportView,
     onReset,
   })
@@ -52,6 +56,7 @@ function MapEngine({ onReset }: { onReset: () => void }) {
   usePin(loaded)
   useWeather(loaded)
   useWind(loaded)
+  const follow = useFollow(loaded)
 
   function tilt(degrees: number) {
     if (loaded) loaded.map.easeTo({ pitch: loaded.map.getPitch() + degrees, duration: 300 })
@@ -60,6 +65,7 @@ function MapEngine({ onReset }: { onReset: () => void }) {
   return (
     <div className="absolute inset-0">
       <div ref={container} role="region" aria-label={text.map.region} className="size-full bg-[#dfe8ee]" />
+      <PointCard ref={card} follow={follow} />
 
       <MapControls
         onZoomIn={() => loaded?.map.zoomIn()}
@@ -174,6 +180,23 @@ function usePin(loaded: LoadedMap | null) {
     const marker = new loaded.library.Marker({ element }).setLngLat(point).addTo(loaded.map)
     return () => {
       marker.remove()
+    }
+  }, [loaded, point])
+}
+
+/** Where the selected point is on screen, for its card. */
+function useFollow(loaded: LoadedMap | null): Follow | null {
+  const { point } = useWorkspace()
+  return useMemo(() => {
+    if (!loaded || !point) return null
+    const { map } = loaded
+    return (report) => {
+      const locate = () => report(map.project(point))
+      locate()
+      map.on('render', locate)
+      return () => {
+        map.off('render', locate)
+      }
     }
   }, [loaded, point])
 }
