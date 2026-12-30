@@ -162,6 +162,11 @@ export function HelpDialog() {
 
             <Topic title="Relief et globe">
               <p>
+                En relief, glissez deux doigts sur le pavé tactile : vers le haut ou le bas pour incliner la vue, sur le
+                côté pour la tourner. Pincez pour zoomer. À la souris, la molette zoome et le bouton droit incline et
+                tourne.
+              </p>
+              <p>
                 Le relief de la carte et du globe vient de Mapterhorn. À l’échelle × 1, les altitudes sont réelles.
               </p>
               <p>

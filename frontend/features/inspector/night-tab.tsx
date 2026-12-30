@@ -26,7 +26,10 @@ function nightLabel(times: string[], { from, to }: Night): string {
   return `${dayTinyLabel(evening)} au ${dayTinyLabel(morning).toLowerCase()}`
 }
 
-/** Nights to come, with a mark for sleeping outside, the dew and the clear sky. */
+/**
+ * Nights to come, with a mark for sleeping outside, the dew and the clear sky. The map shows the chosen night until the
+ * tab is left: the other tabs then find their hour again.
+ */
 export function NightTab({ forecast }: { forecast: PointForecast }) {
   const { times, timeZone } = forecast
   const hours = usePlaceHours(times, timeZone)
@@ -46,7 +49,7 @@ export function NightTab({ forecast }: { forecast: PointForecast }) {
               label={nightLabel(times, night)}
               night={night}
               selected={night === selected}
-              onSelect={() => hours.select(night.coldest)}
+              onSelect={() => hours.peek(night.coldest)}
             />
           </li>
         ))}

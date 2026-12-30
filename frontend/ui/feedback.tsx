@@ -14,14 +14,17 @@ export function Loading({ children }: { children: ReactNode }) {
 interface FailureProps {
   title: string
   message: string
+  /** Technical reason as it was given, for whoever has to find the cause. */
+  detail?: string | null
   onRetry?: () => void
 }
 
-export function Failure({ title, message, onRetry }: FailureProps) {
+export function Failure({ title, message, detail, onRetry }: FailureProps) {
   return (
     <div role="alert" className="rounded-lg bg-surface p-3 shadow-control">
       <p className="text-sm font-medium">{title}</p>
       <p className="mt-0.5 text-xs text-ink-2">{message}</p>
+      {detail && <p className="mt-1.5 text-2xs text-ink-2 select-text wrap-break-word">Détail : {detail}</p>}
       {onRetry && (
         <Button className="mt-2" onClick={onRetry}>
           Réessayer

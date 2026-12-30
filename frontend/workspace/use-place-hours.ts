@@ -12,5 +12,7 @@ export function usePlaceHours(times: string[], timeZone: string) {
     index: indexAtInstant(instants, timeline.instant),
     nowIndex: indexAtInstant(instants, timeline.now),
     select: (index: number) => timeline.selectInstant(instants[index]),
+    /** Only for as long as the current tab is open. */
+    peek: (index: number) => timeline.peek(instants[index]),
   }
 }

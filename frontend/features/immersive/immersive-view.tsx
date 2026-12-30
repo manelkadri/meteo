@@ -9,10 +9,10 @@ import {
   ForecastStatus,
   MapControls,
   MapCredits,
+  MapLoading,
   MapNotice,
   Origins,
 } from '@/frontend/features/map/overlays'
-import { Loading } from '@/frontend/ui/feedback'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
 import { AstronomyPanel } from './astronomy-panel'
 import { addPin, sampleAltitudes, setBasemap, setReliefDetail, setTerrain } from './globe/ground'
@@ -26,9 +26,9 @@ const POINT_LEVEL = 12
 
 /** Globe drawn by Cesium: relief, clouds in volume, sun and moon at the selected hour. */
 export function ImmersiveView() {
-  const { view, reportView, selectPoint, forecast, registerCapture, notify } = useWorkspace()
+  const { view, reportView, selectPoint, loading, registerCapture, notify } = useWorkspace()
   const container = useRef<HTMLDivElement>(null)
-  const { loaded, terrain, failed } = useGlobe({
+  const { loaded, terrain, failure } = useGlobe({
     container,
     start: view ? { place: view.center, zoom: view.zoom } : { place: FRANCE_CENTER, zoom: FRANCE_ZOOM },
     onClick: (place) => (profile.active ? profile.addVertex(place) : selectPoint(place)),
@@ -74,19 +74,17 @@ export function ImmersiveView() {
       <MapCredits />
 
       <MapNotice>
-        {failed ? (
+        {failure ? (
           <EngineFailure
             title="Le globe ne peut pas s’afficher"
             message="Une erreur est survenue. La carte 2D et le relief restent disponibles."
+            error={failure}
           />
-        ) : loaded || forecast.error ? (
-          <ForecastStatus />
         ) : (
-          <div className="rounded-lg bg-surface/95 px-3 shadow-float [&_p]:py-2">
-            <Loading>Chargement du globe</Loading>
-          </div>
+          <ForecastStatus />
         )}
       </MapNotice>
+      {!failure && <MapLoading message={loaded ? loading : 'Chargement du globe'} delayed={loaded !== null} />}
     </div>
   )
 }

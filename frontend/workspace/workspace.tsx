@@ -4,9 +4,9 @@ import dynamic from 'next/dynamic'
 import { Inspector } from '@/frontend/features/inspector/inspector'
 import { LayersPanel } from '@/frontend/features/layers/layers-panel'
 import { MapView } from '@/frontend/features/map/map-view'
+import { MapLoading } from '@/frontend/features/map/overlays'
 import { TimeBar } from '@/frontend/features/timeline/time-bar'
 import { Toolbar } from '@/frontend/features/toolbar/toolbar'
-import { Loading } from '@/frontend/ui/feedback'
 import { useMediaQuery } from '@/frontend/ui/use-media-query'
 import { Sidebar } from './sidebar'
 import { StatusBar } from './status-bar'
@@ -17,11 +17,7 @@ const ImmersiveView = dynamic(
   () => import('@/frontend/features/immersive/immersive-view').then((module) => module.ImmersiveView),
   {
     ssr: false,
-    loading: () => (
-      <div className="grid size-full place-items-center">
-        <Loading>Chargement du globe</Loading>
-      </div>
-    ),
+    loading: () => <MapLoading message="Chargement du globe" />,
   },
 )
 
@@ -34,7 +30,7 @@ export function Workspace() {
 }
 
 function Window() {
-  const { mode, sidebar, setSidebar, point, notice } = useWorkspace()
+  const { mode, sidebar, setSidebar, point, analysisOpen, notice } = useWorkspace()
   const wide = useMediaQuery('(min-width: 768px)', true)
   const sidebarOpen = sidebar ?? wide
 
@@ -58,7 +54,7 @@ function Window() {
             </p>
           )}
         </main>
-        {point && <Inspector point={point} />}
+        {point && analysisOpen && <Inspector point={point} />}
       </div>
       <TimeBar />
       <StatusBar />

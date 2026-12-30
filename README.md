@@ -30,7 +30,7 @@ Le site est hébergé sur Vercel, qui reconnaît Next.js et npm sans aucun régl
 
 ### Connaître la météo d'un lieu
 
-Tapez `Lyon` dans la recherche, ou cliquez sur la carte. Le panneau de droite donne les conditions à l'heure choisie, puis le détail en cinq onglets. La liste des couches, à gauche, passe elle aussi aux valeurs de ce lieu.
+Tapez `Lyon` dans la recherche, ou cliquez sur la carte. Le panneau de droite donne les conditions à l'heure choisie, puis le détail en cinq onglets. La liste des couches, à gauche, passe elle aussi aux valeurs de ce lieu. Les deux panneaux se replient avec les boutons aux deux bouts de la barre du haut, pour laisser la place à la carte.
 
 ![Analyse de Lyon : 8,7 degrés, ressenti, vent, neige, pression, qualité de l'air et courbe de température sur sept jours](docs/images/analyse.jpg)
 
@@ -40,7 +40,7 @@ L'onglet Altitude montre le vent, la température et les nuages du sol jusqu'à 
 
 ### Choisir une nuit dehors
 
-L'onglet Nuit note chaque nuit sur 10 pour un bivouac. La note part de 10 et perd des points selon la pluie, la rafale la plus forte, le ressenti le plus froid, la rosée et l'énergie orageuse entre 20 h et 8 h. Le tableau montre ce que chacun retire. Cliquez sur une nuit : la carte passe à son heure la plus froide.
+L'onglet Nuit note chaque nuit sur 10 pour un bivouac. La note part de 10 et perd des points selon la pluie, la rafale la plus forte, le ressenti le plus froid, la rosée et l'énergie orageuse entre 20 h et 8 h. Le tableau montre ce que chacun retire. Cliquez sur une nuit : la carte passe à son heure la plus froide. Quand vous quittez l'onglet, elle revient à l'heure d'avant.
 
 ![Onglet Nuit à Chamonix : six nuits notées sur 10, trois correctes puis trois à éviter](docs/images/nuit.jpg)
 
@@ -54,7 +54,7 @@ Cochez Éclairs. La carte montre ceux que le satellite Meteosat a vus dans l'heu
 
 ### Voir les nuages en volume
 
-Passez en vue Relief, choisissez le fond Photo, puis décochez Température et Vent animé. Les nuages flottent au-dessus des montagnes, éclairés par le soleil de l'heure choisie. Le bouton de lecture fait défiler les heures, le bouton droit de la souris tourne et incline la vue.
+Passez en vue Relief, choisissez le fond Photo, puis décochez Température et Vent animé. Les nuages flottent au-dessus des montagnes, éclairés par le soleil de l'heure choisie. Le bouton de lecture fait défiler les heures. Sur un pavé tactile, glissez deux doigts pour incliner et tourner la vue, pincez pour zoomer. À la souris, le bouton droit incline et tourne.
 
 ![Nuages observés par satellite autour des Alpes à midi, en volume sur photo aérienne en relief](docs/images/relief.jpg)
 
@@ -219,7 +219,7 @@ La liste, la légende et l'aide lisent cette description.
 
 ### Règle d'interface
 
-Une action a un seul bouton, placé à côté de ce qu'elle change : les couches, le modèle et le fond dans le panneau de gauche, l'heure dans la barre du temps, le cadrage sur la carte, l'analyse dans le panneau de droite. La barre du haut garde ce qui touche toute la fenêtre : 2D, relief ou globe, recherche, vues enregistrées, export et aide.
+Une action a un seul bouton, placé à côté de ce qu'elle change : les couches, le modèle et le fond dans le panneau de gauche, l'heure dans la barre du temps, le cadrage sur la carte, l'analyse dans le panneau de droite. La barre du haut garde ce qui touche toute la fenêtre : 2D, relief ou globe, recherche, panneaux, vues enregistrées, export et aide.
 
 ## Ce que fait l'application
 

@@ -2,17 +2,20 @@
 
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { ChevronDown, ChevronUp } from 'lucide-react'
 import { FRANCE_BOUNDS } from '@/frontend/domain/grid'
 import type { LayerId } from '@/frontend/domain/layers'
-import { Loading } from '@/frontend/ui/feedback'
 import { usePrefersReducedMotion } from '@/frontend/ui/use-media-query'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
-import { EngineFailure, ForecastStatus, MapControls, MapCredits, MapNotice, Origins } from './overlays'
+import { EngineFailure, ForecastStatus, MapControls, MapCredits, MapLoading, MapNotice, Origins } from './overlays'
 import { Legend } from './legend'
 import { BASEMAP_IDS, HILLSHADE_LAYER, TERRAIN_SOURCE, basemapLayer } from './map-style'
+import { tiltWithTouchpad } from './touchpad'
 import { FIT_FRANCE, useMap, type LoadedMap } from './use-map'
 
 const RELIEF_PITCH = 52
+/** Degrees per click on the buttons. */
+const PITCH_STEP = 10
 
 /** Flat map and 3D relief, both drawn by MapLibre. */
 export function MapView() {
@@ -22,9 +25,9 @@ export function MapView() {
 
 function MapEngine({ onReset }: { onReset: () => void }) {
   const workspace = useWorkspace()
-  const { basemap, view, selectPoint, reportView, forecast, registerCapture } = workspace
+  const { mode, basemap, view, selectPoint, reportView, forecast, loading, registerCapture } = workspace
   const container = useRef<HTMLDivElement>(null)
-  const { loaded, failed } = useMap({
+  const { loaded, failure } = useMap({
     container,
     basemap,
     initialView: view,
@@ -48,29 +51,44 @@ function MapEngine({ onReset }: { onReset: () => void }) {
   useWeather(loaded)
   useWind(loaded)
 
+  function tilt(degrees: number) {
+    if (loaded) loaded.map.easeTo({ pitch: loaded.map.getPitch() + degrees, duration: 300 })
+  }
+
   return (
     <div className="absolute inset-0">
       <div ref={container} role="region" aria-label="Carte météo" className="size-full bg-[#dfe8ee]" />
 
-      <MapControls onZoomIn={() => loaded?.map.zoomIn()} onZoomOut={() => loaded?.map.zoomOut()} />
+      <MapControls
+        onZoomIn={() => loaded?.map.zoomIn()}
+        onZoomOut={() => loaded?.map.zoomOut()}
+        extra={
+          mode === '3d'
+            ? [
+                { label: 'Incliner vers l’horizon', icon: <ChevronUp />, onClick: () => tilt(PITCH_STEP) },
+                { label: 'Redresser vers le sol', icon: <ChevronDown />, onClick: () => tilt(-PITCH_STEP) },
+              ]
+            : undefined
+        }
+      />
       <Origins />
       <Legend />
       <MapCredits />
 
       <MapNotice>
-        {failed ? (
+        {failure ? (
           <EngineFailure
             title="La carte ne peut pas s’afficher"
-            message="Une erreur est survenue au démarrage. Rechargez la page ou mettez le navigateur à jour."
+            message="Une erreur est survenue. Si réessayer ne suffit pas, mettez le navigateur à jour."
+            error={failure}
           />
-        ) : forecast.grid || forecast.error ? (
-          <ForecastStatus />
         ) : (
-          <div className="rounded-lg bg-surface/95 px-3 shadow-float [&_p]:py-2">
-            <Loading>Chargement des prévisions</Loading>
-          </div>
+          <ForecastStatus />
         )}
       </MapNotice>
+      {!failure && (
+        <MapLoading message={loaded ? loading : 'Chargement de la carte'} delayed={loaded !== null && forecast.grid !== null} />
+      )}
     </div>
   )
 }
@@ -111,6 +129,10 @@ function useRelief(loaded: LoadedMap | null) {
       map.dragRotate.disable()
       map.easeTo({ pitch: 0, bearing: 0, zoom, duration: 650 })
     }
+  }, [loaded, relief])
+
+  useEffect(() => {
+    if (loaded && relief) return tiltWithTouchpad(loaded.map)
   }, [loaded, relief])
 
   const sun = astronomy?.sun.position

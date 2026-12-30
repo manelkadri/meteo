@@ -58,10 +58,30 @@ export function useTimeline(times: string[] | undefined, timeZone: string = DEFA
     return () => window.clearInterval(id)
   }, [playing, instants])
 
-  const selectInstant = useCallback((instant: number) => {
+  /** Selection to go back to after a peek. Null when there is none, or once another hour has been chosen. */
+  const former = useRef<{ selected: number | null } | null>(null)
+
+  const selectInstant = useCallback((instant: number | null) => {
+    former.current = null
     setPlaying(false)
     setSelected(instant)
   }, [])
+
+  /** Shows a moment without choosing it for good: `endPeek` goes back to the selection. */
+  function peek(instant: number) {
+    const origin = former.current ?? { selected }
+    selectInstant(instant)
+    former.current = origin
+  }
+
+  function endPeek() {
+    if (former.current) selectInstant(former.current.selected)
+  }
+
+  function togglePlay() {
+    former.current = null
+    setPlaying((current) => ready && !current)
+  }
 
   return {
     ready,
@@ -78,13 +98,12 @@ export function useTimeline(times: string[] | undefined, timeZone: string = DEFA
     /** True while no hour is chosen: the selection moves with the clock. */
     followsNow: selected === null,
     playing,
-    togglePlay: () => setPlaying((current) => ready && !current),
+    togglePlay,
     select: (target: number) => selectInstant(instants[target]),
     selectInstant,
+    peek,
+    endPeek,
     setBusy,
-    followNow: () => {
-      setPlaying(false)
-      setSelected(null)
-    },
+    followNow: () => selectInstant(null),
   }
 }

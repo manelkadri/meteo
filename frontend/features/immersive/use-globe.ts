@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useState, type RefObject } from 'react'
 import type { ScreenSpaceEventHandler, TerrainProvider } from 'cesium'
 import type { MapView } from '@/frontend/domain/grid'
 import type { LngLat } from '@/frontend/domain/topographic-profile'
+import { CARD_LOST } from '@/frontend/features/map/use-map'
 import { setCursor } from '@/frontend/workspace/cursor-store'
 import { AutoRotation, GlobeCamera } from './globe/camera'
 import { CloudField } from './globe/clouds'
@@ -40,7 +41,7 @@ const DOUBLE_CLICK_MS = 300
 export function useGlobe({ container, start, ...events }: UseGlobeOptions) {
   const [loaded, setLoaded] = useState<LoadedGlobe | null>(null)
   const [terrain, setTerrain] = useState<TerrainProvider | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [failure, setFailure] = useState<string | null>(null)
 
   const placeCamera = useEffectEvent((camera: GlobeCamera) => {
     camera.show(start.place, { zoom: start.zoom, seconds: 0 })
@@ -59,7 +60,7 @@ export function useGlobe({ container, start, ...events }: UseGlobeOptions) {
 
     function fail(error: unknown) {
       console.warn('Globe', error)
-      if (!cancelled) setFailed(true)
+      if (!cancelled) setFailure(String(error))
     }
 
     loadCesium()
@@ -81,6 +82,14 @@ export function useGlobe({ container, start, ...events }: UseGlobeOptions) {
         widget.camera.moveEnd.addEventListener(() => reportView(camera))
         widget.scene.renderError.addEventListener((_scene, error) => fail(error))
         widget.canvas.addEventListener('pointerleave', () => setCursor(null))
+        // Cesium cannot start again by itself, and a card that has just crashed is better left alone.
+        widget.canvas.addEventListener('webglcontextlost', () => {
+          if (cancelled) return
+          widget.useDefaultRenderLoop = false
+          setLoaded(null)
+          setTerrain(null)
+          fail(CARD_LOST)
+        })
 
         const { ScreenSpaceEventType } = library
         const input = widget.screenSpaceEventHandler
@@ -127,5 +136,5 @@ export function useGlobe({ container, start, ...events }: UseGlobeOptions) {
     }
   }, [container])
 
-  return { loaded, terrain, failed }
+  return { loaded, terrain, failure }
 }

@@ -55,6 +55,12 @@ export function useForecastGrid({ timeZone, model, groups }: GridOptions) {
     grid: grids.base,
     error: base.error ?? hazards.error ?? upperWind.error ?? null,
     loading: area === null || base.isValidating || hazards.isValidating || upperWind.isValidating,
+    /** Groups that the map is waiting for. A refresh of what is already on screen does not count. */
+    pending: {
+      base: area === null || base.isLoading,
+      hazards: hazards.isLoading,
+      upperWind: upperWind.isLoading,
+    } satisfies Record<GridGroup, boolean>,
     retry: useRetryFailed(),
     cover,
   }

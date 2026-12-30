@@ -13,10 +13,20 @@ export const OUTLINE_LAYER = 'outline'
 export const TERRAIN_SOURCE = 'terrain'
 
 const TERRAIN_TILES = 'https://tiles.mapterhorn.com/tilejson.json'
+const HAZE = '#e6edf2'
 
 export function createMapStyle(basemap: BasemapId): StyleSpecification {
   return {
     version: 8,
+    // Seen when the relief is tilted. The haze hides the far ground, which has no weather on it.
+    sky: {
+      'sky-color': '#a9cbe6',
+      'horizon-color': HAZE,
+      'fog-color': HAZE,
+      'sky-horizon-blend': 0.7,
+      'horizon-fog-blend': 0.6,
+      'fog-ground-blend': 0.4,
+    },
     sources: {
       ...Object.fromEntries(
         BASEMAP_IDS.map((id) => {

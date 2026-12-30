@@ -1,6 +1,6 @@
 'use client'
 
-import { Download, Globe, Map, Mountain, PanelLeft } from 'lucide-react'
+import { Download, Globe, Map, Mountain, PanelLeft, PanelRight } from 'lucide-react'
 import { MODE_NAMES, type ViewMode } from '@/frontend/domain/saved-view'
 import { HelpDialog } from '@/frontend/features/help/help-dialog'
 import { SearchField } from '@/frontend/features/search/search-field'
@@ -22,7 +22,7 @@ interface ToolbarProps {
 
 /** Actions on the whole window. What concerns a layer, the hour or a place is next to it, and only there. */
 export function Toolbar({ sidebarOpen, onToggleSidebar }: ToolbarProps) {
-  const { mode, changeMode, exportImage } = useWorkspace()
+  const { mode, changeMode, exportImage, point, analysisOpen, setAnalysisOpen } = useWorkspace()
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-window px-2">
       <IconButton
@@ -51,6 +51,12 @@ export function Toolbar({ sidebarOpen, onToggleSidebar }: ToolbarProps) {
         <span className="max-lg:sr-only">Exporter</span>
       </Button>
       <HelpDialog />
+      <IconButton
+        label={analysisOpen ? 'Masquer l’analyse du lieu' : 'Afficher l’analyse du lieu'}
+        icon={<PanelRight />}
+        onClick={() => setAnalysisOpen(!analysisOpen)}
+        disabled={!point}
+      />
     </header>
   )
 }

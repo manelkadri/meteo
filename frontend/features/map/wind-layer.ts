@@ -2,6 +2,7 @@ import type { CustomLayerInterface, Map as MapLibreMap } from 'maplibre-gl'
 import { sampleField, type WindField } from '@/frontend/domain/grid'
 import { WIND_STOPS } from '@/frontend/domain/layers'
 import { samplePalette } from '@/frontend/domain/palette'
+import { seenArea } from './seen-area'
 import { RenderTarget, ShaderProgram, ignoreDepth } from './shader-program'
 
 const MIN_PARTICLES = 140
@@ -237,11 +238,10 @@ export class WindLayer implements CustomLayerInterface {
   /** Moves the particles and fills `lines`. Returns the number of lines. */
   private advance(wind: WindField, elapsed: number, width: number, height: number): number {
     const { timeIndex, speed, density } = this.state
-    const bounds = this.map.getBounds()
-    const west = bounds.getWest()
-    const south = bounds.getSouth()
-    const spanLng = bounds.getEast() - west
-    const spanLat = bounds.getNorth() - south
+    const area = seenArea(this.map)
+    const { west, south } = area
+    const spanLng = area.east - west
+    const spanLat = area.north - south
     const spawn = (i: number) => {
       this.lng[i] = west + Math.random() * spanLng
       this.lat[i] = south + Math.random() * spanLat

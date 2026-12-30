@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { MapPinOff } from 'lucide-react'
 import { useAirForecast, useLocality, useModelsForecast, useRetryFailed } from '@/frontend/api/hooks'
 import { eaqiLevel } from '@/frontend/domain/environment'
 import { cardinal, formatCoordinates, formatNumber, formatQuantity, NO_VALUE } from '@/frontend/domain/format'
@@ -29,7 +29,7 @@ const TABS: Segment<AnalysisTab>[] = [
   { id: 'environment', label: 'Environnement' },
 ]
 
-/** Right panel: everything known about the selected point. Closing it drops the point. */
+/** Right panel: everything known about the selected point. The toolbar folds it, like the layers on the left. */
 export function Inspector({ point }: { point: SelectedPoint }) {
   const { analysisTab, setAnalysisTab, pointForecast, clearPoint, terrainAltitude } = useWorkspace()
   const locality = useLocality(point)
@@ -58,7 +58,12 @@ export function Inspector({ point }: { point: SelectedPoint }) {
               {area || unknownArea}
             </p>
           </div>
-          <IconButton label="Fermer l’analyse" icon={<X />} onClick={clearPoint} className="-mr-1.5 -mt-0.5" />
+          <IconButton
+            label="Retirer ce lieu de la carte"
+            icon={<MapPinOff />}
+            onClick={clearPoint}
+            className="-mr-1.5 -mt-0.5"
+          />
         </div>
         <p className="mt-0.5 text-xs tabular-nums text-ink-3">
           {formatCoordinates(point.lng, point.lat)}
