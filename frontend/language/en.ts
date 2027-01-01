@@ -4,7 +4,7 @@ import type { Texts } from './fr'
 /** The interface in English. */
 export const en: Texts = {
   description:
-    'Layered weather map: temperature, wind, clouds, rain and humidity hour by hour, in 2D, in relief and on a 3D globe, with a comparison of four forecast models.',
+    'Layered weather map: temperature, wind, clouds, rain and humidity hour by hour, in 2D, on 3D terrain and on a globe, with a comparison of four forecast models.',
 
   values: {
     cardinals: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'],
@@ -37,7 +37,7 @@ export const en: Texts = {
     unknown: 'Unknown error.',
   },
 
-  modes: { '2d': '2D', '3d': 'Relief', immersive: 'Globe' },
+  modes: { '2d': '2D', '3d': 'Terrain', immersive: 'Globe' },
 
   toolbar: {
     view: 'View',
@@ -78,7 +78,7 @@ export const en: Texts = {
     profileExportFailed: 'The profile could not be exported.',
     reliefGestures:
       'Touchpad: slide two fingers to tilt or turn the view, pinch to zoom. Mouse: right button.',
-    noTerrain: 'Relief unavailable: the globe stays smooth.',
+    noTerrain: 'Terrain unavailable: the globe stays smooth.',
     viewRefused: 'The browser refused to save the view.',
     viewExpired: 'The hour of this view has passed: here is the current one.',
   },
@@ -145,7 +145,7 @@ export const en: Texts = {
     map: 'The map cannot be displayed',
     mapMessage: 'Something went wrong. If trying again is not enough, update your browser.',
     globe: 'The globe cannot be displayed',
-    globeMessage: 'Something went wrong. The 2D map and the relief are still available.',
+    globeMessage: 'Something went wrong. The 2D and Terrain views are still available.',
     webgl:
       'This browser refuses WebGL 2, which the display needs. If trying again is not enough, turn on graphics acceleration in its settings, then close it and open it again.',
     cardLost: 'the graphics card stopped responding.',
@@ -414,7 +414,7 @@ export const en: Texts = {
     layersInfo:
       'Tick a layer to see it on the map. The figures are those of the chosen place, or the average of the area on screen. A layer hides those below it: drag the handle of a layer or of a group to change the order, which is kept in this browser. The suggestions tick several layers at once and open their groups.',
     clouds: 'Clouds',
-    globeOnlyClouds: 'The globe only draws clouds. The other layers can be seen in 2D and in relief.',
+    globeOnlyClouds: 'The globe only draws clouds. The other layers can be seen in the 2D and Terrain views.',
     chosenPlace: 'Chosen place',
     zoneMean: 'Average of the area',
     show: (name) => `Show the layer ${name}`,
@@ -450,9 +450,9 @@ export const en: Texts = {
     model: 'Forecast model',
     modelInfo:
       'A model is a program that computes the weather to come. Each weather service has its own, more or less precise, reaching more or less far ahead. Automatic takes the best one for each place.',
-    relief: 'Relief',
+    relief: 'Terrain',
     exaggeration: 'Vertical exaggeration',
-    exaggerationInfo: 'Stretches the mountains upwards to make the relief easier to see. On “Real”, altitudes are true.',
+    exaggerationInfo: 'Stretches the mountains upwards to make the terrain easier to see. On “Real”, altitudes are true.',
     actualHeight: 'Real',
     hillshade: 'Shading by the sun',
     basemap: 'Base map',
@@ -468,12 +468,12 @@ export const en: Texts = {
     cloudsSeen: 'Shape and altitude measured by the satellite. These settings are for the drawn clouds of the hours to come.',
     cloudsDrawn: (low, mid, high) =>
       `Schematic altitudes: ${low}, ${mid} and ${high}. The drift follows the wind at 10 m, as an indication.`,
-    relief: 'Relief',
+    relief: 'Terrain',
     terrain: '3D terrain',
     light: 'Light',
     sun: 'Show the sun',
     moon: 'Show the moon',
-    shadows: 'Shadows cast by the relief',
+    shadows: 'Shadows cast by the terrain',
     shadowsHint: 'Needs a good graphics card',
     sunlight: 'Sunlight',
     moonlight: 'Moonlight (simulated)',
@@ -491,9 +491,9 @@ export const en: Texts = {
     rotationNote: 'The clouds of the new area load once the rotation stops.',
     quality: 'Display quality',
     qualities: {
-      performance: { label: 'Fast', hint: 'Less detailed relief and lighter clouds, for modest computers.' },
+      performance: { label: 'Fast', hint: 'Less detailed terrain and lighter clouds, for modest computers.' },
       realistic: { label: 'Balanced', hint: 'A good balance between detail and smoothness.' },
-      scientific: { label: 'Fine', hint: 'The most detailed relief and full clouds. Needs a good graphics card.' },
+      scientific: { label: 'Fine', hint: 'The most detailed terrain and full clouds. Needs a good graphics card.' },
     },
   },
 
@@ -894,7 +894,7 @@ export const en: Texts = {
           'The (i) beside each layer says what it shows and how to read it. The same sign appears wherever a word needs explaining.',
           'The layers are sorted into groups, which a click opens or closes. The figure tells how many layers of the group are on the map. Drag a handle to move a layer inside its group, or a group with all its layers: what is higher in the list covers the rest on the map. This order is kept in this browser.',
           'The suggestions, above the list, tick three to five layers that go well together, open their groups and highlight them for a moment. You can then add or remove some.',
-          'With a mouse, a bubble follows the pointer and gives the value of the visible layers. The ≈ sign is a reminder that the temperature is an estimate between two points of the forecast, which does not know the exact relief. A click gives the forecast of the place.',
+          'With a mouse, a bubble follows the pointer and gives the value of the visible layers. The ≈ sign is a reminder that the temperature is an estimate between two points of the forecast, which does not know the exact terrain. A click gives the forecast of the place.',
           'The wind is read 10 m above the ground or higher up, from 750 to 9000 m. These heights are rounded: they are pressure levels, which move up and down a little with the weather.',
         ],
       },
@@ -950,14 +950,14 @@ export const en: Texts = {
         title: 'Base maps',
         paragraphs: [
           'The IGN map is only detailed in France. Elsewhere, OpenStreetMap takes its place by itself as you zoom in, and it comes back in France. To keep it all the same, click it again.',
-          'The names of OpenStreetMap follow the chosen language, in 2D and in relief. Those of the IGN map are part of the image: they stay in French. On the globe, OpenStreetMap writes each name in the language of its country.',
+          'The names of OpenStreetMap follow the chosen language, in the 2D and Terrain views. Those of the IGN map are part of the image: they stay in French. On the globe, OpenStreetMap writes each name in the language of its country.',
         ],
       },
       {
-        title: 'Relief and globe',
+        title: 'Terrain and globe',
         paragraphs: [
-          'In relief, slide two fingers on the touchpad: up or down to tilt the view, sideways to turn it. Pinch to zoom. With a mouse, the wheel zooms and the right button tilts and turns.',
-          'The relief of the map and of the globe comes from Mapterhorn. At × 1, altitudes are true.',
+          'In the Terrain view, slide two fingers on the touchpad: up or down to tilt the view, sideways to turn it. Pinch to zoom. With a mouse, the wheel zooms and the right button tilts and turns.',
+          'The terrain of the map and of the globe comes from Mapterhorn. At × 1, altitudes are true.',
           'The sun of the chosen hour lights the clouds. Those of the satellite are at their measured height, those of the forecast at a schematic one (1.4, 4.8 and 9 km). In 2D, they stay see-through so that the map can be read.',
           'On the globe, the sun and the moon are where they really are. The moonlight is a simulation.',
         ],
