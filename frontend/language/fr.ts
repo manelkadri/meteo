@@ -73,8 +73,6 @@ export const fr = {
     list: 'Vues enregistrées',
     now: 'à l’heure actuelle',
     remove: (name: string) => `Supprimer la vue ${name}`,
-    refused: 'Le navigateur a refusé d’enregistrer la vue.',
-    expired: 'L’heure de cette vue est passée : voici l’heure actuelle.',
   },
 
   notices: {
@@ -85,6 +83,8 @@ export const fr = {
     reliefGestures:
       'Pavé tactile : glissez deux doigts pour incliner ou tourner la vue, pincez pour zoomer. Souris : bouton droit.',
     noTerrain: 'Relief indisponible : le globe reste lisse.',
+    viewRefused: 'Le navigateur a refusé d’enregistrer la vue.',
+    viewExpired: 'L’heure de cette vue est passée : voici l’heure actuelle.',
   },
 
   loading: {

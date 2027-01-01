@@ -45,7 +45,7 @@ export function ImmersiveView() {
     },
     onHover: (pixel) => profile.hoverPixel(pixel),
     onView: reportView,
-    onTerrainError: () => notify(text.notices.noTerrain),
+    onTerrainError: () => notify('noTerrain'),
   })
   const profile = useProfile(loaded, terrain)
 

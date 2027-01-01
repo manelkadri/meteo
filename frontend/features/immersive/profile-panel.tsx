@@ -94,7 +94,7 @@ function Result({ tool, profile }: { tool: ProfileTool; profile: TopographicProf
       await exportProfilePng(profile, language)
     } catch (error) {
       console.warn('Export du profil', error)
-      notify(text.notices.profileExportFailed)
+      notify('profileExportFailed')
     }
   }
 

@@ -69,8 +69,6 @@ export const en: Texts = {
     list: 'Saved views',
     now: 'at the current hour',
     remove: (name) => `Delete the view ${name}`,
-    refused: 'The browser refused to save the view.',
-    expired: 'The hour of this view has passed: here is the current one.',
   },
 
   notices: {
@@ -81,6 +79,8 @@ export const en: Texts = {
     reliefGestures:
       'Touchpad: slide two fingers to tilt or turn the view, pinch to zoom. Mouse: right button.',
     noTerrain: 'Relief unavailable: the globe stays smooth.',
+    viewRefused: 'The browser refused to save the view.',
+    viewExpired: 'The hour of this view has passed: here is the current one.',
   },
 
   loading: {

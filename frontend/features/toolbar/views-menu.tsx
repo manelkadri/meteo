@@ -25,7 +25,7 @@ export function ViewsMenu() {
       change()
     } catch (error) {
       console.warn('Vues enregistrées', error)
-      notify(words.refused)
+      notify('viewRefused')
     }
   }
 
@@ -33,7 +33,7 @@ export function ViewsMenu() {
     event.preventDefault()
     const settings = captureView()
     if (!settings) {
-      notify(text.notices.mapNotReady)
+      notify('mapNotReady')
       return
     }
     store(() => {

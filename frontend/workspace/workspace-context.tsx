@@ -57,7 +57,9 @@ function useWorkspaceState() {
 
   const [sidebar, setSidebar] = useState<boolean | null>(null)
   const [analysisOpen, setAnalysisOpen] = useState(true)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [noticeId, setNotice] = useState<keyof typeof text.notices | null>(null)
+  /** Written at the last moment: it follows the language. */
+  const notice = noticeId && text.notices[noticeId]
   const gesturesTold = useRef(false)
   const captureRef = useRef<MapCapture | null>(null)
 
@@ -162,7 +164,7 @@ function useWorkspaceState() {
     setMode(next)
     if (next === '3d' && !gesturesTold.current) {
       gesturesTold.current = true
-      setNotice(text.notices.reliefGestures)
+      setNotice('reliefGestures')
     }
   }
 
@@ -177,7 +179,7 @@ function useWorkspaceState() {
   async function exportImage() {
     const canvases = captureRef.current?.()
     if (!canvases) {
-      setNotice(text.notices.mapNotReady)
+      setNotice('mapNotReady')
       return
     }
     const { time } = timeline
@@ -187,10 +189,10 @@ function useWorkspaceState() {
     try {
       const name = `${APP_NAME.toLowerCase()}-${time?.replace(/[:T]/g, '-') ?? 'carte'}.png`
       await downloadMapImage(canvases, caption, credits, name)
-      setNotice(text.notices.exported)
+      setNotice('exported')
     } catch (error) {
       console.warn('Export de la carte', error)
-      setNotice(text.notices.exportRefused)
+      setNotice('exportRefused')
     }
   }
 
@@ -230,7 +232,7 @@ function useWorkspaceState() {
     if (saved.instant !== null && saved.instant >= first) timeline.selectInstant(saved.instant)
     else {
       timeline.followNow()
-      if (saved.instant !== null) setNotice(text.views.expired)
+      if (saved.instant !== null) setNotice('viewExpired')
     }
   }
 
