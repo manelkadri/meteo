@@ -3,9 +3,12 @@
 import { useCallback } from 'react'
 import useSWR, { useSWRConfig, type SWRConfiguration } from 'swr'
 import { toWeatherGrid, type WeatherGrid } from '@/frontend/domain/grid'
+import type { Country } from '@/frontend/domain/countries'
+import type { Department } from '@/frontend/domain/vigilance'
 import { useLanguage } from '@/frontend/language/language-context'
 import type { GridGroup, ModelChoice } from '@/shared/forecast'
 import type { GridArea } from '@/shared/grid'
+import type { Vigilance, WorldLevels, WorldWarnings } from '@/shared/vigilance'
 import { api, type Coordinates } from './client'
 
 const REFRESH_MS = 30 * 60_000
@@ -47,6 +50,28 @@ export const usePointForecast = (position: Coordinates | null, model: ModelChoic
 export const useModelsForecast = (position: Coordinates | null) => usePointResource('models', position, api.models)
 export const useAirForecast = (position: Coordinates | null) => usePointResource('air', position, api.airQuality)
 export const useFloodForecast = (position: Coordinates | null) => usePointResource('flood', position, api.flood)
+
+/** Warnings can change at any time. Coming back to the tab is a good moment to look again. */
+const WARNING_OPTIONS: SWRConfiguration = {
+  refreshInterval: 5 * 60_000,
+  dedupingInterval: 60_000,
+  errorRetryInterval: 60_000,
+}
+
+/** Météo-France, for mainland France. */
+export const useVigilance = () => useSWR<Vigilance, Error>('vigilance', api.vigilance, WARNING_OPTIONS)
+
+/** The other countries. Without levels, nothing is asked. */
+export const useWorldWarnings = (levels: WorldLevels | null) =>
+  useSWR<WorldWarnings, Error>(levels && ['world warnings', levels], () => api.worldWarnings(levels!), WARNING_OPTIONS)
+
+const FILE_OPTIONS: SWRConfiguration = { ...OPTIONS, refreshInterval: 0 }
+
+/** Outlines of the French departments. */
+export const useDepartments = () => useSWR<Department[], Error>('departments', api.departments, FILE_OPTIONS)
+
+/** Outlines of the countries. */
+export const useCountries = () => useSWR<Country[], Error>('countries', api.countries, FILE_OPTIONS)
 
 /** Names of places come in the language of the interface. */
 export function useLocality(position: Coordinates | null) {

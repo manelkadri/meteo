@@ -9,6 +9,7 @@ import { useLanguage } from '@/frontend/language/language-context'
 import { usePrefersReducedMotion } from '@/frontend/ui/use-media-query'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
 import { EngineFailure, ForecastStatus, MapControls, MapCredits, MapLoading, MapNotice, Origins } from './overlays'
+import { CursorReading } from './cursor-reading'
 import { Legend } from './legend'
 import { BASEMAP_IDS, HILLSHADE_LAYER, TERRAIN_SOURCE, basemapLayer } from './map-style'
 import { PointCard, isOnCard, type Follow } from './point-card'
@@ -65,6 +66,7 @@ function MapEngine({ onReset }: { onReset: () => void }) {
   return (
     <div className="absolute inset-0">
       <div ref={container} role="region" aria-label={text.map.region} className="size-full bg-[#dfe8ee]" />
+      <CursorReading />
       <PointCard ref={card} follow={follow} />
 
       <MapControls
@@ -202,8 +204,9 @@ function useFollow(loaded: LoadedMap | null): Follow | null {
 }
 
 function useWeather(loaded: LoadedMap | null) {
-  const { forecast, timeline, layers, wind, observed, flashes } = useWorkspace()
+  const { forecast, timeline, layers, wind, observed, flashes, warnings } = useWorkspace()
   const { grids } = forecast
+  const { zones } = warnings
   const { time } = timeline
   const { items } = layers
   const weather = loaded?.weather
@@ -214,6 +217,7 @@ function useWeather(loaded: LoadedMap | null) {
   useEffect(() => {
     if (grids.base) weather?.drawData({ grids, time, wind, flashes: flashes.data }, visible)
   }, [weather, grids, time, wind, flashes.data, visible])
+  useEffect(() => weather?.setZones(zones), [weather, zones])
   useEffect(() => weather?.applyStack(items), [weather, items])
   useEffect(() => weather?.setObservedSky(observed.data), [weather, observed.data])
 }

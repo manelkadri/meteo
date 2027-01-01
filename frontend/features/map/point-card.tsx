@@ -7,7 +7,9 @@ import { computeAstronomy } from '@/frontend/domain/astronomy'
 import type { SelectedPoint } from '@/frontend/domain/saved-view'
 import { fallingAt, skyState } from '@/frontend/domain/sky'
 import { clockLabel, hourOf } from '@/frontend/domain/time'
+import { isAlert } from '@/frontend/domain/vigilance'
 import { useLanguage } from '@/frontend/language/language-context'
+import { VigilanceLines } from '@/frontend/features/alerts/vigilance-lines'
 import { Failure, Loading } from '@/frontend/ui/feedback'
 import { SkyIcon } from '@/frontend/ui/sky-icon'
 import { usePlaceHours } from '@/frontend/workspace/use-place-hours'
@@ -130,6 +132,7 @@ function Summary({ point }: { point: SelectedPoint }) {
 function Weather({ point, forecast }: { point: SelectedPoint; forecast: PointForecast }) {
   const { times, hourly, timeZone } = forecast
   const { text, cardinal, dayTinyLabel, formatQuantity } = useLanguage()
+  const { warnings } = useWorkspace()
   const locality = useLocality(point)
   const { index } = usePlaceHours(times, timeZone)
   const time = times[index]
@@ -140,6 +143,7 @@ function Weather({ point, forecast }: { point: SelectedPoint; forecast: PointFor
   const state = skyState(hourly, index)
   const { rain, snow } = fallingAt(hourly, index)
   const felt = hourly.apparent_temperature?.[index]
+  const alerts = warnings.place?.current.filter(isAlert) ?? []
   const next = times.slice(index + 1, index + 1 + NEXT_HOURS)
 
   const isNight = (hour: string) => !computeAstronomy(hour, point.lat, point.lng, timeZone).sun.position.isAboveHorizon
@@ -152,6 +156,8 @@ function Weather({ point, forecast }: { point: SelectedPoint; forecast: PointFor
           {dayTinyLabel(time)}, {clockLabel(time)}
         </p>
       </div>
+
+      <VigilanceLines warnings={alerts} className="mt-1" />
 
       <div className="mt-1.5 flex items-center gap-2">
         {state && <SkyIcon state={state} night={isNight(time)} className="size-9 shrink-0" />}

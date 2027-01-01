@@ -1,6 +1,8 @@
 import type { GridVariable } from '@/shared/forecast'
+import { STATUS_COLORS, VIGILANCE_COLORS } from './chart-colors'
 
 export type LayerId =
+  | 'vigilance'
   | 'temperature'
   | 'wind'
   | 'wind-particles'
@@ -16,6 +18,9 @@ export type LayerId =
   | 'humidity'
   | 'pressure'
   | 'freezing-level'
+  | 'air-quality'
+  | 'uv'
+  | 'pollen'
 
 export interface ColorStop {
   value: number
@@ -46,6 +51,10 @@ export type LayerDrawing =
   | 'chevrons'
   | 'mist'
   | 'bolts'
+  | 'hexagons'
+  | 'suns'
+  | 'flowers'
+  | 'zones'
   | 'isolines'
   | 'arrows'
   | 'trails'
@@ -54,15 +63,17 @@ export type LayerDrawing =
 export interface LayerDef {
   id: LayerId
   drawing: LayerDrawing
-  /** Null for what is only observed. The layers of wind follow the chosen height: see `variableOf`. */
+  /** Null for what is not a forecast. The layers of wind follow the chosen height: see `variableOf`. */
   variable: GridVariable | null
-  /** Null for a number of events in the hour, which is written in words. */
+  /** Null for a number of events in the hour, which is written in words. Empty for an index. */
   unit: string | null
   /** How much of the data makes one `unit`, when the data is in another one. */
   perUnit?: number
   digits: number
   /** From this value in `unit`, no decimal. */
   wholeFrom?: number
+  /** The value is a step of a scale, which has a name. */
+  named?: boolean
   domain: [number, number]
   ticks: number[]
   /** Dashed lines, to tell two layers of lines apart. */
@@ -116,12 +127,49 @@ const VISIBILITY_STOPS: ColorStop[] = [stop(0, '#3f3325'), stop(5000, '#7a6a55')
 
 const STORM_STOPS: ColorStop[] = [stop(100, '#9d6bdf'), stop(1500, '#6d28d9'), stop(3000, '#3b0a80')]
 
+/** The colours of the steps, as in the analysis of a place, each in the middle of its step. */
+const AIR_STOPS: ColorStop[] = [
+  stop(10, STATUS_COLORS.good),
+  stop(30, STATUS_COLORS.warning),
+  stop(50, STATUS_COLORS.serious),
+  stop(70, STATUS_COLORS.critical),
+  stop(90, STATUS_COLORS.severe),
+  stop(110, STATUS_COLORS.extreme),
+]
+
+const UV_STOPS: ColorStop[] = [
+  stop(1, STATUS_COLORS.good),
+  stop(3.5, STATUS_COLORS.warning),
+  stop(6, STATUS_COLORS.serious),
+  stop(8.5, STATUS_COLORS.critical),
+  stop(11, STATUS_COLORS.extreme),
+]
+
+const POLLEN_STOPS: ColorStop[] = [
+  stop(0.5, STATUS_COLORS.good),
+  stop(1.5, STATUS_COLORS.warning),
+  stop(2.5, STATUS_COLORS.serious),
+  stop(3.5, STATUS_COLORS.critical),
+]
+
 const LIGHTNING_STOPS: ColorStop[] = [stop(1, '#ffe14d'), stop(40, '#ffb300')]
 
 /** Ink, not colours: the wind stays readable on any temperature. */
 export const WIND_STOPS: ColorStop[] = [stop(0, '#76818f'), stop(20, '#465160'), stop(50, '#1f2733'), stop(90, '#05070a')]
 
 export const LAYERS: Record<LayerId, LayerDef> = {
+  vigilance: {
+    id: 'vigilance',
+    drawing: 'zones',
+    variable: null,
+    unit: '',
+    digits: 0,
+    domain: [3, 4],
+    ticks: [],
+    stops: [stop(3, VIGILANCE_COLORS[3]), stop(4, VIGILANCE_COLORS[4])],
+    defaultVisible: true,
+    defaultOpacity: 0.85,
+  },
   temperature: {
     id: 'temperature',
     drawing: 'fill',
@@ -306,6 +354,43 @@ export const LAYERS: Record<LayerId, LayerDef> = {
     defaultVisible: false,
     defaultOpacity: 0.8,
   },
+  'air-quality': {
+    id: 'air-quality',
+    drawing: 'hexagons',
+    variable: 'european_aqi',
+    unit: '',
+    digits: 0,
+    domain: [0, 120],
+    ticks: [0, 20, 40, 60, 80, 100],
+    stops: AIR_STOPS,
+    defaultVisible: false,
+    defaultOpacity: 0.9,
+  },
+  uv: {
+    id: 'uv',
+    drawing: 'suns',
+    variable: 'uv_index',
+    unit: '',
+    digits: 1,
+    domain: [0, 12],
+    ticks: [0, 2, 5, 7, 10],
+    stops: UV_STOPS,
+    defaultVisible: false,
+    defaultOpacity: 0.95,
+  },
+  pollen: {
+    id: 'pollen',
+    drawing: 'flowers',
+    variable: 'pollen_level',
+    unit: '',
+    digits: 0,
+    named: true,
+    domain: [0, 4],
+    ticks: [0.5, 1.5, 2.5, 3.5],
+    stops: POLLEN_STOPS,
+    defaultVisible: false,
+    defaultOpacity: 0.95,
+  },
 }
 
 /** Display order, top of the stack first. */
@@ -317,6 +402,10 @@ export const STACK_ORDER: LayerId[] = [
   'storm-risk',
   'pressure',
   'freezing-level',
+  'uv',
+  'pollen',
+  'air-quality',
+  'vigilance',
   'clouds-high',
   'clouds-mid',
   'clouds-low',
@@ -343,7 +432,9 @@ export function variableOf(id: LayerId, windHeight: WindHeight): GridVariable | 
 export const GLOBE_LAYER_IDS: LayerId[] = ['clouds-high', 'clouds-mid', 'clouds-low']
 
 /** Layers drawn as one image stretched over the map. */
-export const IMAGE_LAYER_IDS = STACK_ORDER.filter((id) => !['clouds', 'arrows', 'trails'].includes(LAYERS[id].drawing))
+export const IMAGE_LAYER_IDS = STACK_ORDER.filter(
+  (id) => !['clouds', 'arrows', 'trails', 'zones'].includes(LAYERS[id].drawing),
+)
 
 export function defaultLayers(): LayerState[] {
   return STACK_ORDER.map((id) => ({

@@ -63,7 +63,8 @@ export function MapControls({ onZoomIn, onZoomOut, extra }: MapControlsProps) {
 export function MapCredits() {
   const { credits } = useWorkspace()
   return (
-    <p className="absolute bottom-0 right-0 max-w-[70%] rounded-tl-md bg-surface/80 px-2 py-0.5 text-right text-2xs text-ink-2">
+    // Beside the legend: it can take several lines.
+    <p className="absolute bottom-0 right-0 rounded-tl-md bg-surface/80 px-2 py-0.5 text-right text-2xs text-ink-2 md:max-w-[calc(100%-15.5rem)]">
       {credits}
     </p>
   )

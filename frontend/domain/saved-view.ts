@@ -36,9 +36,15 @@ export interface SavedView extends ViewSettings {
   name: string
 }
 
-/** A view can be older than a layer: the missing ones are added, hidden, under the others. */
+/** A view can be older than a layer: each missing one is added just above the one that it usually covers. */
 export function completeStack(saved: LayerState[]): LayerState[] {
-  const known = saved.filter(({ id }) => id in LAYERS)
-  const missing = STACK_ORDER.filter((id) => !known.some((layer) => layer.id === id))
-  return [...known, ...missing.map((id) => ({ id, visible: false, opacity: LAYERS[id].defaultOpacity }))]
+  const stack = saved.filter(({ id }) => id in LAYERS)
+  for (const id of STACK_ORDER.toReversed()) {
+    if (stack.some((layer) => layer.id === id)) continue
+    const below = STACK_ORDER[STACK_ORDER.indexOf(id) + 1]
+    const place = stack.findIndex((layer) => layer.id === below)
+    const layer = { id, visible: LAYERS[id].defaultVisible, opacity: LAYERS[id].defaultOpacity }
+    stack.splice(place < 0 ? stack.length : place, 0, layer)
+  }
+  return stack
 }

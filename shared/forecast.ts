@@ -51,6 +51,8 @@ export const GRID_GROUPS = {
     `wind_speed_${level}hPa`,
     `wind_direction_${level}hPa`,
   ]),
+  /** From Copernicus CAMS, whatever the weather model. The level of pollen is ours: see `pollenLevel`. */
+  environment: ['european_aqi', 'uv_index', 'pollen_level'],
 } as const
 
 export type GridGroup = keyof typeof GRID_GROUPS
@@ -204,4 +206,6 @@ export interface Locality {
   name: string
   department?: string
   region?: string
+  /** ISO code, such as "FR". */
+  country?: string
 }

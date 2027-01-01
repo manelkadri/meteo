@@ -3,11 +3,14 @@
 import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { GripVertical } from 'lucide-react'
-import { useLocality } from '@/frontend/api/hooks'
+import { useAirForecast, useLocality } from '@/frontend/api/hooks'
 import { BASEMAPS } from '@/frontend/domain/basemaps'
-import { fieldAt, groupOf, meanOverGrid } from '@/frontend/domain/grid'
+import { fieldAt, groupOf, meanOverGrid, valuesOf } from '@/frontend/domain/grid'
 import { GLOBE_LAYER_IDS, LAYERS, WIND_HEIGHTS, isWind, variableOf, type LayerId } from '@/frontend/domain/layers'
 import { MODEL_SOURCES } from '@/frontend/domain/models'
+import { isSymbol, positionIn, symbolSize } from '@/frontend/domain/palette'
+import { FRANCE } from '@/frontend/domain/countries'
+import { coversHour } from '@/frontend/domain/vigilance'
 import { SceneSettings } from '@/frontend/features/immersive/scene-settings'
 import { useLanguage } from '@/frontend/language/language-context'
 import { Button } from '@/frontend/ui/button'
@@ -21,7 +24,9 @@ import { usePrefersReducedMotion } from '@/frontend/ui/use-media-query'
 import { usePlaceHours } from '@/frontend/workspace/use-place-hours'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
 import { AUTO_MODEL, MODEL_CHOICES } from '@/shared/forecast'
+import { pollenLevel } from '@/shared/pollen'
 import { ExaggerationSlider } from './exaggeration-slider'
+import { PresetPicker } from './preset-picker'
 
 const ROW_HEIGHT = 26
 
@@ -45,24 +50,44 @@ export function LayersPanel() {
   )
 }
 
+const NO_HOURS: string[] = []
+
 /**
- * Numbers beside the layers: those of the selected place, the same as in its analysis, or the mean of the zone
+ * Values beside the layers: those of the selected place, the same as in its analysis, or the mean of the zone
  * without a place. `source` says which.
  */
 function useLayerValues() {
-  const { point, pointForecast, forecast, timeline, layers } = useWorkspace()
-  const { text } = useLanguage()
+  const { point, pointForecast, forecast, timeline, layers, warnings } = useWorkspace()
+  const { text, formatLayerValue } = useLanguage()
   const locality = useLocality(point)
+  const air = useAirForecast(point).data
   const place = point && pointForecast.data
-  const { index } = usePlaceHours(place?.times ?? [], place?.timeZone ?? timeline.timeZone)
+  const { index } = usePlaceHours(place?.times ?? NO_HOURS, place?.timeZone ?? timeline.timeZone)
+  const { index: airIndex } = usePlaceHours(air?.times ?? NO_HOURS, air?.timeZone ?? timeline.timeZone)
+
+  function valueOf(id: LayerId): number | null | undefined {
+    const variable = variableOf(id, layers.windHeight)
+    if (!variable) return null
+    if (place) {
+      if (variable === 'pollen_level') return air && pollenLevel(air.hourly, airIndex)
+      if (variable === 'european_aqi' || variable === 'uv_index') return air?.hourly[variable]?.[airIndex]
+      return place.hourly[variable]?.[index]
+    }
+    const field = fieldAt(forecast.grids, variable, timeline.time)
+    return field && meanOverGrid(field)
+  }
+
   return {
     source: place ? (point.name ?? locality.data?.name ?? text.panel.chosenPlace) : text.panel.zoneMean,
-    valueOf(id: LayerId): number | null | undefined {
-      const variable = variableOf(id, layers.windHeight)
-      if (!variable) return null
-      if (place) return place.hourly[variable]?.[index]
-      const field = fieldAt(forecast.grids, variable, timeline.time)
-      return field && meanOverGrid(field)
+    writtenOf(id: LayerId): string | null {
+      if (id === 'vigilance') {
+        if (!place || !warnings.place) return null
+        const { current, knowledge } = warnings.place
+        if (current.length > 0) return text.alerts.levels[current[0].level]
+        return knowledge === 'known' ? text.alerts.noneShort : null
+      }
+      const value = valueOf(id)
+      return value == null ? null : formatLayerValue(id, value)
     },
   }
 }
@@ -70,7 +95,7 @@ function useLayerValues() {
 function LayerList() {
   const { layers, mode } = useWorkspace()
   const { text } = useLanguage()
-  const { source, valueOf } = useLayerValues()
+  const { source, writtenOf } = useLayerValues()
   const [dragged, setDragged] = useState<LayerId | null>(null)
 
   /** The list follows the pointer, not the handle: a row that changes place in the page loses the pointer. */
@@ -85,7 +110,7 @@ function LayerList() {
       <PanelSection title={text.panel.clouds} aside={source}>
         <ul className="-mx-1.5">
           {GLOBE_LAYER_IDS.map((id) => (
-            <LayerRow key={id} id={id} value={valueOf(id)} />
+            <LayerRow key={id} id={id} value={writtenOf(id)} />
           ))}
         </ul>
         <p className="mt-1.5 text-2xs text-ink-3">{text.panel.globeOnlyClouds}</p>
@@ -95,6 +120,7 @@ function LayerList() {
 
   return (
     <PanelSection title={text.panel.layers} info={text.panel.layersInfo} aside={source}>
+      <PresetPicker />
       <ul
         className={clsx('-mx-1.5', dragged && 'cursor-grabbing')}
         onPointerMove={drag}
@@ -104,7 +130,7 @@ function LayerList() {
           <LayerRow
             key={layer.id}
             id={layer.id}
-            value={valueOf(layer.id)}
+            value={writtenOf(layer.id)}
             handle={
               <button
                 type="button"
@@ -133,9 +159,9 @@ function LayerList() {
   )
 }
 
-function LayerRow({ id, value, handle }: { id: LayerId; value?: number | null; handle?: ReactNode }) {
+function LayerRow({ id, value, handle }: { id: LayerId; value: string | null; handle?: ReactNode }) {
   const { layers } = useWorkspace()
-  const { text, formatLayerValue } = useLanguage()
+  const { text } = useLanguage()
   const { name, summary } = text.layers[id]
   const visible = layers.items.some((layer) => layer.id === id && layer.visible)
   const selected = layers.selectedId === id
@@ -163,7 +189,7 @@ function LayerRow({ id, value, handle }: { id: LayerId; value?: number | null; h
       >
         <PaletteBar palette={LAYERS[id]} className="h-3 w-5 shrink-0" />
         <span className={clsx('min-w-0 flex-1 truncate', !visible && 'text-ink-2')}>{name}</span>
-        <span className="shrink-0 text-xs tabular-nums text-ink-2">{value != null && formatLayerValue(id, value)}</span>
+        <span className="shrink-0 text-xs tabular-nums text-ink-2">{value}</span>
       </button>
       <InfoTip title={name}>{summary}</InfoTip>
     </li>
@@ -236,17 +262,33 @@ function LayerSettings() {
 
 /** Why a layer that is checked shows nothing. */
 function MissingData({ id }: { id: LayerId }) {
-  const { layers, forecast, model, flashes } = useWorkspace()
-  const { text } = useLanguage()
-  const variable = variableOf(id, layers.windHeight)
-  let reason: string | null = null
-  if (variable) {
-    const grid = forecast.grids[groupOf(variable)]
-    if (grid && !grid.values[variable]) reason = text.panel.notGiven(text.models[model].name)
-  } else if (flashes.state === 'none') {
-    reason = text.panel.noLightning(text.layers['storm-risk'].name)
-  }
+  const reason = useMissingData(id)
   return reason && <p className="mb-2.5 text-xs text-warning">{reason}</p>
+}
+
+function useMissingData(id: LayerId): string | null {
+  const { layers, forecast, timeline, model, flashes, warnings, alertLevels } = useWorkspace()
+  const { text } = useLanguage()
+  const words = text.panel
+  if (id === 'vigilance') {
+    const { vigilance, country, knowledge } = warnings
+    if (alertLevels.length > 0 || knowledge === 'loading') return null
+    if (knowledge === 'failed') return text.failures.warnings
+    const late = country?.code === FRANCE && vigilance && !coversHour(vigilance, timeline.instant)
+    return late ? words.noBulletin : words.noZone
+  }
+  const variable = variableOf(id, layers.windHeight)
+  if (!variable) return flashes.state === 'none' ? words.noLightning(text.layers['storm-risk'].name) : null
+
+  const shown = fieldAt(forecast.grids, variable, timeline.time)
+  if (!shown) return null
+  if (!shown.field) return words.notGiven(text.models[model].name)
+  const values = valuesOf(shown)
+  // Beyond the last hour of a weather model, the map says so itself.
+  if (values.length === 0) return groupOf(variable) === 'environment' ? words.noAir : null
+  const { drawing, domain } = LAYERS[id]
+  const empty = isSymbol(drawing) && values.every((value) => symbolSize(drawing, positionIn(domain, value)) === 0)
+  return empty ? words.nothingHere : null
 }
 
 /** Model of the map and of the analysis of a place. */

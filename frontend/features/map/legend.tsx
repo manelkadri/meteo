@@ -1,13 +1,14 @@
 'use client'
 
+import { VIGILANCE_COLORS } from '@/frontend/domain/chart-colors'
 import { LAYERS, isWind, type LayerId } from '@/frontend/domain/layers'
 import { useLanguage } from '@/frontend/language/language-context'
-import { PaletteScale } from '@/frontend/ui/palette-scale'
+import { PaletteScale, ZoneSample } from '@/frontend/ui/palette-scale'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
 
 /** Colour scales of the visible layers. */
 export function Legend() {
-  const { layers, observed, flashes } = useWorkspace()
+  const { layers, observed, flashes, alertLevels } = useWorkspace()
   const { text, layerUnit } = useLanguage()
   const visible = layers.items.filter((layer) => layer.visible).map((layer) => layer.id)
   const clouds = visible.filter((id) => LAYERS[id].drawing === 'clouds')
@@ -17,6 +18,7 @@ export function Legend() {
     if (isWind(id)) return id === winds[0]
     if (clouds.includes(id)) return id === clouds[0] && !observed.data
     if (id === 'lightning') return flashes.data !== null
+    if (id === 'vigilance') return alertLevels.length > 0
     // The value is written on each line.
     return LAYERS[id].drawing !== 'isolines'
   })
@@ -40,7 +42,18 @@ export function Legend() {
               <span className="font-medium">{nameOf(id)}</span>
               <span className="text-ink-3">{layerUnit(id)}</span>
             </p>
-            <PaletteScale palette={LAYERS[id]} className="mt-1" />
+            {id === 'vigilance' ? (
+              <p className="mt-1 flex gap-4 text-2xs text-ink-2">
+                {alertLevels.map((level) => (
+                  <span key={level} className="flex items-center gap-1.5">
+                    <ZoneSample color={VIGILANCE_COLORS[level]} className="h-3 w-5" />
+                    {text.alerts.levels[level]}
+                  </span>
+                ))}
+              </p>
+            ) : (
+              <PaletteScale palette={LAYERS[id]} className="mt-1" />
+            )}
           </li>
         ))}
       </ul>

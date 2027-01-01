@@ -1,3 +1,5 @@
+import { APP_NAME } from '@/shared/app'
+
 /**
  * Every word of the interface, in French. The other languages follow the shape of this one: a text that is missing
  * there does not compile. Values arrive already written by `createFormats`.
@@ -15,6 +17,7 @@ export const fr = {
     duration: (hours: number, minutes: string) => `${hours} h ${minutes}`,
     today: 'Aujourd’hui',
     tomorrow: 'Demain',
+    steps: ['Aucun', 'Faible', 'Modéré', 'Élevé', 'Très élevé'],
   },
 
   retry: 'Réessayer',
@@ -94,6 +97,7 @@ export const fr = {
     models: 'Interrogation des quatre modèles',
     air: 'Chargement de la qualité de l’air',
     rivers: 'Chargement du débit des rivières',
+    warnings: 'Chargement de la vigilance',
     altitudes: (length: string) => `Lecture des altitudes sur ${length}`,
   },
 
@@ -114,10 +118,21 @@ export const fr = {
     legend: 'Légende',
     windAt: (height: string) => `Vent à ${height}`,
     clouds: 'Nuages',
-    credits: (source: string, satelliteYear: number | null) =>
-      `Données Open-Meteo, ${source} (CC BY 4.0)${
-        satelliteYear ? `, données Meteosat EUMETSAT modifiées ${satelliteYear} (CC BY 4.0)` : ''
-      }, © IGN, © OpenStreetMap, © Mapterhorn`,
+    credits: ({ source, satelliteYear, air, warnings }: {
+      source: string
+      satelliteYear: number | null
+      air: boolean
+      warnings: { france: boolean; world: boolean }
+    }) =>
+      [
+        `Données Open-Meteo, ${source}${air ? ', Copernicus CAMS' : ''} (CC BY 4.0)`,
+        satelliteYear && `données Meteosat EUMETSAT modifiées ${satelliteYear} (CC BY 4.0)`,
+        warnings.france && 'vigilance Météo-France (Licence Ouverte)',
+        warnings.world && 'alertes des services météo nationaux via l’OMM',
+        '© IGN, © OpenStreetMap, © Mapterhorn',
+      ]
+        .filter(Boolean)
+        .join(', '),
   },
 
   origins: {
@@ -146,6 +161,62 @@ export const fr = {
     models: 'Comparaison indisponible',
     air: 'Qualité de l’air indisponible',
     rivers: 'Débit des rivières indisponible',
+    warnings: 'Vigilance indisponible',
+  },
+
+  /** Official warnings: Météo-France in France, the other weather services elsewhere. */
+  alerts: {
+    title: 'Vigilance',
+    heading: (country: string) => `Vigilance : ${country}`,
+    button: (count: number) => (count > 0 ? `Vigilance météo, alertes en cours : ${count}` : 'Vigilance météo'),
+    close: 'Fermer',
+    levels: { 2: 'Jaune', 3: 'Orange', 4: 'Rouge' },
+    hazards: {
+      wind: 'vent violent',
+      rain: 'pluie et inondation',
+      storm: 'orages',
+      flood: 'crues',
+      snow: 'neige et verglas',
+      heat: 'canicule',
+      cold: 'grand froid',
+      avalanche: 'avalanches',
+      waves: 'vagues et submersion',
+      cyclone: 'cyclone',
+      tornado: 'tornades',
+      tsunami: 'tsunami',
+      landslide: 'glissement de terrain',
+      fire: 'risque de feu',
+      dust: 'tempête de sable ou de poussière',
+      fog: 'brouillard',
+      air: 'air pollué',
+      other: 'autre danger',
+    },
+    line: (level: string, hazards: string) => `Vigilance ${level.toLowerCase()} : ${hazards}`,
+    later: (hazard: string, start: string) => `${hazard} dès ${start}`,
+    until: (end: string) => `jusqu’au ${end}`,
+    between: (start: string, end: string) => `du ${start} au ${end}`,
+    since: (start: string) => `depuis le ${start}, fin non précisée`,
+    departments: (count: number) => `${count} départements`,
+    zones: (count: number, more: boolean) => `${more ? 'Plus de ' : ''}${count} zones`,
+    yellow: (count: number) => `En jaune seulement : ${count} département${count > 1 ? 's' : ''}.`,
+    none: 'Aucune alerte orange ou rouge, en cours ou à venir.',
+    noneShort: 'Aucune',
+    place: (department: string) => `Département : ${department}`,
+    nonePlace: (place: string) => `${place} : aucune vigilance, en cours ou à venir.`,
+    vague: 'Ce pays a aussi des alertes sans contour précis : elles sont dans la cloche, en haut.',
+    overseas: 'Le bulletin de Météo-France utilisé ici ne couvre pas l’outre-mer. Voyez le site officiel.',
+    unshared: (country: string) =>
+      `${country} : ce pays ne partage pas ses alertes avec l’Organisation météorologique mondiale. Impossible de savoir s’il y en a : voyez son service météo.`,
+    atSea: 'La carte est centrée sur la mer. Amenez-la sur un pays pour voir ses alertes.',
+    noneAtSea: 'Aucune vigilance connue ici. Les alertes pour la haute mer ne sont pas reprises.',
+    elsewhere: (count: number) => `Ailleurs dans le monde : ${count} pays`,
+    unknown: 'Impossible de savoir s’il y a des alertes en ce moment.',
+    issued: (time: string, end: string) => `France métropolitaine, bulletin du ${time}, valable jusqu’au ${end}.`,
+    relayed: (service: string, time: string, zone: string) =>
+      `Alertes de : ${service}. Reçues par l’Organisation météorologique mondiale, lues à ${time} (${zone}).`,
+    anyService: 'service météo national',
+    officialMap: 'Carte et conseils officiels',
+    officialSite: 'Site officiel',
   },
 
   status: {
@@ -170,9 +241,15 @@ export const fr = {
   },
 
   layers: {
+    vigilance: {
+      name: 'Vigilance',
+      summary:
+        'Zones que les services météo officiels mettent en orange ou en rouge : Météo-France en France, et ceux de plus de cent autres pays. Une alerte du soir se voit dès le matin, et disparaît une fois finie. La cloche en haut dit pourquoi.',
+    },
     temperature: {
       name: 'Température',
-      summary: 'Température de l’air à 2 m du sol. Entre deux points de la prévision, la couleur est une estimation.',
+      summary:
+        'Température de l’air à 2 m du sol. Passez la souris sur la carte pour la lire en chiffres : c’est une estimation entre deux points de la prévision. Cliquez pour avoir celle du lieu.',
     },
     wind: {
       name: 'Vent',
@@ -242,6 +319,60 @@ export const fr = {
       summary:
         'Part de vapeur d’eau dans l’air à 2 m. Les points grossissent avec elle. Proche de 100 %, rosée et brouillard sont possibles.',
     },
+    'air-quality': {
+      name: 'Qualité de l’air',
+      summary:
+        'Indice européen, de 0 (air pur, en vert) à plus de 100 (violet). Il suit le polluant le plus gênant de l’heure. Au-delà de 60, l’air est mauvais. Prévu cinq jours à l’avance.',
+    },
+    uv: {
+      name: 'Indice UV',
+      summary:
+        'Force du soleil sur la peau, de 0 à plus de 10. Protégez-vous à partir de 3. Rien la nuit, et presque rien en hiver. Prévu cinq jours à l’avance.',
+    },
+    pollen: {
+      name: 'Pollens',
+      summary:
+        'Le plus gênant de six pollens : aulne, bouleau, graminées, armoise, olivier, ambroisie. Presque rien en hiver. En Europe seulement, prévu quatre jours à l’avance. Le détail est dans l’analyse d’un lieu.',
+    },
+  },
+
+  /** Sets of layers shown in one click. */
+  presets: {
+    label: 'Suggestions',
+    custom: 'Votre choix',
+    list: {
+      essential: {
+        name: 'L’essentiel',
+        summary: 'Le temps qu’il fait d’un coup d’œil : chaud ou froid, d’où vient le vent, et s’il y a des nuages.',
+      },
+      storm: {
+        name: 'Tempête',
+        summary:
+          'Où le vent souffle le plus fort et où il pleut. Les lignes de pression se serrent autour de la tempête : c’est là que le vent est le plus violent.',
+      },
+      thunder: {
+        name: 'Orages',
+        summary:
+          'Les éclairs déjà vus par satellite, et les endroits où un orage peut se former dans les heures à venir.',
+      },
+      rain: {
+        name: 'Pluie et nuages',
+        summary: 'Où il pleut, et les nuages à chaque hauteur. Utile pour savoir quand sortir ou quand le ciel se dégage.',
+      },
+      mountain: {
+        name: 'Montagne et neige',
+        summary: 'Neige qui tombe, altitude à partir de laquelle il gèle, rafales et température. À voir avant une sortie.',
+      },
+      road: {
+        name: 'Sur la route',
+        summary:
+          'Brouillard, pluie, neige et température. Près de 0 °C, la route peut geler : vérifiez aussi l’état du trafic.',
+      },
+      health: {
+        name: 'Air et santé',
+        summary: 'Qualité de l’air, force du soleil et pollens. Pour le sport dehors, les enfants et les allergies.',
+      },
+    },
   },
 
   windHeights: {
@@ -274,7 +405,7 @@ export const fr = {
     label: 'Couches et réglages',
     layers: 'Couches',
     layersInfo:
-      'Cochez une couche pour la voir sur la carte. Les chiffres sont ceux du lieu choisi, ou la moyenne de la zone affichée. Une couche cache celles qui sont plus bas : glissez sa poignée pour changer l’ordre.',
+      'Cochez une couche pour la voir sur la carte. Les chiffres sont ceux du lieu choisi, ou la moyenne de la zone affichée. Une couche cache celles qui sont plus bas : glissez sa poignée pour changer l’ordre. Les suggestions en cochent plusieurs d’un coup.',
     clouds: 'Nuages',
     globeOnlyClouds: 'Le globe ne dessine que les nuages. Les autres couches se voient en 2D et en relief.',
     chosenPlace: 'Point choisi',
@@ -292,6 +423,11 @@ export const fr = {
     notGiven: (model: string) => `Le modèle ${model} ne donne pas cette information. Choisissez-en un autre.`,
     noLightning: (stormRisk: string) =>
       `Le satellite ne voit pas les heures à venir, ni l’Amérique et l’Asie. Pour la suite, cochez « ${stormRisk} ».`,
+    nothingHere: 'Rien à dessiner à cette heure dans la zone affichée.',
+    noAir:
+      'Pas de valeur ici à cette heure. La qualité de l’air et l’UV sont prévus cinq jours à l’avance, les pollens quatre, en Europe seulement.',
+    noBulletin: 'Le bulletin va d’aujourd’hui à demain soir : il ne dit rien de cette heure.',
+    noZone: 'Aucune zone en orange ou en rouge ici pour cette heure. La cloche dit si le pays partage ses alertes.',
     model: 'Modèle de prévision',
     modelInfo:
       'Un modèle est un programme qui calcule le temps à venir. Chaque service météo a le sien, plus ou moins précis, et qui va plus ou moins loin. Automatique prend le meilleur de chaque lieu.',
@@ -415,7 +551,7 @@ export const fr = {
     imagePoints: (distance: string, count: number, spacing: string) => `${distance}, ${count} points tous les ${spacing}`,
     imageSlopes: (ascent: string, descent: string, mean: string, steepest: string, at: string) =>
       `Dénivelé positif ${ascent}, négatif ${descent}. Pente moyenne ${mean}, la plus forte ${steepest} à ${at}.`,
-    imageCredits: 'Altitudes © Mapterhorn, sans exagération. MétéoGIS.',
+    imageCredits: `Altitudes © Mapterhorn, sans exagération. ${APP_NAME}.`,
   },
 
   analysis: {
@@ -556,7 +692,7 @@ export const fr = {
       } Nuages ${clouds} et vent ${wind} en moyenne.`,
     lowest: (temperature: string, time: string) => `Minimum ${temperature} vers ${time}.`,
     disclaimer:
-      'Note indicative. Elle ne connaît ni le terrain, ni votre matériel, ni les alertes officielles. Consultez la vigilance de Météo-France avant de partir.',
+      'Note indicative. Elle ne connaît ni le terrain, ni votre matériel, ni les alertes officielles. Regardez la cloche de vigilance avant de partir.',
   },
 
   vertical: {
@@ -677,9 +813,6 @@ export const fr = {
     riversChart: 'Débit prévu sur sept jours',
     riverDay: (day: string, value: string, highest: string) => `${day} : ${value} (scénario haut ${highest})`,
     riversNote: 'Modèle GloFAS, maille de 5 km. Pour une alerte de crue, consultez Vigicrues.',
-    warnings: 'Vigilance météo',
-    warningsNote: 'Non disponible : la vigilance de Météo-France demande une clé d’accès qui n’est pas configurée.',
-    warningsLink: 'Voir la carte officielle',
   },
 
   help: {
@@ -687,6 +820,15 @@ export const fr = {
     title: 'Sources, méthodes et limites',
     close: 'Fermer l’aide',
     topics: [
+      {
+        title: 'Vigilance officielle',
+        paragraphs: [
+          'La cloche montre les alertes orange et rouge du pays au centre de la carte, puis celles des autres pays. Le chiffre est le nombre d’alertes du pays. La liste s’ouvre toute seule une fois par jour, et de nouveau quand une alerte nouvelle ou plus grave arrive. L’application vérifie toutes les cinq minutes, tant qu’elle est ouverte.',
+          'En France métropolitaine, elles viennent de Météo-France, par département. Ailleurs, elles viennent des services météo nationaux, réunis par l’Organisation météorologique mondiale. Certains pays n’y participent pas : la cloche le dit, et ne dit jamais « aucune alerte » sans le savoir. L’outre-mer et la haute mer ne sont pas couverts.',
+          'La couche Vigilance donne à chaque zone sa couleur du jour choisi, comme la carte officielle française : une alerte du soir se voit dès le matin. Elle disparaît une fois finie. Le jaune n’est pas dessiné : il est dans l’onglet Environnement d’un lieu. Hors de France, orange veut dire danger sévère et rouge danger extrême, et les contours sont simplifiés.',
+          'En cas de danger, suivez le site officiel et les consignes des autorités : ils font foi.',
+        ],
+      },
       {
         title: 'Prévisions affichées sur la carte',
         paragraphs: [
@@ -699,6 +841,8 @@ export const fr = {
         title: 'Couches',
         paragraphs: [
           'Le (i) à côté de chaque couche dit ce qu’elle montre et comment la lire. Le même signe se trouve partout où un mot demande une explication.',
+          'Les suggestions, au-dessus de la liste, cochent trois à cinq couches qui vont bien ensemble. Vous pouvez ensuite en ajouter ou en retirer.',
+          'Avec une souris, une bulle suit le pointeur et donne la valeur des couches visibles. Le signe ≈ rappelle que la température y est une estimation entre deux points de la prévision, qui ne connaît pas le relief exact. Un clic donne la prévision du lieu.',
           'Le vent se lit à 10 m du sol ou en altitude, de 750 à 9000 m. Ces hauteurs sont arrondies : ce sont des niveaux de pression, qui montent et descendent un peu avec le temps qu’il fait.',
         ],
       },
@@ -714,7 +858,7 @@ export const fr = {
         title: 'Éclairs et risque d’orage',
         paragraphs: [
           'Les éclairs sont observés par Meteosat, jusqu’à maintenant, à 5 km près. Le satellite en manque quelques-uns, surtout les plus faibles. Il n’existe rien de tel pour les heures à venir.',
-          'Le risque d’orage est une prévision : l’énergie disponible dans l’air. Aucune des deux couches n’est une alerte. En montagne ou en mer, suivez la vigilance officielle.',
+          'Le risque d’orage est une prévision : l’énergie disponible dans l’air. Aucune des deux couches n’est une alerte. Les alertes officielles sont dans la cloche, en haut.',
         ],
       },
       {
@@ -740,7 +884,7 @@ export const fr = {
       {
         title: 'Environnement',
         paragraphs: [
-          'Qualité de l’air, UV et pollens viennent de Copernicus CAMS, le débit des rivières de GloFAS. Les seuils de couleur sont indicatifs : ils ne remplacent ni un avis médical, ni une vigilance officielle. Une valeur absente est affichée comme absente, jamais remplacée par zéro.',
+          'Qualité de l’air, UV et pollens viennent de Copernicus CAMS, sur la carte comme dans l’analyse d’un lieu. Le débit des rivières vient de GloFAS. Les seuils de couleur sont indicatifs : ils ne remplacent ni un avis médical, ni une vigilance officielle. Une valeur absente est affichée comme absente, jamais remplacée par zéro.',
         ],
       },
       {
@@ -761,7 +905,7 @@ export const fr = {
       {
         title: 'Attributions',
         paragraphs: [
-          'Données Open-Meteo, Météo-France, DWD, ECMWF et NOAA (CC BY 4.0). Nuages observés et éclairs : données Meteosat EUMETSAT modifiées (CC BY 4.0). Fonds de carte © IGN Géoplateforme et © contributeurs OpenStreetMap. Relief © Mapterhorn. Image de la lune : NASA.',
+          'Données Open-Meteo, Météo-France, DWD, ECMWF, NOAA et Copernicus (CC BY 4.0). Nuages observés et éclairs : données Meteosat EUMETSAT modifiées (CC BY 4.0). Vigilance Météo-France et contours des départements IGN (Licence Ouverte). Alertes des autres pays : services météo nationaux, via le Severe Weather Information Centre de l’OMM. Contours des pays : Natural Earth. Fonds de carte © IGN Géoplateforme et © contributeurs OpenStreetMap. Relief © Mapterhorn. Image de la lune : NASA.',
         ],
       },
     ],

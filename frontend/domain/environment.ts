@@ -1,4 +1,5 @@
 import type { AirVariable } from '@/shared/forecast'
+import type { Thresholds } from '@/shared/pollen'
 import { STATUS_COLORS } from './chart-colors'
 
 /** Position of a value on a scale. The words of each step are in the texts of the language, in the same order. */
@@ -25,9 +26,6 @@ export const airLevel = (value: Value) =>
 
 export const uvLevel = (value: Value) => levelOf(value, [2, 5, 7, 10], [...LEVEL_COLORS, STATUS_COLORS.extreme])
 
-/** Three limits between four steps: low, moderate, high, very high. */
-type Thresholds = readonly [number, number, number]
-
 export const bandLevel = (value: Value, thresholds: Thresholds) => levelOf(value, thresholds, LEVEL_COLORS)
 
 /** Indicative thresholds (WHO and EU), in µg/m³. */
@@ -38,16 +36,6 @@ export const POLLUTANTS = [
   { key: 'ozone', thresholds: [60, 100, 140] },
   { key: 'sulphur_dioxide', thresholds: [20, 50, 100] },
   { key: 'carbon_monoxide', thresholds: [1000, 4000, 10000] },
-] as const satisfies { key: AirVariable; thresholds: Thresholds }[]
-
-/** Indicative thresholds, in grains/m³. */
-export const POLLENS = [
-  { key: 'grass_pollen', thresholds: [3, 15, 50] },
-  { key: 'birch_pollen', thresholds: [10, 30, 80] },
-  { key: 'alder_pollen', thresholds: [10, 30, 80] },
-  { key: 'mugwort_pollen', thresholds: [3, 15, 50] },
-  { key: 'olive_pollen', thresholds: [10, 30, 80] },
-  { key: 'ragweed_pollen', thresholds: [2, 10, 30] },
 ] as const satisfies { key: AirVariable; thresholds: Thresholds }[]
 
 /** CAMS Europe pollen domain (Open-Meteo Air Quality). */

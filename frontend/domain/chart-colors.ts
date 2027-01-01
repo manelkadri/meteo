@@ -16,6 +16,9 @@ export const CHART_INK = {
   selection: '#0071e3',
 } as const
 
+/** Yellow, orange and red of the official warnings. */
+export const VIGILANCE_COLORS = { 2: '#f2c500', 3: '#f08000', 4: '#d3001c' } as const
+
 /** Always shown next to a written level, never alone. */
 export const STATUS_COLORS = {
   good: '#0aac23',

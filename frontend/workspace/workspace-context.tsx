@@ -11,13 +11,17 @@ import { DEFAULT_IMMERSION, EXAGGERATION_DEFAULT, type ImmersionSettings } from 
 import { MODEL_SOURCES } from '@/frontend/domain/models'
 import { completeStack, type SelectedPoint, type ViewMode, type ViewSettings } from '@/frontend/domain/saved-view'
 import { clockLabel, timeZoneCity } from '@/frontend/domain/time'
+import { FRANCE, viewOf, type Country } from '@/frontend/domain/countries'
+import { zonesWithin } from '@/frontend/domain/vigilance'
 import { useLanguage } from '@/frontend/language/language-context'
+import { APP_NAME } from '@/shared/app'
 import { AUTO_MODEL, type ModelChoice } from '@/shared/forecast'
-import { DEFAULT_TIME_ZONE } from '@/shared/grid'
+import { DEFAULT_TIME_ZONE, type BBox } from '@/shared/grid'
 import { useForecastGrid } from './use-forecast-grid'
 import { useLayers } from './use-layers'
 import { useObservedFlashes, useObservedSky } from './use-observed'
 import { useTimeline } from './use-timeline'
+import { useWarnings } from './use-warnings'
 
 export type AnalysisTab = 'hourly' | 'night' | 'vertical' | 'models' | 'environment'
 
@@ -79,6 +83,7 @@ function useWorkspaceState() {
   const temperature = fieldAt(grids, 'temperature_2m', timeline.time)
   const wind = useMemo(() => windAt(grids, windHeight), [grids, windHeight])
 
+  const warnings = useWarnings(timeline, view?.center ?? FRANCE_CENTER, point)
   const observed = useObservedSky(grid, timeline, cloudsShown)
   const flashes = useObservedFlashes(grid, timeline, flashesShown)
   const { setBusy } = timeline
@@ -97,9 +102,20 @@ function useWorkspaceState() {
     if (flashes.state === 'loading') return text.loading.lightning
     return null
   }
+  const alertsShown = shown.some(({ id }) => id === 'vigilance')
+  const zonesOnScreen = view && alertsShown ? zonesWithin(warnings.zones, view.bounds).map(({ properties }) => properties) : []
+  const alertLevels = [...new Set(zonesOnScreen.map(({ level }) => level))].toSorted()
   /** Attribution required by the licences of the data and of the maps, on screen and in exported images. */
   const seenAt = observed.data?.instant ?? flashes.data?.instant
-  const credits = text.map.credits(MODEL_SOURCES[model], seenAt ? new Date(seenAt).getUTCFullYear() : null)
+  const credits = text.map.credits({
+    source: MODEL_SOURCES[model],
+    satelliteYear: seenAt ? new Date(seenAt).getUTCFullYear() : null,
+    air: groups.includes('environment'),
+    warnings: {
+      france: zonesOnScreen.some(({ country }) => country === FRANCE),
+      world: zonesOnScreen.some(({ country }) => country !== FRANCE),
+    },
+  })
 
   const reportView = useCallback(
     (next: MapView) => {
@@ -155,9 +171,9 @@ function useWorkspaceState() {
     const { time } = timeline
     const caption = time
       ? `${dayLongLabel(time)}, ${clockLabel(time)} (${text.timeOf(timeZoneCity(timeline.timeZone))})`
-      : 'MétéoGIS'
+      : APP_NAME
     try {
-      const name = `meteogis-${time?.replace(/[:T]/g, '-') ?? 'carte'}.png`
+      const name = `${APP_NAME.toLowerCase()}-${time?.replace(/[:T]/g, '-') ?? 'carte'}.png`
       await downloadMapImage(canvases, caption, credits, name)
       setNotice(text.notices.exported)
     } catch (error) {
@@ -241,6 +257,9 @@ function useWorkspaceState() {
     reportView,
     flight,
     goHome: () => setFlight({ to: 'france' }),
+    /** Shows a country, or its `part` when it is too large to be seen whole. */
+    showCountry: (country: Country, part: BBox | undefined) =>
+      setFlight(country.code === FRANCE ? { to: 'france' } : { to: 'place', ...viewOf(country, part) }),
     captureView,
     openView,
 
@@ -256,6 +275,10 @@ function useWorkspaceState() {
     /** Clouds and lightning seen by the satellite at the selected hour, when it has already come. */
     observed,
     flashes,
+    /** Official warnings of the world, for the bell, the map and the analysis of a place. */
+    warnings,
+    /** Colours of the zones on screen. */
+    alertLevels,
     credits,
     astronomy,
     /** Place used for the sun and the moon: the selected point, or the centre of the view. */

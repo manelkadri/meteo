@@ -4,7 +4,9 @@ import { useSyncExternalStore } from 'react'
 import type { SavedView, ViewSettings } from '@/frontend/domain/saved-view'
 
 /** Views stay in the browser: there is no account, and nothing is sent to the server. */
-const KEY = 'meteogis.vues'
+const KEY = 'embellie.vues'
+/** Name of the list before the application changed its own. */
+const FORMER_KEY = 'meteogis.vues'
 const MAX_VIEWS = 30
 const NONE: SavedView[] = []
 
@@ -13,7 +15,7 @@ const listeners = new Set<() => void>()
 
 function read(): SavedView[] {
   try {
-    const stored: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]')
+    const stored: unknown = JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem(FORMER_KEY) ?? '[]')
     return Array.isArray(stored) ? (stored as SavedView[]) : NONE
   } catch (error) {
     console.warn('Vues enregistrées', error)

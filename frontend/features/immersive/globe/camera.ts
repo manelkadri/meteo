@@ -1,5 +1,5 @@
 import type { PerspectiveFrustum } from 'cesium'
-import type { MapView } from '@/frontend/domain/grid'
+import { MIN_ZOOM, type MapView } from '@/frontend/domain/grid'
 import type { LngLat } from '@/frontend/domain/topographic-profile'
 import type { Globe } from './create-globe'
 import { pickGround, type GroundPlace } from './ground'
@@ -7,8 +7,6 @@ import { pickGround, type GroundPlace } from './ground'
 const EQUATOR_METERS = 40_075_016.7
 /** Zoom levels of MapLibre refer to tiles of 512 px. */
 const TILE_PX = 512
-/** The map does not zoom out further, and the weather grid stays regional. */
-const MIN_ZOOM = 4.2
 const MAX_ZOOM = 12
 const WHOLE_EARTH_METERS = 19_000_000
 

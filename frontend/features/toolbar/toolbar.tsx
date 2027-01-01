@@ -3,12 +3,14 @@
 import type { ReactNode } from 'react'
 import { Download, Globe, Map, Mountain, PanelLeft, PanelRight } from 'lucide-react'
 import type { ViewMode } from '@/frontend/domain/saved-view'
+import { AlertsMenu } from '@/frontend/features/alerts/alerts-menu'
 import { HelpDialog } from '@/frontend/features/help/help-dialog'
 import { SearchField } from '@/frontend/features/search/search-field'
 import { useLanguage } from '@/frontend/language/language-context'
 import { Button, IconButton } from '@/frontend/ui/button'
 import { Segmented } from '@/frontend/ui/segmented'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
+import { APP_NAME } from '@/shared/app'
 import { LanguageMenu } from './language-menu'
 import { ViewsMenu } from './views-menu'
 
@@ -30,7 +32,7 @@ export function Toolbar({ sidebarOpen, onToggleSidebar }: ToolbarProps) {
   const words = text.toolbar
   return (
     // On a phone, the search has a line of its own.
-    <header className="flex min-h-12 shrink-0 items-center gap-2 border-b border-line bg-window px-2 max-sm:flex-wrap max-sm:gap-x-1 max-sm:py-2">
+    <header className="flex min-h-12 shrink-0 items-center gap-2 border-b border-line bg-window px-2 max-sm:flex-wrap max-sm:gap-x-0 max-sm:px-1.5 max-sm:py-2">
       <IconButton
         label={sidebarOpen ? words.hideLayers : words.showLayers}
         icon={<PanelLeft />}
@@ -39,7 +41,7 @@ export function Toolbar({ sidebarOpen, onToggleSidebar }: ToolbarProps) {
       <h1 className="mr-3 flex items-center gap-1.5 text-sm font-semibold max-md:sr-only">
         {/* eslint-disable-next-line @next/next/no-img-element -- local SVG */}
         <img src="/icon.svg" alt="" className="size-4" />
-        MétéoGIS
+        {APP_NAME}
       </h1>
       <Segmented
         label={words.view}
@@ -58,6 +60,7 @@ export function Toolbar({ sidebarOpen, onToggleSidebar }: ToolbarProps) {
       </Button>
       <LanguageMenu />
       <HelpDialog />
+      <AlertsMenu />
       <IconButton
         label={analysisOpen ? words.hideAnalysis : words.showAnalysis}
         icon={<PanelRight />}

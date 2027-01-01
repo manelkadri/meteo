@@ -17,7 +17,8 @@ interface RawCommune {
 async function findCommune(lat: number, lng: number): Promise<Locality | null> {
   const query = new URLSearchParams({ lat: lat.toFixed(5), lon: lng.toFixed(5), fields: 'nom,departement,region' })
   const [commune] = await fetchJson<RawCommune[]>(`https://geo.api.gouv.fr/communes?${query}`, { timeoutMs: 8_000 })
-  return commune ? { name: commune.nom, department: commune.departement?.nom, region: commune.region?.nom } : null
+  if (!commune) return null
+  return { name: commune.nom, department: commune.departement?.nom, region: commune.region?.nom, country: 'FR' }
 }
 
 async function findAbroad(lat: number, lng: number, language: LanguageId): Promise<Locality | null> {
@@ -37,7 +38,12 @@ async function findAbroad(lat: number, lng: number, language: LanguageId): Promi
   const address = raw.address ?? {}
   const name = address.city ?? address.town ?? address.village ?? address.municipality ?? address.county ?? raw.name
   if (!name) return null
-  return { name, department: address.county ?? address.state, region: address.country }
+  return {
+    name,
+    department: address.county ?? address.state,
+    region: address.country,
+    country: address.country_code?.toUpperCase(),
+  }
 }
 
 /** Name of the place under a point: French API first, OpenStreetMap elsewhere. Null at sea. */

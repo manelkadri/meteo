@@ -3,8 +3,8 @@
 import { useEffect, useEffectEvent, useState, type RefObject } from 'react'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import type { BasemapId } from '@/frontend/domain/basemaps'
-import { FRANCE_BOUNDS, type MapView } from '@/frontend/domain/grid'
-import { setCursor } from '@/frontend/workspace/cursor-store'
+import { FRANCE_BOUNDS, MIN_ZOOM, type MapView } from '@/frontend/domain/grid'
+import { dropCursorPixel, setCursor } from '@/frontend/workspace/cursor-store'
 import { createMapStyle } from './map-style'
 import { seenArea } from './seen-area'
 import { WeatherLayers } from './weather-layers'
@@ -60,7 +60,7 @@ export function useMap({ container, basemap, initialView, onClick, onView, onRes
       ...(initialView
         ? { center: initialView.center, zoom: initialView.zoom }
         : { bounds: FRANCE_BOUNDS, fitBoundsOptions: FIT_FRANCE }),
-      minZoom: 4.2,
+      minZoom: MIN_ZOOM,
       maxZoom: 14,
       maxPitch: 72,
       attributionControl: false,
@@ -97,7 +97,14 @@ export function useMap({ container, basemap, initialView, onClick, onView, onRes
         })
         current.on('moveend', () => reportView(current))
         current.on('click', ({ lngLat, point }) => reportClick({ lng: lngLat.lng, lat: lngLat.lat }, point))
-        current.on('mousemove', (event) => setCursor({ lng: event.lngLat.lng, lat: event.lngLat.lat }))
+        current.on('mousemove', ({ lngLat: { lng, lat }, point: { x, y } }) =>
+          setCursor({ lng, lat, pixel: { x, y, right: element.clientWidth - x, bottom: element.clientHeight - y } }),
+        )
+        current.on('movestart', ({ originalEvent }) => {
+          // Without a gesture, the map flies away under the pointer. The wheel zooms around it.
+          if (!originalEvent) setCursor(null)
+          else if (originalEvent.type !== 'wheel') dropCursorPixel()
+        })
         current.on('mouseout', () => setCursor(null))
         current.on('webglcontextlost', () => {
           setLoaded(null)

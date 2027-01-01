@@ -15,6 +15,8 @@ export interface ValueWords {
   duration: (hours: number, minutes: string) => string
   today: string
   tomorrow: string
+  /** Steps of a scale without unit, from none to very high. */
+  steps: string[]
 }
 
 type Value = number | null | undefined
@@ -47,6 +49,7 @@ export function createFormats(locale: string, words: ValueWords) {
   function formatQuantity(value: Value, unit: string, digits = 0): string {
     const text = formatNumber(value, digits)
     if (text === NO_VALUE) return text
+    if (unit === '') return text
     if (unit === '%') return text + words.percent
     return unit === '°' ? `${text}°` : `${text}\u00a0${unit}`
   }
@@ -67,9 +70,13 @@ export function createFormats(locale: string, words: ValueWords) {
 
   const layerUnit = (id: LayerId) => LAYERS[id].unit ?? words.perHour
 
+  /** Name of a step: the whole part of the value counts those that are passed. Hardly more than zero is none. */
+  const stepName = (value: number) => words.steps[value < 0.05 ? 0 : Math.min(words.steps.length - 1, Math.ceil(value))]
+
   /** Value of a layer, as the forecast gives it, written in the unit of the layer. */
   function formatLayerValue(id: LayerId, value: number): string {
-    const { perUnit = 1, digits, wholeFrom = Infinity } = LAYERS[id]
+    const { perUnit = 1, digits, wholeFrom = Infinity, named } = LAYERS[id]
+    if (named) return stepName(value)
     const converted = value / perUnit
     return formatQuantity(converted, layerUnit(id), converted < wholeFrom ? digits : 0)
   }
@@ -145,13 +152,19 @@ export function createFormats(locale: string, words: ValueWords) {
     return `${day}, ${formatClock(date, timeZone)}`
   }
 
+  const regions = new Intl.DisplayNames(locale, { type: 'region' })
+  /** Name of a country, from its ISO code. */
+  const countryName = (code: string) => regions.of(code) ?? code
+
   return {
+    countryName,
     formatNumber,
     formatQuantity,
     formatShare,
     cardinal,
     formatCoordinates,
     layerUnit,
+    stepName,
     formatLayerValue,
     formatKm,
     formatSlope,

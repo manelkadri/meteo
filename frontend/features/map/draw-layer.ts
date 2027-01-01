@@ -111,6 +111,9 @@ const SYMBOLS_PER_CELL: Record<SymbolDrawing, number> = {
   chevrons: 4.5,
   mist: 5,
   bolts: 5,
+  hexagons: 7,
+  suns: 4,
+  flowers: 5,
 }
 /** On every symbol, to stand out on dark backgrounds such as the aerial photo. */
 const EDGE_COLOR = 'rgba(255, 255, 255, 0.8)'
@@ -359,6 +362,57 @@ function drawBolt(context: Context, x: number, y: number, size: number, color: s
   context.fill()
 }
 
+/** The cell of a beehive, the usual tile of a pollution map. */
+function drawHexagon(context: Context, x: number, y: number, size: number, color: string) {
+  context.beginPath()
+  for (let corner = 0; corner < 6; corner++) {
+    const angle = ((corner + 0.5) * Math.PI) / 3
+    context.lineTo(x + Math.cos(angle) * size * 0.34, y + Math.sin(angle) * size * 0.34)
+  }
+  context.closePath()
+  context.lineJoin = 'round'
+  context.lineWidth = size * 0.14
+  context.strokeStyle = EDGE_COLOR
+  context.stroke()
+  context.fillStyle = color
+  context.fill()
+}
+
+/** A disc and eight rays. */
+function drawSun(context: Context, x: number, y: number, size: number, color: string) {
+  const path = new Path2D()
+  for (let ray = 0; ray < 8; ray++) {
+    const [dx, dy] = [Math.cos((ray * Math.PI) / 4) * size, Math.sin((ray * Math.PI) / 4) * size]
+    path.moveTo(x + dx * 0.33, y + dy * 0.33)
+    path.lineTo(x + dx * 0.44, y + dy * 0.44)
+  }
+  path.moveTo(x + size * 0.13, y)
+  path.arc(x, y, size * 0.13, 0, 2 * Math.PI)
+  strokeWithEdge(context, path, size, 0.1, color)
+  context.fillStyle = color
+  context.fill(path)
+}
+
+/** Five petals around a light heart. */
+function drawFlower(context: Context, x: number, y: number, size: number, color: string) {
+  const petals = new Path2D()
+  for (let petal = 0; petal < 5; petal++) {
+    const angle = ((petal * 2) / 5 - 0.5) * Math.PI
+    const [cx, cy] = [x + Math.cos(angle) * size * 0.23, y + Math.sin(angle) * size * 0.23]
+    petals.moveTo(cx + size * 0.15, cy)
+    petals.arc(cx, cy, size * 0.15, 0, 2 * Math.PI)
+  }
+  context.lineWidth = size * 0.12
+  context.strokeStyle = EDGE_COLOR
+  context.stroke(petals)
+  context.fillStyle = color
+  context.fill(petals)
+  context.beginPath()
+  context.arc(x, y, size * 0.11, 0, 2 * Math.PI)
+  context.fillStyle = '#ffffff'
+  context.fill()
+}
+
 type DrawSymbol = (context: Context, x: number, y: number, size: number, color: string) => void
 
 const SYMBOLS: Record<SymbolDrawing, DrawSymbol> = {
@@ -368,6 +422,9 @@ const SYMBOLS: Record<SymbolDrawing, DrawSymbol> = {
   chevrons: drawChevrons,
   mist: drawMist,
   bolts: drawBolt,
+  hexagons: drawHexagon,
+  suns: drawSun,
+  flowers: drawFlower,
 }
 
 function prepare(canvas: HTMLCanvasElement, width: number, height: number): Context | null {

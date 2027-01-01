@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { ArrowRight, ChevronsRight, Cloud, Snowflake } from 'lucide-react'
+import { ArrowRight, ChevronsRight, Cloud, Snowflake, Sun } from 'lucide-react'
 import type { LayerDef } from '@/frontend/domain/layers'
 import {
   isSymbol,
@@ -33,6 +33,15 @@ export function PaletteBar({ palette, symbols = 3, className }: { palette: Palet
       </svg>
     )
   }
+  if (drawing === 'zones') {
+    return (
+      <span aria-hidden className={clsx('flex gap-px', className)}>
+        {stops.map(({ value, rgba }) => (
+          <ZoneSample key={value} color={rgbaCss(rgba)} className="min-w-0 flex-1" />
+        ))}
+      </span>
+    )
+  }
   if (drawing === 'fill' || drawing === 'trails') {
     return (
       <span
@@ -55,6 +64,21 @@ export function PaletteBar({ palette, symbols = 3, className }: { palette: Palet
         ) : null
       })}
     </span>
+  )
+}
+
+/** Striped like the zones of the map. */
+export function ZoneSample({ color, className }: { color: string; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={clsx('block rounded-[2px]', className)}
+      style={{
+        backgroundImage: `repeating-linear-gradient(45deg, ${color} 0 1.5px, transparent 1.5px 4px)`,
+        backgroundColor: `color-mix(in srgb, ${color} 30%, transparent)`,
+        boxShadow: `inset 0 0 0 1px ${color}`,
+      }}
+    />
   )
 }
 
@@ -90,6 +114,23 @@ function Symbol({ drawing, color, size, edge }: SymbolProps) {
           <path d="M6 1 2.2 6.8h2.5L4 11l3.8-6H5.3Z" />
         </svg>
       )
+    case 'hexagons':
+      return (
+        <svg viewBox="0 0 10 10" width={10 * size} height={10 * size} fill={color}>
+          <path d="M5 .5 9 2.75v4.5L5 9.5 1 7.25v-4.5Z" />
+        </svg>
+      )
+    case 'suns':
+      return <Sun color={color} fill={color} size={12 * size} strokeWidth={3.5} />
+    case 'flowers':
+      return (
+        <svg viewBox="0 0 10 10" width={11 * size} height={11 * size} fill={color}>
+          {[0, 72, 144, 216, 288].map((angle) => (
+            <circle key={angle} cx={5} cy={2.5} r={1.9} transform={`rotate(${angle} 5 5)`} />
+          ))}
+          <circle cx={5} cy={5} r={1.3} fill="#ffffff" />
+        </svg>
+      )
   }
 }
 
@@ -98,11 +139,11 @@ export function PaletteScale({
   palette,
   className,
 }: {
-  palette: Palette & Pick<LayerDef, 'ticks' | 'perUnit'>
+  palette: Palette & Pick<LayerDef, 'ticks' | 'perUnit' | 'named'>
   className?: string
 }) {
-  const { formatNumber } = useLanguage()
-  const { domain, ticks, perUnit = 1 } = palette
+  const { formatNumber, stepName } = useLanguage()
+  const { domain, ticks, perUnit = 1, named } = palette
   const [min, max] = domain
   return (
     <div className={className}>
@@ -112,8 +153,12 @@ export function PaletteScale({
           const position = ((tick - min) / (max - min)) * 100
           const shift = position < 3 ? 0 : position > 97 ? -100 : -50
           return (
-            <span key={tick} className="absolute" style={{ left: `${position}%`, transform: `translateX(${shift}%)` }}>
-              {formatNumber(tick / perUnit)}
+            <span
+              key={tick}
+              className="absolute whitespace-nowrap"
+              style={{ left: `${position}%`, transform: `translateX(${shift}%)` }}
+            >
+              {named ? stepName(tick) : formatNumber(tick / perUnit)}
             </span>
           )
         })}

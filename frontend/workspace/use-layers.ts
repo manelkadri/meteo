@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useState } from 'react'
+import { isInPresets } from '@/frontend/domain/presets'
 import {
   DEFAULT_WIND_ANIMATION,
   defaultLayers,
@@ -33,6 +34,14 @@ export function useLayers() {
     })
   }, [])
 
+  /** Shows these layers and hides the others. Their order and their opacity do not change. */
+  const showOnly = useCallback((ids: readonly LayerId[]) => {
+    setItems((current) =>
+      current.map((layer) => (isInPresets(layer.id) ? { ...layer, visible: ids.includes(layer.id) } : layer)),
+    )
+    select(ids[0])
+  }, [])
+
   /** Puts back a whole stack at once: the one of a saved view, or the first one. */
   const restore = useCallback((stack: LayerState[], animation: WindAnimationState, height: WindHeight) => {
     setItems(stack)
@@ -47,6 +56,7 @@ export function useLayers() {
     setVisible: useCallback((id: LayerId, visible: boolean) => update(id, { visible }), [update]),
     setOpacity: useCallback((id: LayerId, opacity: number) => update(id, { opacity }), [update]),
     moveTo,
+    showOnly,
     wind,
     setWind: useCallback(
       (patch: Partial<WindAnimationState>) => setWindState((current) => ({ ...current, ...patch })),

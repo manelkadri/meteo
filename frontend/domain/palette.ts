@@ -47,7 +47,17 @@ export function positionIn([min, max]: [number, number], value: number): number 
   return Math.max(0, Math.min(1, (value - min) / (max - min)))
 }
 
-const SYMBOLS = ['dots', 'streaks', 'flakes', 'chevrons', 'mist', 'bolts'] as const satisfies LayerDrawing[]
+const SYMBOLS = [
+  'dots',
+  'streaks',
+  'flakes',
+  'chevrons',
+  'mist',
+  'bolts',
+  'hexagons',
+  'suns',
+  'flowers',
+] as const satisfies LayerDrawing[]
 export type SymbolDrawing = (typeof SYMBOLS)[number]
 
 export function isSymbol(drawing: LayerDrawing): drawing is SymbolDrawing {
@@ -69,6 +79,12 @@ export function symbolSize(symbol: SymbolDrawing, position: number): number {
       return growing(1 - position, 0.01)
     case 'bolts':
       return growing(position, 0.025)
+    // There is always some air to speak of.
+    case 'hexagons':
+      return growing(position, 0)
+    // Below an index of 0.5, the sun does nothing to the skin.
+    case 'suns':
+      return growing(position, 0.04)
     // Light rain and light snow already show. Below 0.1 mm/h of rain there is nothing to see.
     default:
       return growing(position, 0.0125)

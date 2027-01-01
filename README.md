@@ -1,16 +1,46 @@
-# MétéoGIS
+# Embellie
 
-Une carte météo dans le navigateur, heure par heure sur sept jours. Elle sert à voir le temps qu'il fait et celui qui arrive : température, vent, nuages, pluie, neige, orages. La carte s'affiche à plat, en relief ou sur un globe, et un clic donne la météo complète d'un lieu.
+Une carte météo dans le navigateur, heure par heure sur sept jours. Elle sert à voir le temps qu'il fait et celui qui arrive : température, vent, nuages, pluie, neige, orages, alertes officielles du monde entier. La carte s'affiche à plat, en relief ou sur un globe, et un clic donne la météo complète d'un lieu.
 
 Jusqu'à l'heure actuelle, les nuages et les éclairs sont les vrais, vus par satellite. L'application est gratuite, sans compte, en français et en anglais.
 
-![Carte 2D de la France à midi : température en couleurs, vent animé, nuages observés par satellite, barre du temps sur sept jours](docs/images/carte.jpg)
+![Carte 2D de la France à 11 h pendant la tempête Eric : température en couleurs, vent animé, départements en vigilance orange et rouge, bulle de la souris avec 8 degrés et 31 km/h de vent](docs/images/carte.jpg)
 
 ## À quoi ça sert
 
+### Être prévenu en cas de danger
+
+La cloche, en haut à droite, montre les alertes orange et rouge du pays qui est au centre de la carte : le danger, les zones, les heures, et en France le nom de la tempête s'il y en a une. La liste s'ouvre toute seule une fois par jour, puis de nouveau si une alerte nouvelle ou plus grave arrive. L'application vérifie toutes les cinq minutes, tant qu'elle est ouverte.
+
+En bas de la liste, « Ailleurs dans le monde » donne les autres pays en alerte, du plus proche au plus lointain. Un clic y emmène la carte.
+
+Sur la carte, les zones touchées sont rayées en orange ou en rouge. Elles ont la couleur du jour choisi : une alerte du soir se voit dès le matin, et disparaît une fois finie. L'onglet Environnement d'un lieu ajoute les vigilances jaunes.
+
+![Liste ouverte sous la cloche : résumé de la tempête Eric, pluie et inondation en rouge en Gironde et dans les Landes, vent violent en orange dans 58 départements, et le nombre de pays en alerte ailleurs dans le monde](docs/images/alertes.jpg)
+
+En France métropolitaine, les alertes viennent de Météo-France, département par département. Ailleurs, elles viennent des services météo nationaux, réunis par l'Organisation météorologique mondiale (OMM). Environ 140 pays et territoires y participent. D'autres non, comme le Maroc, le Japon ou la Turquie : la cloche dit alors qu'on ne peut pas savoir. L'outre-mer et la haute mer ne sont pas couverts. En cas de danger, le site officiel du pays fait foi.
+
+![Carte de l'Espagne avec les zones en vigilance orange, et la liste de la cloche : vent violent, pluie et inondation, puis les autres pays en alerte](docs/images/monde.jpg)
+
 ### Voir la météo sur une carte
 
-Quinze couches se cochent et s'empilent : vent animé, vent, rafales, éclairs, risque d'orage, pression, altitude du 0 °C, nuages hauts, moyens et bas, pluie, neige, visibilité, humidité, température. Chacune a son opacité et sa place dans la pile. La barre du bas choisit l'heure, et le bouton de lecture fait défiler les heures.
+Dix-neuf couches se cochent et s'empilent : vent animé, vent, rafales, éclairs, risque d'orage, pression, altitude du 0 °C, indice UV, pollens, qualité de l'air, vigilance, nuages hauts, moyens et bas, pluie, neige, visibilité, humidité, température. Chacune a son opacité et sa place dans la pile. La barre du bas choisit l'heure, et le bouton de lecture fait défiler les heures.
+
+Avec une souris, une bulle suit le pointeur et donne en chiffres la température, le vent et les autres couches visibles. Le signe ≈ rappelle que c'est une estimation entre deux points de la prévision. Un clic donne la prévision du lieu.
+
+### Choisir ses couches en un clic
+
+La liste Suggestions, au-dessus des couches, en affiche plusieurs qui vont bien ensemble : l'essentiel, tempête, orages, pluie et nuages, montagne et neige, sur la route, air et santé. Le (i) dit à quoi sert chacune. On peut ensuite cocher ou décocher ce qu'on veut.
+
+![Liste des suggestions ouverte avec l'explication de Montagne et neige : rafales, altitude du 0 degré, neige et température sur la carte](docs/images/suggestions.jpg)
+
+### Voir l'air, les UV et les pollens
+
+Ces trois couches forment la suggestion Air et santé. La couleur va du vert au violet, du meilleur au pire. L'air et les UV sont prévus cinq jours à l'avance, les pollens quatre, en Europe seulement. En hiver, les UV et les pollens sont presque absents.
+
+![Carte de la qualité de l'air en hexagones verts, jaunes et orange, soleils verts des UV sur l'Italie et l'Espagne, bulle de la souris avec les trois valeurs](docs/images/air.jpg)
+
+### Comprendre ce qu'on voit
 
 Le (i) à côté d'une couche explique ce qu'elle montre et comment la lire. On le retrouve partout où un mot n'est pas évident.
 
@@ -18,13 +48,13 @@ Le (i) à côté d'une couche explique ce qu'elle montre et comment la lire. On 
 
 ### Connaître la météo d'un lieu
 
-Tapez un nom dans la recherche ou cliquez sur la carte. Le panneau de droite donne les conditions à l'heure choisie, puis le détail en cinq onglets : heures, nuit, altitude, modèles, environnement (qualité de l'air, UV, pollens, pluie cumulée, débit des rivières).
+Tapez un nom dans la recherche ou cliquez sur la carte. Le panneau de droite donne les conditions à l'heure choisie, puis le détail en cinq onglets : heures, nuit, altitude, modèles, environnement (vigilance, qualité de l'air, UV, pollens, pluie cumulée, débit des rivières).
 
-![Analyse de Lyon : 6,2 degrés, ressenti 3,5, vent, pression, qualité de l'air et courbe de température sur sept jours](docs/images/analyse.jpg)
+![Analyse de Lyon : 6,5 degrés, ressenti 0,7, vent, pression, qualité de l'air et courbe de température sur sept jours](docs/images/analyse.jpg)
 
-Repliez ce panneau avec le bouton en haut à droite : une bulle reste sur le point, en 2D, en relief et sur le globe. Elle montre la température, l'état du ciel, le vent, la pluie, l'humidité et les cinq heures suivantes. Le ressenti est dans un encadré de couleur : bleu sous 10 degrés, vert de 10 à 24, jaune à partir de 25.
+Repliez ce panneau avec le bouton en haut à droite : une bulle reste sur le point, en 2D, en relief et sur le globe. Elle montre la température, l'état du ciel, le vent, la pluie, l'humidité et les cinq heures suivantes. Le ressenti est dans un encadré de couleur : bleu sous 10 degrés, vert de 10 à 24, jaune à partir de 25. Une vigilance orange ou rouge s'affiche sous le nom du lieu.
 
-![Bulle météo sur Blois à midi : 9,1 degrés, ciel couvert, ressenti 6 degrés dans un encadré bleu, vent, pluie, humidité et températures de 13 h à 17 h](docs/images/bulle.jpg)
+![Bulle météo sur Blois à 11 h : vigilance orange pour vent violent, 9 degrés, pluie, ressenti 2 degrés dans un encadré bleu, vent, humidité et températures de 12 h à 16 h](docs/images/bulle.jpg)
 
 L'onglet Altitude montre le vent, la température et les nuages du sol jusqu'à 9 km environ.
 
@@ -40,25 +70,25 @@ L'onglet Nuit note chaque nuit sur 10 pour un bivouac, selon la pluie, les rafal
 
 ### Suivre un orage
 
-La couche Éclairs montre ceux que le satellite Meteosat a vus dans l'heure qui précède, de jour comme de nuit. Pour les heures à venir, la couche Risque d'orage prend le relais. Ni l'une ni l'autre ne remplace une alerte officielle.
+La couche Éclairs montre ceux que le satellite Meteosat a vus dans l'heure qui précède, de jour comme de nuit. Pour les heures à venir, la couche Risque d'orage prend le relais. Ni l'une ni l'autre n'est une alerte : les alertes officielles sont dans la cloche.
 
-![Éclairs vus par satellite entre 16 h et 17 h sur le nord et l'ouest de l'Irak, sur photo aérienne](docs/images/eclairs.jpg)
+![Éclairs vus par satellite entre 10 h et 11 h sur le Botswana, le Zimbabwe et l'Afrique du Sud, sur photo aérienne](docs/images/eclairs.jpg)
 
 ### Voir les nuages en volume
 
 En vue Relief, les nuages flottent au-dessus des montagnes, éclairés par le soleil de l'heure choisie. Une mention en haut de la carte dit toujours s'ils ont été vus par le satellite ou s'ils sont dessinés d'après la prévision.
 
-![Nuages observés par satellite autour des Alpes à 10 h, en volume sur photo aérienne en relief](docs/images/relief.jpg)
+![Nuages observés par satellite à 11 h, en volume sur la France et arrêtés par les Alpes, sur photo aérienne en relief](docs/images/relief.jpg)
 
 La vue Globe montre les mêmes nuages de plus haut, avec le soleil et la lune à leur place réelle.
 
-![Globe : nuages observés par satellite sur l'Italie et la mer Tyrrhénienne, avec le panneau du soleil et de la lune](docs/images/globe.jpg)
+![Globe : nuages observés par satellite sur la Corse, l'Italie et la mer Tyrrhénienne, avec le panneau du soleil et de la lune](docs/images/globe.jpg)
 
 ### Lire le vent et la pression
 
 Chaque ligne relie les lieux de même pression. Plus les lignes se serrent, plus le vent est fort. Le vent se lit au sol ou en altitude, jusqu'à 9000 m.
 
-![Carte de la France : lignes de pression de 996 à 1020 hPa, flèches de vent et température](docs/images/pression.jpg)
+![Carte de la France pendant la tempête Eric : lignes de pression de 980 à 1015 hPa, flèches de vent et température](docs/images/pression.jpg)
 
 ### Tracer un profil topographique
 
@@ -78,7 +108,7 @@ Le bouton avec la Terre change la langue. Le français est la langue de départ,
 
 ### Sur téléphone
 
-<img src="docs/images/mobile.jpg" alt="Carte de la France et barre du temps sur un écran de téléphone" width="260">
+<img src="docs/images/mobile.jpg" alt="Carte de la France avec les départements en vigilance orange et rouge, et barre du temps, sur un écran de téléphone" width="260">
 
 ## Appels d'API
 
@@ -91,6 +121,8 @@ Elle répond en JSON, sans clé. Avec Node.js 22 ou plus récent, `npm install` 
 | `/api/forecast/point` | prévisions d'un lieu, au sol et sur six niveaux d'altitude | `lat`, `lng`, `model` |
 | `/api/forecast/models` | les quatre modèles côte à côte pour un lieu | `lat`, `lng` |
 | `/api/forecast/grid` | prévisions sur une zone de la carte | `west`, `south`, `east`, `north`, `level`, `timeZone`, `group`, `model` |
+| `/api/vigilance` | vigilances jaunes, orange et rouges de Météo-France, par département | aucun |
+| `/api/vigilance/world` | alertes des autres pays, avec le contour des zones | `level` |
 | `/api/air-quality` | polluants, UV, pollens | `lat`, `lng` |
 | `/api/flood` | débit des rivières | `lat`, `lng` |
 | `/api/places/search` | lieux qui portent un nom | `q`, `language` |
@@ -98,8 +130,9 @@ Elle répond en JSON, sans clé. Avec Node.js 22 ou plus récent, `npm install` 
 
 - `model` vaut `best_match` (le meilleur modèle de chaque lieu, par défaut), `meteofrance_seamless`, `icon_seamless`, `ecmwf_ifs025` ou `gfs_seamless`.
 - `language` vaut `fr` (par défaut) ou `en`.
-- `group` vaut `base` (par défaut), `hazards` (rafales, orage, visibilité, 0 °C) ou `upperWind` (vent en altitude).
-- `level` va de 0 à 8, du plus large au plus fin. Les bords de la zone doivent tomber sur les points du niveau choisi.
+- `group` vaut `base` (par défaut), `hazards` (rafales, orage, visibilité, 0 °C), `upperWind` (vent en altitude) ou `environment` (qualité de l'air, UV, pollens).
+- `level`, pour les prévisions d'une zone, va de 0 à 8, du plus large au plus fin. Les bords de la zone doivent tomber sur les points du niveau choisi.
+- `level`, pour les alertes du monde, vaut `alerts` (orange et rouge, par défaut) ou `yellow` (jaune).
 
 Les prévisions d'un lieu :
 
@@ -149,6 +182,41 @@ Une zone de la carte, ici la France :
 curl "http://localhost:3000/api/forecast/grid?west=-9&south=40.5&east=13.5&north=52.5&level=3&timeZone=Europe/Paris"
 ```
 
+Les vigilances en cours en France :
+
+```bash
+curl "http://localhost:3000/api/vigilance"
+```
+
+Les dates sont en millisecondes depuis 1970. `level` vaut 2 pour jaune, 3 pour orange, 4 pour rouge (extrait, une seule vigilance montrée) :
+
+```json
+{
+  "issuedAt": 1798799424000,
+  "from": 1798799400000,
+  "to": 1798930800000,
+  "summary": ["Tempête hivernale, dénommée \"Eric\", à l'origine de fortes rafales de vent, des pluies marquées et de forts cumuls de neige sur les Alpes."],
+  "warnings": [{ "department": "33", "hazard": "rain", "level": 4, "from": 1798822800000, "to": 1798873200000 }]
+}
+```
+
+Les alertes des autres pays :
+
+```bash
+curl "http://localhost:3000/api/vigilance/world"
+```
+
+Chaque alerte donne la position de ses contours dans la liste `zones` (extrait, un seul service et une seule alerte montrés) :
+
+```json
+{
+  "readAt": 1798804535407,
+  "services": { "ES": { "name": "Agencia Estatal de Meteorología", "link": "http://www.aemet.es" } },
+  "zones": [],
+  "warnings": [{ "country": "ES", "hazard": "wind", "level": 3, "from": 1798858800000, "to": 1798880399000, "areas": ["Prelitoral sur de Tarragona"], "zones": [62] }]
+}
+```
+
 Une erreur garde toujours la même forme :
 
 ```json
@@ -162,12 +230,14 @@ Tous sont ouverts et sans clé.
 | Service | Ce qu'il donne | Licence des données |
 | --- | --- | --- |
 | [Open-Meteo](https://open-meteo.com/) | prévisions, qualité de l'air et pollens (Copernicus CAMS), rivières (Copernicus GloFAS), recherche d'un lieu (GeoNames) | CC BY 4.0 |
+| [Météo-France](https://www.data.gouv.fr/datasets/vigilance-meteorologique/) | vigilance officielle en France métropolitaine | Licence Ouverte |
+| [OMM](https://severeweather.wmo.int/) | alertes officielles des autres pays, émises par leurs services météo | réutilisation libre en citant ces services |
 | [EUMETSAT](https://view.eumetsat.int/) | nuages et éclairs vus par les satellites Meteosat, images modifiées | CC BY 4.0 |
 | [Géoplateforme IGN](https://geoservices.ign.fr/) | plan et photo aérienne | Licence Ouverte |
 | [OpenStreetMap](https://www.openstreetmap.org/) | fond de carte, et nom d'un lieu hors de France (Nominatim) | ODbL |
 | [Mapterhorn](https://mapterhorn.com/attribution) | relief | données publiques ouvertes |
 | [geo.api.gouv.fr](https://geo.api.gouv.fr/) | nom des communes françaises | Licence Ouverte |
 
-L'accès gratuit d'Open-Meteo est réservé à un usage non commercial et limité à 600 appels par minute, 5 000 par heure et 10 000 par jour. Chaque point de la carte compte pour un appel : le serveur garde donc les prévisions une heure et les noms de lieux 24 heures.
+L'accès gratuit d'Open-Meteo est réservé à un usage non commercial et limité à 600 appels par minute, 5 000 par heure et 10 000 par jour. Chaque point de la carte compte pour un appel : le serveur garde donc les prévisions une heure et les noms de lieux 24 heures. Les contours des départements (IGN, Licence Ouverte) et des pays (Natural Earth, domaine public) sont fournis avec l'application.
 
 Le code est sous [licence MIT](LICENSE).

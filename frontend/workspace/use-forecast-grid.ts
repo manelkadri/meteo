@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useGridForecast, useRetryFailed } from '@/frontend/api/hooks'
 import type { MapView, WeatherGrids } from '@/frontend/domain/grid'
-import type { GridGroup, ModelChoice } from '@/shared/forecast'
+import { AUTO_MODEL, type GridGroup, type ModelChoice } from '@/shared/forecast'
 import { computeGridArea, gridCoversView, type GridArea } from '@/shared/grid'
 
 /** Wait for the end of a pan or a zoom before asking for a new zone. */
@@ -44,22 +44,31 @@ export function useForecastGrid({ timeZone, model, groups }: GridOptions) {
   const base = useGridForecast(area, 'base', model)
   const hazards = useGridForecast(groups.has('hazards') ? area : null, 'hazards', model)
   const upperWind = useGridForecast(groups.has('upperWind') ? area : null, 'upperWind', model)
+  // It has a source of its own, whatever the weather model.
+  const environment = useGridForecast(groups.has('environment') ? area : null, 'environment', AUTO_MODEL)
   const grids = useMemo(
-    (): WeatherGrids => ({ base: base.data ?? null, hazards: hazards.data ?? null, upperWind: upperWind.data ?? null }),
-    [base.data, hazards.data, upperWind.data],
+    (): WeatherGrids => ({
+      base: base.data ?? null,
+      hazards: hazards.data ?? null,
+      upperWind: upperWind.data ?? null,
+      environment: environment.data ?? null,
+    }),
+    [base.data, hazards.data, upperWind.data, environment.data],
   )
+  const all = [base, hazards, upperWind, environment]
 
   return {
     grids,
     /** The one that is always there: it gives the zone and the hours. */
     grid: grids.base,
-    error: base.error ?? hazards.error ?? upperWind.error ?? null,
-    loading: area === null || base.isValidating || hazards.isValidating || upperWind.isValidating,
+    error: all.find(({ error }) => error)?.error ?? null,
+    loading: area === null || all.some(({ isValidating }) => isValidating),
     /** Groups that the map is waiting for. A refresh of what is already on screen does not count. */
     pending: {
       base: area === null || base.isLoading,
       hazards: hazards.isLoading,
       upperWind: upperWind.isLoading,
+      environment: environment.isLoading,
     } satisfies Record<GridGroup, boolean>,
     retry: useRetryFailed(),
     cover,

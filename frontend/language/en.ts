@@ -1,3 +1,4 @@
+import { APP_NAME } from '@/shared/app'
 import type { Texts } from './fr'
 
 /** The interface in English. */
@@ -13,6 +14,7 @@ export const en: Texts = {
     duration: (hours, minutes) => `${hours} h ${minutes}`,
     today: 'Today',
     tomorrow: 'Tomorrow',
+    steps: ['None', 'Low', 'Moderate', 'High', 'Very high'],
   },
 
   retry: 'Try again',
@@ -92,6 +94,7 @@ export const en: Texts = {
     models: 'Asking the four models',
     air: 'Loading the air quality',
     rivers: 'Loading the river flow',
+    warnings: 'Loading the weather warnings',
     altitudes: (length) => `Reading the altitudes over ${length}`,
   },
 
@@ -112,10 +115,16 @@ export const en: Texts = {
     legend: 'Legend',
     windAt: (height) => `Wind at ${height}`,
     clouds: 'Clouds',
-    credits: (source, satelliteYear) =>
-      `Data by Open-Meteo, ${source} (CC BY 4.0)${
-        satelliteYear ? `, modified EUMETSAT Meteosat data ${satelliteYear} (CC BY 4.0)` : ''
-      }, © IGN, © OpenStreetMap, © Mapterhorn`,
+    credits: ({ source, satelliteYear, air, warnings }) =>
+      [
+        `Data by Open-Meteo, ${source}${air ? ', Copernicus CAMS' : ''} (CC BY 4.0)`,
+        satelliteYear && `modified EUMETSAT Meteosat data ${satelliteYear} (CC BY 4.0)`,
+        warnings.france && 'warnings by Météo-France (Licence Ouverte)',
+        warnings.world && 'warnings of the national weather services via the WMO',
+        '© IGN, © OpenStreetMap, © Mapterhorn',
+      ]
+        .filter(Boolean)
+        .join(', '),
   },
 
   origins: {
@@ -143,6 +152,61 @@ export const en: Texts = {
     models: 'Comparison unavailable',
     air: 'Air quality unavailable',
     rivers: 'River flow unavailable',
+    warnings: 'Warnings unavailable',
+  },
+
+  alerts: {
+    title: 'Warnings',
+    heading: (country) => `Warnings: ${country}`,
+    button: (count) => (count > 0 ? `Weather warnings, now in force: ${count}` : 'Weather warnings'),
+    close: 'Close',
+    levels: { 2: 'Yellow', 3: 'Orange', 4: 'Red' },
+    hazards: {
+      wind: 'violent wind',
+      rain: 'heavy rain and flooding',
+      storm: 'thunderstorms',
+      flood: 'river floods',
+      snow: 'snow and ice',
+      heat: 'heatwave',
+      cold: 'extreme cold',
+      avalanche: 'avalanches',
+      waves: 'waves and coastal flooding',
+      cyclone: 'cyclone',
+      tornado: 'tornadoes',
+      tsunami: 'tsunami',
+      landslide: 'landslide',
+      fire: 'fire danger',
+      dust: 'dust or sand storm',
+      fog: 'fog',
+      air: 'polluted air',
+      other: 'other danger',
+    },
+    line: (level, hazards) => `${level} warning: ${hazards}`,
+    later: (hazard, start) => `${hazard} from ${start}`,
+    until: (end) => `until ${end}`,
+    between: (start, end) => `from ${start} to ${end}`,
+    since: (start) => `since ${start}, no end given`,
+    departments: (count) => `${count} departments`,
+    zones: (count, more) => `${more ? 'More than ' : ''}${count} areas`,
+    yellow: (count) => `In yellow only: ${count} department${count > 1 ? 's' : ''}.`,
+    none: 'No orange or red warning, now or to come.',
+    noneShort: 'None',
+    place: (department) => `Department: ${department}`,
+    nonePlace: (place) => `${place}: no warning, now or to come.`,
+    vague: 'This country also has warnings without a precise outline: they are in the bell, at the top.',
+    overseas: 'The Météo-France bulletin used here does not cover overseas France. See the official site.',
+    unshared: (country) =>
+      `${country}: this country does not share its warnings with the World Meteorological Organization. There is no way to tell whether there are any: see its weather service.`,
+    atSea: 'The map is centred on the sea. Move it to a country to see its warnings.',
+    noneAtSea: 'No known warning here. Warnings for the high seas are not included.',
+    elsewhere: (count) => `Elsewhere in the world: ${count} ${count > 1 ? 'countries' : 'country'}`,
+    unknown: 'There is no way to tell whether there are warnings right now.',
+    issued: (time, end) => `Mainland France, bulletin of ${time}, valid until ${end}.`,
+    relayed: (service, time, zone) =>
+      `Warnings by: ${service}. Received by the World Meteorological Organization, read at ${time} (${zone}).`,
+    anyService: 'national weather service',
+    officialMap: 'Official map and advice',
+    officialSite: 'Official site',
   },
 
   status: {
@@ -167,9 +231,15 @@ export const en: Texts = {
   },
 
   layers: {
+    vigilance: {
+      name: 'Warnings',
+      summary:
+        'Areas that the official weather services put in orange or red: Météo-France in France, and those of more than a hundred other countries. A warning for the evening shows from the morning on, and goes away once it is over. The bell at the top says why.',
+    },
     temperature: {
       name: 'Temperature',
-      summary: 'Air temperature 2 m above the ground. Between two points of the forecast, the colour is an estimate.',
+      summary:
+        'Air temperature 2 m above the ground. Move the mouse over the map to read it in figures: it is an estimate between two points of the forecast. Click to get the one of the place.',
     },
     wind: {
       name: 'Wind',
@@ -239,6 +309,57 @@ export const en: Texts = {
       summary:
         'Share of water vapour in the air at 2 m. The dots grow with it. Close to 100%, dew and fog are possible.',
     },
+    'air-quality': {
+      name: 'Air quality',
+      summary:
+        'European index, from 0 (clean air, in green) to more than 100 (purple). It follows the most troublesome pollutant of the hour. Above 60, the air is poor. Forecast five days ahead.',
+    },
+    uv: {
+      name: 'UV index',
+      summary:
+        'Strength of the sun on the skin, from 0 to more than 10. Protect yourself from 3 up. Nothing at night, and next to nothing in winter. Forecast five days ahead.',
+    },
+    pollen: {
+      name: 'Pollen',
+      summary:
+        'The most troublesome of six kinds: alder, birch, grass, mugwort, olive, ragweed. Next to nothing in winter. Europe only, forecast four days ahead. The analysis of a place has the details.',
+    },
+  },
+
+  presets: {
+    label: 'Suggestions',
+    custom: 'Your choice',
+    list: {
+      essential: {
+        name: 'The basics',
+        summary: 'The weather at a glance: warm or cold, where the wind comes from, and whether there are clouds.',
+      },
+      storm: {
+        name: 'Windstorm',
+        summary:
+          'Where the wind blows hardest and where it rains. The pressure lines get closer around the storm: that is where the wind is the most violent.',
+      },
+      thunder: {
+        name: 'Thunderstorms',
+        summary: 'Lightning already seen by satellite, and the places where a storm can form in the hours to come.',
+      },
+      rain: {
+        name: 'Rain and clouds',
+        summary: 'Where it rains, and the clouds at each height. Useful to know when to go out or when the sky clears.',
+      },
+      mountain: {
+        name: 'Mountains and snow',
+        summary: 'Falling snow, height above which it freezes, gusts and temperature. Worth a look before an outing.',
+      },
+      road: {
+        name: 'On the road',
+        summary: 'Fog, rain, snow and temperature. Near 0 °C, the road can freeze: check the traffic reports too.',
+      },
+      health: {
+        name: 'Air and health',
+        summary: 'Air quality, strength of the sun and pollen. For outdoor sport, children and allergies.',
+      },
+    },
   },
 
   windHeights: {
@@ -271,7 +392,7 @@ export const en: Texts = {
     label: 'Layers and settings',
     layers: 'Layers',
     layersInfo:
-      'Tick a layer to see it on the map. The figures are those of the chosen place, or the average of the area on screen. A layer hides those below it: drag its handle to change the order.',
+      'Tick a layer to see it on the map. The figures are those of the chosen place, or the average of the area on screen. A layer hides those below it: drag its handle to change the order. The suggestions tick several at once.',
     clouds: 'Clouds',
     globeOnlyClouds: 'The globe only draws clouds. The other layers can be seen in 2D and in relief.',
     chosenPlace: 'Chosen place',
@@ -289,6 +410,11 @@ export const en: Texts = {
     notGiven: (model) => `The ${model} model does not give this information. Choose another one.`,
     noLightning: (stormRisk) =>
       `The satellite cannot see the hours to come, nor America and Asia. For what comes next, tick “${stormRisk}”.`,
+    nothingHere: 'Nothing to draw at this hour in the area on screen.',
+    noAir:
+      'No value here at this hour. Air quality and UV are forecast five days ahead, pollen four, in Europe only.',
+    noBulletin: 'The bulletin goes from today to tomorrow evening: it says nothing about this hour.',
+    noZone: 'No area in orange or red here for this hour. The bell tells whether the country shares its warnings.',
     model: 'Forecast model',
     modelInfo:
       'A model is a program that computes the weather to come. Each weather service has its own, more or less precise, reaching more or less far ahead. Automatic takes the best one for each place.',
@@ -410,7 +536,7 @@ export const en: Texts = {
     imagePoints: (distance, count, spacing) => `${distance}, ${count} points every ${spacing}`,
     imageSlopes: (ascent, descent, mean, steepest, at) =>
       `Total ascent ${ascent}, descent ${descent}. Mean slope ${mean}, steepest ${steepest} at ${at}.`,
-    imageCredits: 'Altitudes © Mapterhorn, without exaggeration. MétéoGIS.',
+    imageCredits: `Altitudes © Mapterhorn, without exaggeration. ${APP_NAME}.`,
   },
 
   analysis: {
@@ -549,7 +675,7 @@ export const en: Texts = {
       } Clouds ${clouds} and wind ${wind} on average.`,
     lowest: (temperature, time) => `Lowest ${temperature} around ${time}.`,
     disclaimer:
-      'For guidance only. The score knows nothing of the ground, your gear or official warnings. Check the Météo-France warnings before you go.',
+      'For guidance only. The score knows nothing of the ground, your gear or official warnings. Check the bell of the official warnings before you go.',
   },
 
   vertical: {
@@ -670,9 +796,6 @@ export const en: Texts = {
     riversChart: 'Flow forecast over seven days',
     riverDay: (day, value, highest) => `${day}: ${value} (high scenario ${highest})`,
     riversNote: 'GloFAS model, 5 km grid. For flood warnings in France, see Vigicrues.',
-    warnings: 'Weather warnings',
-    warningsNote: 'Not available: the Météo-France warnings need an access key that is not set up.',
-    warningsLink: 'See the official map',
   },
 
   help: {
@@ -680,6 +803,15 @@ export const en: Texts = {
     title: 'Sources, methods and limits',
     close: 'Close the help',
     topics: [
+      {
+        title: 'Official warnings',
+        paragraphs: [
+          'The bell shows the orange and red warnings of the country at the centre of the map, then those of the other countries. The figure is the number of warnings of the country. The list opens by itself once a day, and again when a new or graver warning is issued. The application checks every five minutes, as long as it is open.',
+          'In mainland France, they come from Météo-France, by department. Elsewhere, they come from the national weather services, gathered by the World Meteorological Organization. Some countries do not take part: the bell says so, and never says “no warning” without knowing. Overseas France and the high seas are not covered.',
+          'The Warnings layer gives each area its colour of the chosen day, like the official French map: a warning for the evening shows from the morning on. It goes away once it is over. Yellow is not drawn: it is in the Environment tab of a place. Outside France, orange means severe danger and red extreme danger, and the outlines are simplified.',
+          'In case of danger, follow the official site and the instructions of the authorities: they prevail.',
+        ],
+      },
       {
         title: 'Forecasts shown on the map',
         paragraphs: [
@@ -692,6 +824,8 @@ export const en: Texts = {
         title: 'Layers',
         paragraphs: [
           'The (i) beside each layer says what it shows and how to read it. The same sign appears wherever a word needs explaining.',
+          'The suggestions, above the list, tick three to five layers that go well together. You can then add or remove some.',
+          'With a mouse, a bubble follows the pointer and gives the value of the visible layers. The ≈ sign is a reminder that the temperature is an estimate between two points of the forecast, which does not know the exact relief. A click gives the forecast of the place.',
           'The wind is read 10 m above the ground or higher up, from 750 to 9000 m. These heights are rounded: they are pressure levels, which move up and down a little with the weather.',
         ],
       },
@@ -707,7 +841,7 @@ export const en: Texts = {
         title: 'Lightning and storm risk',
         paragraphs: [
           'Lightning is observed by Meteosat, up to now, to within 5 km. The satellite misses a few flashes, above all the weakest. Nothing of the kind exists for the hours to come.',
-          'The storm risk is a forecast: the energy available in the air. Neither layer is a warning. In the mountains or at sea, follow the official warnings.',
+          'The storm risk is a forecast: the energy available in the air. Neither layer is a warning. The official warnings are in the bell, at the top.',
         ],
       },
       {
@@ -733,7 +867,7 @@ export const en: Texts = {
       {
         title: 'Environment',
         paragraphs: [
-          'Air quality, UV and pollen come from Copernicus CAMS, river flow from GloFAS. The colour thresholds are indicative: they replace neither medical advice nor an official warning. A missing value is shown as missing, never replaced by zero.',
+          'Air quality, UV and pollen come from Copernicus CAMS, on the map as in the analysis of a place. River flow comes from GloFAS. The colour thresholds are indicative: they replace neither medical advice nor an official warning. A missing value is shown as missing, never replaced by zero.',
         ],
       },
       {
@@ -754,7 +888,7 @@ export const en: Texts = {
       {
         title: 'Credits',
         paragraphs: [
-          'Data by Open-Meteo, Météo-France, DWD, ECMWF and NOAA (CC BY 4.0). Observed clouds and lightning: modified EUMETSAT Meteosat data (CC BY 4.0). Base maps © IGN Géoplateforme and © OpenStreetMap contributors. Relief © Mapterhorn. Picture of the moon: NASA.',
+          'Data by Open-Meteo, Météo-France, DWD, ECMWF, NOAA and Copernicus (CC BY 4.0). Observed clouds and lightning: modified EUMETSAT Meteosat data (CC BY 4.0). Météo-France warnings and IGN outlines of the departments (Licence Ouverte). Warnings of the other countries: national weather services, via the WMO Severe Weather Information Centre. Outlines of the countries: Natural Earth. Base maps © IGN Géoplateforme and © OpenStreetMap contributors. Relief © Mapterhorn. Picture of the moon: NASA.',
         ],
       },
     ],

@@ -1,8 +1,10 @@
-import type { GeoJSONSource, ImageSource, Map as MapLibreMap } from 'maplibre-gl'
+import type { ExpressionSpecification, GeoJSONSource, ImageSource, Map as MapLibreMap } from 'maplibre-gl'
+import { VIGILANCE_COLORS } from '@/frontend/domain/chart-colors'
 import { cellPosition, fieldAt, type WeatherGrids, type WindField } from '@/frontend/domain/grid'
 import { IMAGE_LAYER_IDS, LAYERS, WIND_STOPS, type LayerId, type LayerState } from '@/frontend/domain/layers'
 import type { ObservedFlashes } from '@/frontend/domain/lightning'
 import { rgbaCss, samplePalette } from '@/frontend/domain/palette'
+import type { Zones } from '@/frontend/domain/vigilance'
 import { CLOUD_LEVELS, type ObservedSky } from '@/frontend/domain/satellite'
 import type { BBox } from '@/shared/grid'
 import { CloudLayer, CloudScene } from './cloud-layer'
@@ -12,6 +14,17 @@ import { WindLayer, type WindState } from './wind-layer'
 
 const layerIdOf = (id: LayerId) => `weather-${id}`
 const ARROW_LAYER = layerIdOf('wind')
+const ZONE_LAYER = layerIdOf('vigilance')
+/** Outline of the zones, always just above them. */
+const ZONE_EDGE_LAYER = `${ZONE_LAYER}-edge`
+
+/** The layers of MapLibre that draw one layer of the list, each with the property and the value of its opacity. */
+function partsOf(id: LayerId, opacity: number) {
+  if (id !== 'vigilance') return [[layerIdOf(id), id === 'wind' ? 'icon-opacity' : 'raster-opacity', opacity] as const]
+  // Close up, a department fills the screen: its outline is enough, and the weather can be read again.
+  const fill: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 6, opacity, 8, opacity * 0.2]
+  return [[ZONE_LAYER, 'fill-opacity', fill] as const, [ZONE_EDGE_LAYER, 'line-opacity', opacity] as const]
+}
 
 /** What the layers show at one hour. */
 export interface WeatherData {
@@ -43,6 +56,26 @@ function drawArrow(color: string): ImageData {
   context.stroke(shape)
   context.fillStyle = color
   context.fill(shape)
+  return context.getImageData(0, 0, size, size)
+}
+
+/** Stripes: a plain colour would be taken for a temperature, and would hide it. They do not lean like the rain. */
+function drawStripes(color: string): ImageData {
+  const size = 24
+  const canvas = new OffscreenCanvas(size, size)
+  const context = canvas.getContext('2d')!
+  context.globalAlpha = 0.28
+  context.fillStyle = color
+  context.fillRect(0, 0, size, size)
+  context.globalAlpha = 1
+  context.strokeStyle = color
+  context.lineWidth = 4
+  // The two others complete the corners, so that the tiles join.
+  for (const shift of [-size, 0, size]) {
+    context.moveTo(shift - 5, -5)
+    context.lineTo(shift + size + 5, size + 5)
+  }
+  context.stroke()
   return context.getImageData(0, 0, size, size)
 }
 
@@ -83,6 +116,36 @@ export class WeatherLayers {
     this.sky = new CloudScene(map)
     this.clouds = new Map(CLOUD_LEVELS.map((id) => [id, new CloudLayer(layerIdOf(id), id, this.sky)]))
     for (const layer of [...this.clouds.values(), this.wind]) map.addLayer(layer, OUTLINE_LAYER)
+
+    for (const level of [3, 4] as const) {
+      map.addImage(`zone-${level}`, drawStripes(VIGILANCE_COLORS[level]), { pixelRatio: 2 })
+    }
+    map.addSource(ZONE_LAYER, { type: 'geojson', data: EMPTY_FEATURES })
+    map.addLayer(
+      {
+        id: ZONE_LAYER,
+        type: 'fill',
+        source: ZONE_LAYER,
+        // Abroad, zones can overlap: the red ones are on top.
+        layout: { 'fill-sort-key': ['get', 'level'] },
+        paint: { 'fill-pattern': ['match', ['get', 'level'], 4, 'zone-4', 'zone-3'], 'fill-antialias': false },
+      },
+      OUTLINE_LAYER,
+    )
+    map.addLayer(
+      {
+        id: ZONE_EDGE_LAYER,
+        type: 'line',
+        source: ZONE_LAYER,
+        // Red over orange on the side that they share.
+        layout: { 'line-sort-key': ['get', 'level'], 'line-join': 'round' },
+        paint: {
+          'line-color': ['match', ['get', 'level'], 4, VIGILANCE_COLORS[4], VIGILANCE_COLORS[3]],
+          'line-width': ['match', ['get', 'level'], 4, 2.5, 1.2],
+        },
+      },
+      OUTLINE_LAYER,
+    )
 
     ARROWS.forEach(({ minSpeed, color }) => map.addImage(`wind-${minSpeed}`, drawArrow(color)))
     const [first, ...others] = ARROWS
@@ -159,6 +222,11 @@ export class WeatherLayers {
     this.map.getSource<ImageSource>(layerId)?.updateImage({ image: canvas, coordinates })
   }
 
+  /** Zones in orange and in red. They do not wait for the forecast. */
+  setZones(zones: Zones) {
+    this.map.getSource<GeoJSONSource>(ZONE_LAYER)?.setData(zones)
+  }
+
   setWind(state: WindState) {
     this.wind.update(state)
   }
@@ -178,13 +246,14 @@ export class WeatherLayers {
     this.stack = layers
     // From the bottom to the top, each layer is placed just under the outline.
     for (const { id, visible, opacity } of layers.toReversed()) {
-      const layerId = layerIdOf(id)
-      if (!this.map.getLayer(layerId)) continue
-      this.map.setLayoutProperty(layerId, 'visibility', visible ? 'visible' : 'none')
       const drawnByUs = id === 'wind-particles' ? this.wind : this.clouds.get(id)
-      if (drawnByUs) drawnByUs.opacity = opacity
-      else this.map.setPaintProperty(layerId, id === 'wind' ? 'icon-opacity' : 'raster-opacity', opacity)
-      this.map.moveLayer(layerId, OUTLINE_LAYER)
+      for (const [layerId, property, value] of partsOf(id, opacity)) {
+        if (!this.map.getLayer(layerId)) continue
+        this.map.setLayoutProperty(layerId, 'visibility', visible ? 'visible' : 'none')
+        if (drawnByUs) drawnByUs.opacity = opacity
+        else this.map.setPaintProperty(layerId, property, value)
+        this.map.moveLayer(layerId, OUTLINE_LAYER)
+      }
     }
     this.map.triggerRepaint()
   }

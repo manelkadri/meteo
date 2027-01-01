@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Inter } from 'next/font/google'
 import { cookies } from 'next/headers'
 import { LANGUAGES } from '@/frontend/language/languages'
+import { APP_NAME } from '@/shared/app'
 import { LANGUAGE_COOKIE, readLanguage } from '@/shared/language'
 import './globals.css'
 
@@ -12,9 +13,9 @@ const chosenLanguage = async () => readLanguage((await cookies()).get(LANGUAGE_C
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: 'MétéoGIS',
+    title: APP_NAME,
     description: LANGUAGES[await chosenLanguage()].text.description,
-    applicationName: 'MétéoGIS',
+    applicationName: APP_NAME,
     icons: { icon: { url: '/icon.svg', type: 'image/svg+xml' } },
   }
 }

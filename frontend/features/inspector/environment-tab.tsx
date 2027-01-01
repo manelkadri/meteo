@@ -5,7 +5,6 @@ import { useAirForecast, useFloodForecast, useRetryFailed } from '@/frontend/api
 import { linePath, niceScale } from '@/frontend/domain/chart'
 import { CHART_COLORS, CHART_INK, STATUS_COLORS } from '@/frontend/domain/chart-colors'
 import {
-  POLLENS,
   POLLUTANTS,
   airLevel,
   bandLevel,
@@ -15,12 +14,16 @@ import {
   type Level,
 } from '@/frontend/domain/environment'
 import { clockLabel, dayOf, hourOf } from '@/frontend/domain/time'
+import { FRANCE } from '@/frontend/domain/countries'
+import { LevelMark, OfficialLink, Period, useHazardName } from '@/frontend/features/alerts/vigilance-lines'
 import { useLanguage } from '@/frontend/language/language-context'
 import { Failure, Loading } from '@/frontend/ui/feedback'
 import { InfoTip } from '@/frontend/ui/info-tip'
 import type { SelectedPoint } from '@/frontend/domain/saved-view'
 import type { AirForecast, FloodForecast, HourlySeries, PointForecast } from '@/shared/forecast'
+import { POLLENS } from '@/shared/pollen'
 import { usePlaceHours } from '@/frontend/workspace/use-place-hours'
+import { useWorkspace } from '@/frontend/workspace/workspace-context'
 
 function known(series: HourlySeries | undefined): number[] {
   return (series ?? []).filter((value): value is number => value !== null)
@@ -32,12 +35,13 @@ const sumOf = (values: number[]) => (values.length ? values.reduce((sum, value) 
 
 export function EnvironmentTab({ point, forecast }: { point: SelectedPoint; forecast?: PointForecast }) {
   const { text, describeError } = useLanguage()
-  const words = text.environment
   const air = useAirForecast(point)
   const flood = useFloodForecast(point)
   const retry = useRetryFailed()
   return (
     <div className="space-y-5">
+      <WarningSection />
+
       {air.data ? (
         <AirSections air={air.data} covered={isInPollenCoverage(point.lng, point.lat)} />
       ) : air.error ? (
@@ -55,21 +59,61 @@ export function EnvironmentTab({ point, forecast }: { point: SelectedPoint; fore
       ) : (
         <Loading>{text.loading.rivers}</Loading>
       )}
-
-      <Section title={words.warnings}>
-        <p className="text-xs text-ink-2">
-          {words.warningsNote}{' '}
-          <a
-            href="https://vigilance.meteofrance.fr"
-            target="_blank"
-            rel="noreferrer"
-            className="text-accent hover:underline"
-          >
-            {words.warningsLink}
-          </a>
-        </p>
-      </Section>
     </div>
+  )
+}
+
+/** Official warnings of the place, the yellow ones included. */
+function WarningSection() {
+  const { warnings } = useWorkspace()
+  const { text, countryName } = useLanguage()
+  const nameOf = useHazardName()
+  const retry = useRetryFailed()
+  const words = text.alerts
+  if (!warnings.place) return null
+  const { country, department, knowledge, ahead, vague } = warnings.place
+  const place = department ?? (country && countryName(country)) ?? ''
+
+  /** What can be said when there is nothing to list. */
+  function silence(): ReactNode {
+    if (knowledge === 'failed') return <Failure title={text.failures.warnings} message={words.unknown} onRetry={retry} />
+    if (knowledge === 'loading') return <Loading>{text.loading.warnings}</Loading>
+    const reasons = {
+      known: words.nonePlace(place),
+      unshared: words.unshared(place),
+      overseas: words.overseas,
+      sea: words.noneAtSea,
+    }
+    return <p className="text-xs text-ink-2">{reasons[knowledge]}</p>
+  }
+
+  return (
+    <Section title={words.title}>
+      {ahead.length === 0 ? (
+        silence()
+      ) : (
+        <>
+          <p className="text-xs text-ink-2">{department ? words.place(department) : place}</p>
+          <ul className="mt-1.5 space-y-1.5">
+            {ahead.map((warning, index) => (
+              <li key={index} className="flex items-start gap-2">
+                <LevelMark level={warning.level} className="mt-1" />
+                <span>
+                  <span className="font-medium">{words.line(words.levels[warning.level], nameOf(warning))}</span>
+                  <span className="block text-xs text-ink-2 first-letter:uppercase">
+                    <Period {...warning} />
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {vague && <p className="mt-1.5 text-xs text-ink-2">{words.vague}</p>}
+      <p className="mt-1.5 text-xs">
+        <OfficialLink country={country ?? FRANCE} />
+      </p>
+    </Section>
   )
 }
 

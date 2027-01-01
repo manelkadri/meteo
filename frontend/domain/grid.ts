@@ -21,6 +21,9 @@ export const FRANCE_BOUNDS: [[number, number], [number, number]] = [
   [9.9, 51.3],
 ]
 export const FRANCE_CENTER = { lng: 2.25, lat: 46.6 }
+
+/** The flat map and the globe stop there: further away, a few points of forecast would stand for a whole country. */
+export const MIN_ZOOM = 4.2
 /** Zoom at which the globe shows the whole country. */
 export const FRANCE_ZOOM = 5
 
@@ -96,23 +99,18 @@ export function sampleField(grid: WeatherGrid, field: Float32Array, timeIndex: n
 }
 
 /** False beyond the last hour of the model. */
-export function hasValues({ grid, field, timeIndex }: FieldAtHour): boolean {
+export const hasValues = (field: FieldAtHour) => valuesOf(field).length > 0
+
+/** Values of one hour, without the missing ones. */
+export function valuesOf({ grid, field, timeIndex }: FieldAtHour): Float32Array {
   const start = timeIndex * grid.cells
-  return field?.subarray(start, start + grid.cells).some((value) => !Number.isNaN(value)) ?? false
+  return field?.subarray(start, start + grid.cells).filter((value) => !Number.isNaN(value)) ?? new Float32Array()
 }
 
 /** Mean of a variable over the whole grid at one hour, or null without data. */
-export function meanOverGrid({ grid, field, timeIndex }: FieldAtHour): number | null {
-  if (!field) return null
-  const start = timeIndex * grid.cells
-  let sum = 0
-  let count = 0
-  for (const value of field.subarray(start, start + grid.cells)) {
-    if (Number.isNaN(value)) continue
-    sum += value
-    count++
-  }
-  return count ? sum / count : null
+export function meanOverGrid(field: FieldAtHour): number | null {
+  const values = valuesOf(field)
+  return values.length > 0 ? values.reduce((sum, value) => sum + value, 0) / values.length : null
 }
 
 /** Wind as components towards east and north (km/h). Unlike a direction, they can be interpolated. */

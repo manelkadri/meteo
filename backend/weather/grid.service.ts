@@ -10,9 +10,10 @@ import {
   type ModelChoice,
 } from '@/shared/forecast'
 import { gridSize, gridStep, type GridArea } from '@/shared/grid'
+import { POLLENS, pollenLevel } from '@/shared/pollen'
 import { MemoryCache } from '../cache/memory-cache'
 import { HOUR_MS, localHours } from './local-hours'
-import { FORECAST_TTL_MS, STALE_FORECAST_MS, callOpenMeteo, modelParam, type RawLocation } from './open-meteo'
+import { FORECAST_TTL_MS, STALE_FORECAST_MS, callOpenMeteo, modelParam, pickSeries, type RawLocation } from './open-meteo'
 
 /** Forecast of one point of the lattice, in universal time: it serves every zone and every time zone. */
 interface PointSeries {
@@ -33,24 +34,45 @@ interface Source {
   model: ModelChoice
 }
 
-/** One upstream request for all the points. */
-async function loadPoints({ group, model }: Source, positions: [lat: number, lng: number][]): Promise<PointSeries[]> {
-  const variables: readonly GridVariable[] = GRID_GROUPS[group]
-  const raw = await callOpenMeteo<RawLocation | RawLocation[]>(
+const POLLEN_KEYS = POLLENS.map(({ key }) => key)
+
+/** The day before, enough for any time zone, and the days of the forecast. */
+const period = (days: number) => ({ timeformat: 'unixtime', past_days: 1, forecast_days: days })
+
+function callSource({ group, model }: Source, places: { latitude: string; longitude: string }) {
+  if (group === 'environment') {
+    const hourly = ['european_aqi', 'uv_index', ...POLLEN_KEYS].join(',')
+    // Seven days is the most that this service accepts. It knows the first four or five.
+    return callOpenMeteo<RawLocation | RawLocation[]>('air', { ...places, hourly, ...period(7) }, 25_000)
+  }
+  return callOpenMeteo<RawLocation | RawLocation[]>(
     'forecast',
     {
-      latitude: positions.map(([lat]) => Number(lat.toFixed(4))).join(','),
-      longitude: positions.map(([, lng]) => Number(lng.toFixed(4))).join(','),
-      hourly: variables.join(','),
+      ...places,
+      hourly: GRID_GROUPS[group].join(','),
       ...modelParam(model),
-      timeformat: 'unixtime',
-      // The day before and two more days: enough for any time zone, and for a forecast kept overnight.
-      past_days: 1,
-      forecast_days: FORECAST_DAYS + 2,
+      // Two more days: a forecast can be kept overnight.
+      ...period(FORECAST_DAYS + 2),
       wind_speed_unit: 'kmh',
     },
     25_000,
   )
+}
+
+function readSeries(hourly: RawLocation['hourly'], name: GridVariable): Float32Array {
+  if (name === 'pollen_level') {
+    const pollens = pickSeries(hourly, POLLEN_KEYS)
+    return Float32Array.from(hourly.time ?? [], (_, index) => pollenLevel(pollens, index) ?? NaN)
+  }
+  return Float32Array.from(hourly[name] ?? [], (value) => (value === null ? NaN : Number(value)))
+}
+
+/** One upstream request for all the points. */
+async function loadPoints(source: Source, positions: [lat: number, lng: number][]): Promise<PointSeries[]> {
+  const raw = await callSource(source, {
+    latitude: positions.map(([lat]) => Number(lat.toFixed(4))).join(','),
+    longitude: positions.map(([, lng]) => Number(lng.toFixed(4))).join(','),
+  })
   // A single point is answered without an array.
   const locations = Array.isArray(raw) ? raw : [raw]
   if (locations.length !== positions.length) throw new ApiError('parse', 'Grille météo incomplète.')
@@ -59,9 +81,7 @@ async function loadPoints({ group, model }: Source, positions: [lat: number, lng
   return locations.map(({ hourly }) => {
     const start = Number(hourly.time?.[0]) * 1000
     if (!Number.isFinite(start)) throw new ApiError('parse', 'Aucune échéance renvoyée par la source.')
-    const values = Object.fromEntries(
-      variables.map((name) => [name, Float32Array.from(hourly[name] ?? [], (value) => (value === null ? NaN : Number(value)))]),
-    )
+    const values = Object.fromEntries(GRID_GROUPS[source.group].map((name) => [name, readSeries(hourly, name)]))
     return { start, values, fetchedAt }
   })
 }
