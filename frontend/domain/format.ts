@@ -1,5 +1,5 @@
 import { LAYERS, type LayerId } from './layers'
-import { dayOf, hourOf, zonedParts } from './time'
+import { dayOf, hourOf, timeZoneCity, zonedParts } from './time'
 
 /** Shown wherever the source has no value. */
 export const NO_VALUE = '–'
@@ -152,12 +152,23 @@ export function createFormats(locale: string, words: ValueWords) {
     return `${day}, ${formatClock(date, timeZone)}`
   }
 
+  /** Where a time zone is used: "Paris", "New York", and "Royaume-Uni" for London in French. */
+  function timeZonePlace(timeZone: string): string {
+    const city = timeZoneCity(timeZone)
+    if (locale.startsWith('en') || city === 'Paris') return city
+    const parts = new Intl.DateTimeFormat(locale, { timeZone, timeZoneName: 'shortGeneric' }).formatToParts(new Date())
+    // "heure : Royaume-Uni"
+    const name = parts.find(({ type }) => type === 'timeZoneName')?.value
+    return name?.match(/\s:\s(.+)$/)?.[1] ?? city
+  }
+
   const regions = new Intl.DisplayNames(locale, { type: 'region' })
   /** Name of a country, from its ISO code. */
   const countryName = (code: string) => regions.of(code) ?? code
 
   return {
     countryName,
+    timeZonePlace,
     formatNumber,
     formatQuantity,
     formatShare,

@@ -23,7 +23,8 @@ export const fr = {
   retry: 'Réessayer',
   detail: (reason: string) => `Détail : ${reason}`,
   moreAbout: (label: string) => `En savoir plus : ${label}`,
-  timeOf: (city: string) => `heure de ${city}`,
+  /** Most places would need another word than "de": "du Royaume-Uni", "d’Égypte". */
+  timeOf: (place: string) => (place === 'Paris' ? 'heure de Paris' : `heure locale : ${place}`),
 
   errors: {
     offline: 'Connexion au serveur impossible. Vérifiez votre accès à Internet.',
@@ -120,8 +121,10 @@ export const fr = {
     legend: 'Légende',
     windAt: (height: string) => `Vent à ${height}`,
     clouds: 'Nuages',
-    credits: ({ source, satelliteYear, air, warnings }: {
+    credits: ({ source, basemap, satelliteYear, air, warnings }: {
       source: string
+      /** Null on the globe, which has its own images. */
+      basemap: string | null
       satelliteYear: number | null
       air: boolean
       warnings: { france: boolean; world: boolean }
@@ -131,7 +134,7 @@ export const fr = {
         satelliteYear && `données Meteosat EUMETSAT modifiées ${satelliteYear} (CC BY 4.0)`,
         warnings.france && 'vigilance Météo-France (Licence Ouverte)',
         warnings.world && 'alertes des services météo nationaux via l’OMM',
-        '© IGN, © OpenStreetMap, © Mapterhorn',
+        `© IGN, ${basemap === 'osm' ? 'OpenFreeMap, © OpenMapTiles, ' : ''}© OpenStreetMap, © Mapterhorn`,
       ]
         .filter(Boolean)
         .join(', '),
@@ -148,6 +151,9 @@ export const fr = {
   },
 
   failures: {
+    page: 'La page ne peut pas s’afficher',
+    notFound: 'Cette page n’existe pas',
+    openMap: 'Ouvrir la carte',
     map: 'La carte ne peut pas s’afficher',
     mapMessage: 'Une erreur est survenue. Si réessayer ne suffit pas, mettez le navigateur à jour.',
     globe: 'Le globe ne peut pas s’afficher',
@@ -191,8 +197,13 @@ export const fr = {
       dust: 'tempête de sable ou de poussière',
       fog: 'brouillard',
       air: 'air pollué',
+      dryness: 'air très sec',
+      road: 'conduite difficile',
       other: 'autre danger',
     },
+    /** Followed by the words of the service, which cannot be translated. */
+    otherNamed: (words: string) => `autre danger (« ${words} »)`,
+    storm: (name: string) => `Tempête ${name}`,
     line: (level: string, hazards: string) => `Vigilance ${level.toLowerCase()} : ${hazards}`,
     later: (hazard: string, start: string) => `${hazard} dès ${start}`,
     until: (end: string) => `jusqu’au ${end}`,
@@ -215,7 +226,7 @@ export const fr = {
     unknown: 'Impossible de savoir s’il y a des alertes en ce moment.',
     issued: (time: string, end: string) => `France métropolitaine, bulletin du ${time}, valable jusqu’au ${end}.`,
     relayed: (service: string, time: string, zone: string) =>
-      `Alertes de : ${service}. Reçues par l’Organisation météorologique mondiale, lues à ${time} (${zone}).`,
+      `Alertes et noms des zones : ${service}. Reçues par l’Organisation météorologique mondiale, lues à ${time} (${zone}).`,
     anyService: 'service météo national',
     officialMap: 'Carte et conseils officiels',
     officialSite: 'Site officiel',
@@ -893,6 +904,7 @@ export const fr = {
         title: 'Fonds de carte',
         paragraphs: [
           'Le Plan IGN n’est détaillé qu’en France. À l’étranger, il devient flou ou blanc quand on zoome : choisissez OpenStreetMap ou la photo aérienne.',
+          'Les noms d’OpenStreetMap suivent la langue choisie, en 2D et en relief. Ceux du Plan IGN font partie de l’image : ils restent en français. Sur le globe, OpenStreetMap écrit chaque nom dans la langue de son pays.',
         ],
       },
       {

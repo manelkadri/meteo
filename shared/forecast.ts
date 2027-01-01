@@ -202,6 +202,10 @@ export interface Place {
   timeZone?: string
 }
 
+export interface PlaceName {
+  name: string
+}
+
 export interface Locality {
   name: string
   department?: string

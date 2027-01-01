@@ -14,6 +14,7 @@ const WORDS: [Hazard, RegExp][] = [
   ['landslide', /landslid|mudslid|debris flow|geological|deslizamiento|glissement|frana|оползн/i],
   ['fire', /\bfires?\b|red flag|incendi|feux? de|waldbrand|пожар|kebakaran|حرائق/i],
   ['air', /air (quality|stagnation|pollution)|smoke|ozone|calidad del aire|qualité de l.air/i],
+  ['dryness', /dry.?air|air sec/i],
   ['dust', /\bdust|\bsand|polvo|arena|sable|poussière|haboob|пыльн|غبار|رملي/i],
   ['fog', /\bfog|\bmist\b|niebla|neblina|nevoeiro|brouillard|nebbia|nebel|visibil|туман|ضباب|kabut/i],
   ['storm', /thunder|lightning|\bhail|orage|tormenta|trovoada|granizo|temporal[ei]|tempestade|gewitter|petir|гроз|رعد/i],
@@ -27,7 +28,14 @@ const WORDS: [Hazard, RegExp][] = [
   ['flood', /flood|inundaci|inonda|crue|high water|hydrolog|riverine|crecida|alluvion|hochwasser|наводн|павод|banjir|سيول/i],
   ['rain', /rain|lluvia|chuva|pluie|pioggia|regen|precipita|shower|\bwet\b|aguacero|дожд|ливен|осадк|hujan|أمطار|مطر/i],
   ['wind', /wind|gale|gust|squall|vient|vent[os]?\b|ventos|vendaval|sturm|storm|ветер|ветр|angin|رياح/i],
+  ['road', /traffic|\broads?\b|driving/i],
 ]
+
+/** "Yellow Warning", "Other dangers" or "No text" say nothing of the danger. */
+const EMPTY = /^((yellow|amber|orange|red|severe|weather|other|dangers?|warnings?|alerts?|advisory|no text)\b\s*)+$/i
+
+/** Words of a service, or nothing when they do not help. */
+export const wordsOf = (event: string | null) => (event ?? '').trim().replace(EMPTY, '')
 
 export function hazardOf(event: string): Hazard {
   return WORDS.find(([, words]) => words.test(event))?.[0] ?? 'other'

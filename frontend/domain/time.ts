@@ -65,8 +65,12 @@ export function timeZoneOffsetLabel(timeZone: string, at: Date): string {
   return `UTC${offset >= 0 ? '+' : '−'}${hours}${minutes ? `:${pad2(minutes)}` : ''}`
 }
 
-/** "Europe/Paris" to "Paris", "America/New_York" to "New York". */
+/**
+ * "Europe/Paris" to "Paris", "America/New_York" to "New York": English names. Zones at sea have no city, and
+ * "Etc/GMT+3" means three hours behind: "UTC−3".
+ */
 export function timeZoneCity(timeZone: string): string {
+  if (!timeZone.includes('/') || timeZone.startsWith('Etc/')) return timeZoneOffsetLabel(timeZone, new Date())
   return (timeZone.split('/').pop() ?? timeZone).replace(/_/g, ' ')
 }
 

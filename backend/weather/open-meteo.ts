@@ -7,6 +7,7 @@ const ENDPOINTS = {
   air: 'https://air-quality-api.open-meteo.com/v1/air-quality',
   flood: 'https://flood-api.open-meteo.com/v1/flood',
   geocoding: 'https://geocoding-api.open-meteo.com/v1/search',
+  place: 'https://geocoding-api.open-meteo.com/v1/get',
 } as const
 
 /** The models are recomputed every three to six hours: asking more often would only spend the quota. */

@@ -10,6 +10,7 @@ const LINKS = [
   { label: 'EUMETSAT', href: 'https://view.eumetsat.int/' },
   { label: 'Géoplateforme IGN', href: 'https://geoservices.ign.fr/' },
   { label: 'OpenStreetMap', href: 'https://www.openstreetmap.org/' },
+  { label: 'OpenFreeMap', href: 'https://openfreemap.org/' },
   { label: 'Mapterhorn', href: 'https://mapterhorn.com/' },
   { label: 'CesiumJS', href: 'https://cesium.com/platform/cesiumjs/' },
 ]

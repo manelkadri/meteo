@@ -12,7 +12,7 @@ import { useWorkspace } from '@/frontend/workspace/workspace-context'
 import { EngineFailure, ForecastStatus, MapControls, MapCredits, MapLoading, MapNotice, Origins } from './overlays'
 import { CursorReading } from './cursor-reading'
 import { Legend } from './legend'
-import { BASEMAP_IDS, HILLSHADE_LAYER, TERRAIN_SOURCE, applyTheme, basemapLayer } from './map-style'
+import { HILLSHADE_LAYER, TERRAIN_SOURCE, applyLanguage, applyTheme, showBasemap } from './map-style'
 import { PointCard, isOnCard, type Follow } from './point-card'
 import { tiltWithTouchpad } from './touchpad'
 import { FIT_FRANCE, useMap, type LoadedMap } from './use-map'
@@ -30,7 +30,7 @@ export function MapView() {
 function MapEngine({ onReset }: { onReset: () => void }) {
   const workspace = useWorkspace()
   const { mode, basemap, view, selectPoint, reportView, forecast, loading, registerCapture } = workspace
-  const { text } = useLanguage()
+  const { id: language, text } = useLanguage()
   const { theme } = useTheme()
   const container = useRef<HTMLDivElement>(null)
   const card = useRef<HTMLDivElement>(null)
@@ -38,6 +38,7 @@ function MapEngine({ onReset }: { onReset: () => void }) {
     container,
     basemap,
     theme,
+    language,
     initialView: view,
     onClick: (place, pixel) => {
       if (!isOnCard(card.current, pixel)) selectPoint(place)
@@ -54,7 +55,16 @@ function MapEngine({ onReset }: { onReset: () => void }) {
     })
   }, [loaded, registerCapture])
 
-  useBasemap(loaded)
+  useEffect(() => {
+    if (!loaded) return
+    applyLanguage(loaded.map, language)
+    // The library calls it "Map", whatever the language.
+    loaded.map.getCanvas().setAttribute('aria-label', text.map.main)
+  }, [loaded, language, text])
+
+  useEffect(() => {
+    if (loaded) showBasemap(loaded.map, basemap)
+  }, [loaded, basemap])
   useEffect(() => {
     if (loaded) applyTheme(loaded.map, theme)
   }, [loaded, theme])
@@ -107,16 +117,6 @@ function MapEngine({ onReset }: { onReset: () => void }) {
       )}
     </div>
   )
-}
-
-function useBasemap(loaded: LoadedMap | null) {
-  const { basemap } = useWorkspace()
-  useEffect(() => {
-    if (!loaded) return
-    for (const id of BASEMAP_IDS) {
-      loaded.map.setLayoutProperty(basemapLayer(id), 'visibility', id === basemap ? 'visible' : 'none')
-    }
-  }, [loaded, basemap])
 }
 
 /** Terrain mesh, tilt of the camera. The relief and the clouds are lit by the sun of the selected hour. */

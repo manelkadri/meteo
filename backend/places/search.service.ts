@@ -1,5 +1,5 @@
 import 'server-only'
-import type { Place } from '@/shared/forecast'
+import type { Place, PlaceName } from '@/shared/forecast'
 import type { LanguageId } from '@/shared/language'
 import { MemoryCache } from '../cache/memory-cache'
 import { callOpenMeteo } from '../weather/open-meteo'
@@ -19,11 +19,20 @@ interface RawPlace {
 }
 
 const cache = new MemoryCache<Place[]>(SEARCH_TTL_SECONDS * 1000, 500)
+const names = new MemoryCache<PlaceName>(SEARCH_TTL_SECONDS * 1000, 500)
 
 function areaLabel(place: RawPlace): string {
   const parts = [place.admin2, place.admin1]
   if (place.country_code !== 'FR') parts.push(place.country)
   return [...new Set(parts.filter(Boolean))].join(', ')
+}
+
+/** Name of a place that is already known, in another language: London for Londres. */
+export function getPlaceName(id: number, language: LanguageId): Promise<PlaceName> {
+  return names.getOrLoad(`${language},${id}`, async () => {
+    const { name } = await callOpenMeteo<RawPlace>('place', { id, language, format: 'json' })
+    return { name }
+  })
 }
 
 export function searchPlaces(query: string, language: LanguageId): Promise<Place[]> {

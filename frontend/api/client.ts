@@ -9,6 +9,7 @@ import type {
   ModelChoice,
   ModelsForecast,
   Place,
+  PlaceName,
   PointForecast,
 } from '@/shared/forecast'
 import { ApiError, type ApiErrorBody } from '@/shared/errors'
@@ -59,5 +60,6 @@ export const api = {
   countries: () => getJson<Parameters<typeof toCountries>[0]>('/geo/pays.geojson').then(toCountries),
   locality: (position: Coordinates, language: LanguageId) =>
     getJson<Locality | null>('/api/places/reverse', { ...at(position), language }),
+  placeName: (id: number, language: LanguageId) => getJson<PlaceName>('/api/places/name', { id, language }),
   searchPlaces: (query: string, language: LanguageId) => getJson<Place[]>('/api/places/search', { q: query, language }),
 }

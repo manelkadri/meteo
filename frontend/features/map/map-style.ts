@@ -1,12 +1,15 @@
 import type { Map as MapLibreMap, RasterLayerSpecification, SkySpecification, StyleSpecification } from 'maplibre-gl'
 import { BASEMAPS, DARK_DRAWING, type BasemapId } from '@/frontend/domain/basemaps'
 import { BASEMAP_TILES } from '@/frontend/domain/tiles'
+import type { LanguageId } from '@/shared/language'
 import type { Theme } from '@/shared/theme'
+import { GLYPHS, NAMED_GROUND, NAMED_GROUND_SOURCE, namedGroundLayers } from './named-ground'
 
 export const EMPTY_FEATURES: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
 
-export const BASEMAP_IDS = BASEMAPS.map(({ id }) => id)
-export const basemapLayer = (id: BasemapId) => `basemap-${id}`
+/** Basemaps that come as images. OpenStreetMap is drawn by the browser, in many layers. */
+const IMAGES = BASEMAPS.filter(({ id }) => id !== 'osm')
+const imageLayer = (id: BasemapId) => `basemap-${id}`
 
 /** Ids of the fixed layers. Weather layers are inserted between the hillshade and the outline. */
 export const HILLSHADE_LAYER = 'hillshade'
@@ -46,10 +49,25 @@ const hillshadeIn = (theme: Theme) =>
 
 const outlineIn = (theme: Theme) => ({ 'line-color': theme === 'dark' ? '#f0f0f3' : '#1d1d1f' })
 
+const visibleIf = (visible: boolean) => (visible ? ('visible' as const) : ('none' as const))
+
+export function showBasemap(map: MapLibreMap, shown: BasemapId) {
+  for (const { id } of IMAGES) map.setLayoutProperty(imageLayer(id), 'visibility', visibleIf(id === shown))
+  for (const { id } of namedGroundLayers('light', 'fr')) map.setLayoutProperty(id, 'visibility', visibleIf(shown === 'osm'))
+}
+
+/** Writes the names of the places in a language, without drawing the map again. */
+export function applyLanguage(map: MapLibreMap, language: LanguageId) {
+  for (const layer of namedGroundLayers('light', language)) {
+    if (layer.type === 'symbol') map.setLayoutProperty(layer.id, 'text-field', layer.layout?.['text-field'])
+  }
+}
+
 /** Changes the colours of the ground. The weather is redrawn on its own. */
 export function applyTheme(map: MapLibreMap, theme: Theme) {
   const paints = [
-    ...BASEMAPS.filter(({ drawn }) => drawn).map(({ id }) => [basemapLayer(id), drawingIn(theme)] as const),
+    ...IMAGES.filter(({ drawn }) => drawn).map(({ id }) => [imageLayer(id), drawingIn(theme)] as const),
+    ...namedGroundLayers(theme, 'fr').map(({ id, paint }) => [id, paint] as const),
     [HILLSHADE_LAYER, hillshadeIn(theme)] as const,
     [OUTLINE_LAYER, outlineIn(theme)] as const,
   ]
@@ -59,28 +77,35 @@ export function applyTheme(map: MapLibreMap, theme: Theme) {
   map.setSky(skyIn(theme))
 }
 
-export function createMapStyle(basemap: BasemapId, theme: Theme): StyleSpecification {
+export function createMapStyle(basemap: BasemapId, theme: Theme, language: LanguageId): StyleSpecification {
+  const named = namedGroundLayers(theme, language).map((layer) => ({
+    ...layer,
+    layout: { ...layer.layout, visibility: visibleIf(basemap === 'osm') } as never,
+  }))
   return {
     version: 8,
+    glyphs: GLYPHS,
     sky: skyIn(theme),
     sources: {
       ...Object.fromEntries(
-        BASEMAP_IDS.map((id) => {
+        IMAGES.map(({ id }) => {
           const { url, maxZoom } = BASEMAP_TILES[id]
           return [id, { type: 'raster' as const, tiles: [url], tileSize: 256, maxzoom: maxZoom }]
         }),
       ),
+      [NAMED_GROUND]: NAMED_GROUND_SOURCE,
       // MapLibre advises two sources: the terrain mesh and the hillshade do not load the same tiles.
       [TERRAIN_SOURCE]: { type: 'raster-dem', url: TERRAIN_TILES, tileSize: 512 },
       hillshade: { type: 'raster-dem', url: TERRAIN_TILES, tileSize: 512 },
       outline: { type: 'geojson', data: '/geo/france-metropolitaine.geojson' },
     },
     layers: [
-      ...BASEMAPS.map(({ id, drawn }) => ({
-        id: basemapLayer(id),
+      ...named.filter(({ type }) => type !== 'symbol'),
+      ...IMAGES.map(({ id, drawn }) => ({
+        id: imageLayer(id),
         type: 'raster' as const,
         source: id,
-        layout: { visibility: id === basemap ? ('visible' as const) : ('none' as const) },
+        layout: { visibility: visibleIf(id === basemap) },
         paint: drawn ? drawingIn(theme) : {},
       })),
       {
@@ -96,6 +121,8 @@ export function createMapStyle(basemap: BasemapId, theme: Theme): StyleSpecifica
         source: 'outline',
         paint: { ...outlineIn(theme), 'line-width': 1, 'line-opacity': 0.5 },
       },
+      // Above the weather, which would make them pale.
+      ...named.filter(({ type }) => type === 'symbol'),
     ],
   }
 }

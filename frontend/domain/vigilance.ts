@@ -109,6 +109,20 @@ export function warningsAt(map: WarningMap, lng: number, lat: number): Warning[]
   return [...found]
 }
 
+/** « Tempête hivernale, dénommée "Eric" », « Tempête hivernale "Eric" », « la tempête 'Nils' », « la dépression baptisée 'AUSTEN' », « la tempête Ana ». */
+const STORM_NAMES = [
+  /(?:nommée?|baptisée?|appelée?|[Tt]empête|[Oo]uragan|[Cc]yclone|[Dd]épression)(?:\s+\p{Ll}+)?\s+["'«“‘]\s*(\p{Lu}[^"'»”’]{1,30}?)\s*["'»”’]/u,
+  /(?:nommée?|baptisée?|appelée?|[Tt]empête|[Oo]uragan|[Cc]yclone)\s+(\p{Lu}\p{Ll}[\p{L}-]+)/u,
+]
+
+/** Name of the storm that a French bulletin speaks of. It is only given inside the text. */
+export function stormIn(summary: string[]): string | null {
+  const text = summary.join('\n')
+  const name = STORM_NAMES.map((pattern) => text.match(pattern)?.[1]).find(Boolean)
+  // Some bulletins shout it: "AUSTEN".
+  return name?.toLowerCase().replace(/(?<!\p{L})\p{L}/gu, (letter) => letter.toUpperCase()) ?? null
+}
+
 /** Midnight that follows an instant. */
 function endOfDay(instant: number, timeZone: string): number {
   const { hour, minute, second } = zonedParts(new Date(instant), timeZone)

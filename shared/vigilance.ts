@@ -1,3 +1,5 @@
+import type { LanguageId } from './language'
+
 /** Official weather warnings: what `backend/` returns. */
 
 /** The nine of Météo-France, in its order: it numbers them from 1. */
@@ -14,6 +16,8 @@ export const HAZARDS = [
   'dust',
   'fog',
   'air',
+  'dryness',
+  'road',
   'other',
 ] as const
 
@@ -55,7 +59,8 @@ export interface WorldWarnings {
 }
 
 export interface WeatherService {
-  name: string | null
+  /** In each language of the interface, or else in the nearest one that the service gives. Null when it is not known. */
+  name: Record<LanguageId, string> | null
   link: string | null
 }
 

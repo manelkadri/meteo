@@ -1,10 +1,11 @@
 import 'server-only'
 import { ApiError } from '@/shared/errors'
+import type { LanguageId } from '@/shared/language'
 import type { VigilanceLevel, WeatherService, WorldLevels, WorldWarning, WorldWarnings } from '@/shared/vigilance'
 import { MemoryCache } from '../cache/memory-cache'
 import { polygonsOf, simplifyPolygons } from '../geometry/simplify'
 import { fetchJson } from '../http/fetch-json'
-import { hazardOf } from './world-hazards'
+import { hazardOf, wordsOf } from './world-hazards'
 
 /**
  * Severe Weather Information Centre of the World Meteorological Organization. It gathers the official warnings of the
@@ -42,9 +43,14 @@ interface RawWarning {
   areadesc: string | null
 }
 
+interface SourceName {
+  code: string
+  name: string
+}
+
 interface RawSources {
   sources: {
-    source: { sourceId: string; byLanguage: { name: string }[]; metLink?: string; capAlertFeedStatus?: string }
+    source: { sourceId: string; byLanguage: SourceName[]; metLink?: string; capAlertFeedStatus?: string }
   }[]
 }
 
@@ -54,7 +60,17 @@ const COUNTRIES: Record<string, string> = { 'uk-metoffice-en': 'GB', 'uk-bviddm-
 const countryOf = (source: string) => COUNTRIES[source] ?? source.slice(0, 2).toUpperCase()
 
 /** "Spain: Agencia Estatal de Meteorología" gives the name without the country. */
-const nameOfService = (name: string) => name.slice(name.indexOf(':') + 1).trim() || null
+const withoutCountry = (name: string) => name.slice(name.indexOf(':') + 1).trim()
+
+/** Name of a service in a language. English is the next best, then whatever the service gives. */
+function nameOfService(names: SourceName[]): WeatherService['name'] {
+  const nameIn = (language: LanguageId) =>
+    [language, 'en', names[0]?.code]
+      .map((code) => withoutCountry(names.find((name) => name.code === code)?.name ?? ''))
+      .find(Boolean)
+  const [fr, en] = [nameIn('fr'), nameIn('en')]
+  return fr && en ? { fr, en } : null
+}
 
 const safeLink = (link: string | undefined) => (link && /^https?:\/\//.test(link) ? link : null)
 
@@ -66,7 +82,7 @@ const loadServices = () =>
       if (source.capAlertFeedStatus !== 'operating') continue
       // The first source of a country is its weather service.
       found[countryOf(source.sourceId)] ??= {
-        name: nameOfService(source.byLanguage[0]?.name ?? ''),
+        name: nameOfService(source.byLanguage),
         link: safeLink(source.metLink),
       }
     }
@@ -108,7 +124,7 @@ function areasOf(text: string): { areas: string[]; cut?: true } {
 const isLevel = (severity: number): severity is VigilanceLevel => severity >= 2 && severity <= 4
 
 function toWarning(raw: RawWarning): Omit<WorldWarning, 'zones'> | null {
-  const event = raw.event?.trim().replace(/^(no text|weather|other dangers?)$/i, '') ?? ''
+  const event = wordsOf(raw.event)
   // A few services also publish the end of a danger, as a green warning.
   if (!isLevel(raw.s) || raw.u === 1 || /\bgreen\b/i.test(event)) return null
   const hazard = hazardOf(event)

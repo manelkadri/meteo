@@ -117,13 +117,13 @@ export const en: Texts = {
     legend: 'Legend',
     windAt: (height) => `Wind at ${height}`,
     clouds: 'Clouds',
-    credits: ({ source, satelliteYear, air, warnings }) =>
+    credits: ({ source, basemap, satelliteYear, air, warnings }) =>
       [
         `Data by Open-Meteo, ${source}${air ? ', Copernicus CAMS' : ''} (CC BY 4.0)`,
         satelliteYear && `modified EUMETSAT Meteosat data ${satelliteYear} (CC BY 4.0)`,
         warnings.france && 'warnings by Météo-France (Licence Ouverte)',
         warnings.world && 'warnings of the national weather services via the WMO',
-        '© IGN, © OpenStreetMap, © Mapterhorn',
+        `© IGN, ${basemap === 'osm' ? 'OpenFreeMap, © OpenMapTiles, ' : ''}© OpenStreetMap, © Mapterhorn`,
       ]
         .filter(Boolean)
         .join(', '),
@@ -140,6 +140,9 @@ export const en: Texts = {
   },
 
   failures: {
+    page: 'The page cannot be displayed',
+    notFound: 'This page does not exist',
+    openMap: 'Open the map',
     map: 'The map cannot be displayed',
     mapMessage: 'Something went wrong. If trying again is not enough, update your browser.',
     globe: 'The globe cannot be displayed',
@@ -181,8 +184,12 @@ export const en: Texts = {
       dust: 'dust or sand storm',
       fog: 'fog',
       air: 'polluted air',
+      dryness: 'very dry air',
+      road: 'difficult driving',
       other: 'other danger',
     },
+    otherNamed: (words) => `other danger (“${words}”)`,
+    storm: (name) => `Storm ${name}`,
     line: (level, hazards) => `${level} warning: ${hazards}`,
     later: (hazard, start) => `${hazard} from ${start}`,
     until: (end) => `until ${end}`,
@@ -205,7 +212,7 @@ export const en: Texts = {
     unknown: 'There is no way to tell whether there are warnings right now.',
     issued: (time, end) => `Mainland France, bulletin of ${time}, valid until ${end}.`,
     relayed: (service, time, zone) =>
-      `Warnings by: ${service}. Received by the World Meteorological Organization, read at ${time} (${zone}).`,
+      `Warnings and names of the areas: ${service}. Received by the World Meteorological Organization, read at ${time} (${zone}).`,
     anyService: 'national weather service',
     officialMap: 'Official map and advice',
     officialSite: 'Official site',
@@ -374,7 +381,7 @@ export const en: Texts = {
   },
 
   basemaps: {
-    'plan-ign': { name: 'IGN map', short: 'IGN map' },
+    'plan-ign': { name: 'IGN map, names in French', short: 'IGN map' },
     osm: { name: 'OpenStreetMap', short: 'OSM' },
     ortho: { name: 'Aerial photo', short: 'Photo' },
   },
@@ -876,6 +883,7 @@ export const en: Texts = {
         title: 'Base maps',
         paragraphs: [
           'The IGN map is only detailed in France. Abroad, it turns blurry or white as you zoom in: choose OpenStreetMap or the aerial photo.',
+          'The names of OpenStreetMap follow the chosen language, in 2D and in relief. Those of the IGN map are part of the image: they stay in French. On the globe, OpenStreetMap writes each name in the language of its country.',
         ],
       },
       {

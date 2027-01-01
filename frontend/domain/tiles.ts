@@ -5,6 +5,7 @@ import type { BasemapId } from './basemaps'
 /** Heights written in the colours of the image (Terrarium encoding), 512 pixels a side. */
 export const TERRAIN_TILES = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'
 
+/** For the globe, which only takes images: each name is in the language of its country. The map has better. */
 const OSM_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 
 const IGN_LAYERS = {

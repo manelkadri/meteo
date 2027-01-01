@@ -7,8 +7,7 @@ import { useRetryFailed } from '@/frontend/api/hooks'
 import { VIGILANCE_COLORS } from '@/frontend/domain/chart-colors'
 import { FRANCE } from '@/frontend/domain/countries'
 import { capitalize } from '@/frontend/domain/format'
-import { timeZoneCity } from '@/frontend/domain/time'
-import { alertsAhead, countYellow, countriesAhead, timeZoneOf, type Alert } from '@/frontend/domain/vigilance'
+import { alertsAhead, countYellow, countriesAhead, stormIn, timeZoneOf, type Alert } from '@/frontend/domain/vigilance'
 import { useLanguage } from '@/frontend/language/language-context'
 import { IconButton } from '@/frontend/ui/button'
 import { Failure, Loading } from '@/frontend/ui/feedback'
@@ -112,13 +111,7 @@ function CountrySection({ country, alerts }: { country: string | null; alerts: A
         <p>{words.none}</p>
       ) : (
         <>
-          {country === FRANCE &&
-            vigilance?.summary.map((line) => (
-              // Written by Météo-France, in French only.
-              <p key={line} lang="fr" className="mb-1.5 text-xs">
-                {line}
-              </p>
-            ))}
+          {country === FRANCE && vigilance && <FrenchSummary lines={vigilance.summary} />}
           <ul className="space-y-2.5 not-first:mt-2.5">
             {alerts.map((alert) => (
               <AlertRow key={`${alert.hazard}-${alert.title}-${alert.level}`} alert={alert} />
@@ -130,6 +123,24 @@ function CountrySection({ country, alerts }: { country: string | null; alerts: A
         {source} <OfficialLink country={country} />
       </p>
     </>
+  )
+}
+
+/** Météo-France writes it in French only. In another language, the list below and the official site say the rest. */
+function FrenchSummary({ lines }: { lines: string[] }) {
+  const { id, text } = useLanguage()
+  const storm = stormIn(lines)
+  const readable = id === 'fr' ? lines : []
+  if (!storm && readable.length === 0) return null
+  return (
+    <div className="text-xs">
+      {storm && <p className="mb-1 text-base font-semibold">{text.alerts.storm(storm)}</p>}
+      {readable.map((line) => (
+        <p key={line} className="mb-1.5">
+          {line}
+        </p>
+      ))}
+    </div>
   )
 }
 
@@ -152,12 +163,12 @@ function FrenchSource() {
 /** The service has to be named: it issued the warnings. */
 function WorldSource({ country }: { country: string }) {
   const { warnings, timeline } = useWorkspace()
-  const { text, formatClock } = useLanguage()
+  const { id, text, formatClock, timeZonePlace } = useLanguage()
   const { services, readAt } = warnings
   if (!readAt) return null
   const zone = timeZoneOf(country, timeline.timeZone)
-  const service = services[country]?.name ?? text.alerts.anyService
-  return text.alerts.relayed(service, formatClock(new Date(readAt), zone), text.timeOf(timeZoneCity(zone)))
+  const service = services[country]?.name?.[id] ?? text.alerts.anyService
+  return text.alerts.relayed(service, formatClock(new Date(readAt), zone), text.timeOf(timeZonePlace(zone)))
 }
 
 function AlertRow({ alert }: { alert: Alert }) {

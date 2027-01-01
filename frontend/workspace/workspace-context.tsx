@@ -1,16 +1,16 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { usePointForecast } from '@/frontend/api/hooks'
+import { useNamedPoint, usePointForecast } from '@/frontend/api/hooks'
 import { computeAstronomy } from '@/frontend/domain/astronomy'
-import type { BasemapId } from '@/frontend/domain/basemaps'
+import { basemapFor, type BasemapChoice, type BasemapId } from '@/frontend/domain/basemaps'
 import { downloadMapImage } from '@/frontend/domain/export-image'
 import { FRANCE_CENTER, fieldAt, groupOf, hasValues, windAt, type MapView } from '@/frontend/domain/grid'
 import { LAYERS, variableOf, type LayerId } from '@/frontend/domain/layers'
 import { DEFAULT_IMMERSION, EXAGGERATION_DEFAULT, type ImmersionSettings } from '@/frontend/domain/immersion'
 import { MODEL_SOURCES } from '@/frontend/domain/models'
 import { completeStack, type SelectedPoint, type ViewMode, type ViewSettings } from '@/frontend/domain/saved-view'
-import { clockLabel, timeZoneCity } from '@/frontend/domain/time'
+import { clockLabel } from '@/frontend/domain/time'
 import { FRANCE, viewOf, type Country } from '@/frontend/domain/countries'
 import { zonesWithin } from '@/frontend/domain/vigilance'
 import { useLanguage } from '@/frontend/language/language-context'
@@ -39,9 +39,10 @@ const NOTICE_MS = 3200
 const NOTICE_MS_PER_LETTER = 70
 
 function useWorkspaceState() {
-  const { text, dayLongLabel } = useLanguage()
+  const { id: language, text, dayLongLabel, timeZonePlace } = useLanguage()
   const [mode, setMode] = useState<ViewMode>('2d')
-  const [basemap, setBasemap] = useState<BasemapId>('plan-ign')
+  const [basemapChoice, setBasemapChoice] = useState<BasemapChoice | null>(null)
+  const basemap = basemapFor(language, basemapChoice)
   const [model, setModel] = useState<ModelChoice>(AUTO_MODEL)
   const [exaggeration, setExaggeration] = useState(EXAGGERATION_DEFAULT)
   const [hillshade, setHillshade] = useState(true)
@@ -49,7 +50,8 @@ function useWorkspaceState() {
   const [view, setView] = useState<MapView | null>(null)
   const [flight, setFlight] = useState<Flight | null>(null)
 
-  const [point, setPoint] = useState<SelectedPoint | null>(null)
+  const [chosenPoint, setPoint] = useState<SelectedPoint | null>(null)
+  const point = useNamedPoint(chosenPoint)
   const [analysisTab, setAnalysisTab] = useState<AnalysisTab>('hourly')
   const [terrainAltitude, setTerrainAltitude] = useState<number | null>(null)
 
@@ -109,6 +111,7 @@ function useWorkspaceState() {
   const seenAt = observed.data?.instant ?? flashes.data?.instant
   const credits = text.map.credits({
     source: MODEL_SOURCES[model],
+    basemap: mode === 'immersive' ? null : basemap,
     satelliteYear: seenAt ? new Date(seenAt).getUTCFullYear() : null,
     air: groups.includes('environment'),
     warnings: {
@@ -170,7 +173,7 @@ function useWorkspaceState() {
     }
     const { time } = timeline
     const caption = time
-      ? `${dayLongLabel(time)}, ${clockLabel(time)} (${text.timeOf(timeZoneCity(timeline.timeZone))})`
+      ? `${dayLongLabel(time)}, ${clockLabel(time)} (${text.timeOf(timeZonePlace(timeline.timeZone))})`
       : APP_NAME
     try {
       const name = `${APP_NAME.toLowerCase()}-${time?.replace(/[:T]/g, '-') ?? 'carte'}.png`
@@ -206,7 +209,8 @@ function useWorkspaceState() {
     setMode(saved.mode)
     setView(saved.camera)
     setFlight({ to: 'view', camera: saved.camera })
-    setBasemap(saved.basemap)
+    // As if it had been chosen in French: a view does not bring French names into another language either.
+    setBasemapChoice({ id: saved.basemap, language: 'fr' })
     layers.restore(completeStack(saved.layers), saved.windAnimation, saved.windHeight)
     setModel(saved.model)
     selectPoint(saved.point)
@@ -224,7 +228,7 @@ function useWorkspaceState() {
   function reset() {
     changeMode('2d')
     setFlight({ to: 'france' })
-    setBasemap('plan-ign')
+    setBasemapChoice(null)
     setModel(AUTO_MODEL)
     setExaggeration(EXAGGERATION_DEFAULT)
     setHillshade(true)
@@ -239,7 +243,7 @@ function useWorkspaceState() {
     mode,
     changeMode,
     basemap,
-    setBasemap,
+    setBasemap: (id: BasemapId) => setBasemapChoice({ id, language }),
     /** Model of the map and of the analysis of a place. */
     model,
     setModel,

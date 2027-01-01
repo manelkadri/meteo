@@ -21,10 +21,11 @@ export function LevelMark({ level, className }: { level: VigilanceLevel; classNa
   )
 }
 
-/** Name of a hazard. The words of the service are kept for what we cannot translate. */
+/** Name of a hazard. The words of the service are added to what we cannot translate. */
 export function useHazardName() {
   const { text } = useLanguage()
-  return ({ hazard, title }: Pick<Warning, 'hazard' | 'title'>) => title ?? text.alerts.hazards[hazard]
+  return ({ hazard, title }: Pick<Warning, 'hazard' | 'title'>) =>
+    title ? text.alerts.otherNamed(title) : text.alerts.hazards[hazard]
 }
 
 /** Day and hour in the time zone of a country. */

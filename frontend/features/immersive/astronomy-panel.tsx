@@ -4,7 +4,6 @@ import { useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import type { BodyPosition, SunInfo } from '@/frontend/domain/astronomy'
 import { CHART_INK } from '@/frontend/domain/chart-colors'
-import { timeZoneCity } from '@/frontend/domain/time'
 import { useLanguage } from '@/frontend/language/language-context'
 import { IconButton } from '@/frontend/ui/button'
 import { InfoTip } from '@/frontend/ui/info-tip'
@@ -14,7 +13,8 @@ import { useWorkspace } from '@/frontend/workspace/workspace-context'
 /** Positions of the sun and the moon at the selected hour, for the selected place. */
 export function AstronomyPanel() {
   const { astronomy, astronomyPlace, timeline } = useWorkspace()
-  const { text, formatClock, formatCoordinates, formatDuration, formatNumber, formatQuantity, formatShare } = useLanguage()
+  const { text, formatClock, formatCoordinates, formatDuration, formatNumber, formatQuantity, formatShare, timeZonePlace } =
+    useLanguage()
   const words = text.astronomy
   const wide = useMediaQuery('(min-width: 768px)', true)
   const [choice, setChoice] = useState<boolean | null>(null)
@@ -47,7 +47,7 @@ export function AstronomyPanel() {
       {open && (
         <>
           <p className="text-xs text-ink-2">
-            {formatCoordinates(astronomyPlace.lng, astronomyPlace.lat, 2)}, {text.timeOf(timeZoneCity(timeZone))}
+            {formatCoordinates(astronomyPlace.lng, astronomyPlace.lat, 2)}, {text.timeOf(timeZonePlace(timeZone))}
           </p>
 
           <Body title={words.sun} position={sun.position}>

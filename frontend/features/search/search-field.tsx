@@ -10,7 +10,7 @@ import type { Place } from '@/shared/forecast'
 
 export function SearchField() {
   const { selectPlace } = useWorkspace()
-  const { text, describeError } = useLanguage()
+  const { id: language, text, describeError } = useLanguage()
   const words = text.search
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
@@ -23,7 +23,8 @@ export function SearchField() {
   const current = Math.min(active, Math.max(0, places.length - 1))
 
   function pick(place: Place) {
-    selectPlace({ name: place.name, lng: place.longitude, lat: place.latitude, timeZone: place.timeZone })
+    const { id, name, longitude: lng, latitude: lat, timeZone } = place
+    selectPlace({ id, name, language, lng, lat, timeZone })
     setQuery('')
     setOpen(false)
     input.current?.blur()

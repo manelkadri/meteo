@@ -16,7 +16,7 @@ En bas de la liste, « Ailleurs dans le monde » donne les autres pays en alerte
 
 Sur la carte, les zones touchées sont rayées en orange ou en rouge. Elles ont la couleur du jour choisi : une alerte du soir se voit dès le matin, et disparaît une fois finie. L'onglet Environnement d'un lieu ajoute les vigilances jaunes.
 
-![Liste ouverte sous la cloche : résumé de la tempête Eric, pluie et inondation en rouge en Gironde et dans les Landes, vent violent en orange dans 58 départements, et le nombre de pays en alerte ailleurs dans le monde](docs/images/alertes.jpg)
+![Liste ouverte sous la cloche : tempête Eric et son résumé, pluie et inondation en rouge en Gironde et dans les Landes, vent violent en orange dans 57 départements, et le nombre de pays en alerte ailleurs dans le monde](docs/images/alertes.jpg)
 
 En France métropolitaine, les alertes viennent de Météo-France, département par département. Ailleurs, elles viennent des services météo nationaux, réunis par l'Organisation météorologique mondiale (OMM). Environ 140 pays et territoires y participent. D'autres non, comme le Maroc, le Japon ou la Turquie : la cloche dit alors qu'on ne peut pas savoir. L'outre-mer et la haute mer ne sont pas couverts. En cas de danger, le site officiel du pays fait foi.
 
@@ -104,7 +104,9 @@ Le bouton Vues enregistre ce qui est à l'écran sous un nom, dans le navigateur
 
 Le bouton avec la Terre change la langue. Le français est la langue de départ, et le navigateur retient le choix.
 
-![Interface en anglais avec le menu des langues ouvert : drapeau français et drapeau britannique](docs/images/langue.jpg)
+La carte change aussi : en anglais, elle passe sur OpenStreetMap, où Londres devient London. Les noms du plan IGN sont dessinés dans l'image, ils restent donc en français. Sur le globe, OpenStreetMap écrit chaque nom dans la langue de son pays. Dans la cloche, les noms des zones à l'étranger sont ceux du service météo qui a émis l'alerte.
+
+![Interface et carte en anglais avec le menu des langues ouvert : drapeau français et drapeau britannique, noms London, Germany et Switzerland sur la carte](docs/images/langue.jpg)
 
 ### En clair ou en sombre
 
@@ -132,6 +134,7 @@ Elle répond en JSON, sans clé. Avec Node.js 22 ou plus récent, `npm install` 
 | `/api/air-quality` | polluants, UV, pollens | `lat`, `lng` |
 | `/api/flood` | débit des rivières | `lat`, `lng` |
 | `/api/places/search` | lieux qui portent un nom | `q`, `language` |
+| `/api/places/name` | nom d'un lieu déjà trouvé, dans une autre langue | `id`, `language` |
 | `/api/places/reverse` | commune sous un point | `lat`, `lng`, `language` |
 
 - `model` vaut `best_match` (le meilleur modèle de chaque lieu, par défaut), `meteofrance_seamless`, `icon_seamless`, `ecmwf_ifs025` ou `gfs_seamless`.
@@ -217,7 +220,7 @@ Chaque alerte donne la position de ses contours dans la liste `zones` (extrait, 
 ```json
 {
   "readAt": 1798804535407,
-  "services": { "ES": { "name": "Agencia Estatal de Meteorología", "link": "http://www.aemet.es" } },
+  "services": { "ES": { "name": { "fr": "Agencia Estatal de Meteorología", "en": "Agencia Estatal de Meteorología" }, "link": "http://www.aemet.es" } },
   "zones": [],
   "warnings": [{ "country": "ES", "hazard": "wind", "level": 3, "from": 1798858800000, "to": 1798880399000, "areas": ["Prelitoral sur de Tarragona"], "zones": [62] }]
 }
@@ -240,7 +243,8 @@ Tous sont ouverts et sans clé.
 | [OMM](https://severeweather.wmo.int/) | alertes officielles des autres pays, émises par leurs services météo | réutilisation libre en citant ces services |
 | [EUMETSAT](https://view.eumetsat.int/) | nuages et éclairs vus par les satellites Meteosat, images modifiées | CC BY 4.0 |
 | [Géoplateforme IGN](https://geoservices.ign.fr/) | plan et photo aérienne | Licence Ouverte |
-| [OpenStreetMap](https://www.openstreetmap.org/) | fond de carte, et nom d'un lieu hors de France (Nominatim) | ODbL |
+| [OpenStreetMap](https://www.openstreetmap.org/) | fond de carte du globe, et nom d'un lieu hors de France (Nominatim) | ODbL |
+| [OpenFreeMap](https://openfreemap.org/) | fond OpenStreetMap en 2D et en relief, avec les noms en français et en anglais (schéma OpenMapTiles) | ODbL |
 | [Mapterhorn](https://mapterhorn.com/attribution) | relief | données publiques ouvertes |
 | [geo.api.gouv.fr](https://geo.api.gouv.fr/) | nom des communes françaises | Licence Ouverte |
 

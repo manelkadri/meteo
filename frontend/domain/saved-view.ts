@@ -1,4 +1,5 @@
 import type { ModelChoice } from '@/shared/forecast'
+import type { LanguageId } from '@/shared/language'
 import type { BasemapId } from './basemaps'
 import type { MapView } from './grid'
 import type { ImmersionSettings } from './immersion'
@@ -9,8 +10,10 @@ export type ViewMode = '2d' | '3d' | 'immersive'
 export interface SelectedPoint {
   lng: number
   lat: number
-  /** Known when the point comes from the search. */
+  /** Known when the point comes from the search, with the language of that name. */
   name?: string
+  id?: number
+  language?: LanguageId
   timeZone?: string
 }
 

@@ -5,7 +5,7 @@ import { MapPinOff } from 'lucide-react'
 import { useAirForecast, useLocality, useModelsForecast, useRetryFailed } from '@/frontend/api/hooks'
 import { airLevel } from '@/frontend/domain/environment'
 import { NO_VALUE, capitalize } from '@/frontend/domain/format'
-import { clockLabel, timeZoneCity } from '@/frontend/domain/time'
+import { clockLabel } from '@/frontend/domain/time'
 import { useLanguage } from '@/frontend/language/language-context'
 import { IconButton } from '@/frontend/ui/button'
 import { Failure, Loading } from '@/frontend/ui/feedback'
@@ -117,7 +117,7 @@ function Row({ label, info, children }: { label: string; info?: string; children
 function Conditions({ point, forecast }: { point: SelectedPoint; forecast: PointForecast }) {
   const { times, hourly, timeZone } = forecast
   const { model } = useWorkspace()
-  const { text, cardinal, dayShortLabel, formatLayerValue, formatNumber, formatQuantity } = useLanguage()
+  const { text, cardinal, dayShortLabel, formatLayerValue, formatNumber, formatQuantity, timeZonePlace } = useLanguage()
   const words = text.conditions
   const { index } = usePlaceHours(times, timeZone)
   const time = times[index]
@@ -137,7 +137,7 @@ function Conditions({ point, forecast }: { point: SelectedPoint; forecast: Point
         <p className="text-right text-xs text-ink-2">
           {dayShortLabel(time)}, {clockLabel(time)}
           <br />
-          {capitalize(text.timeOf(timeZoneCity(timeZone)))}
+          {capitalize(text.timeOf(timeZonePlace(timeZone)))}
         </p>
       </div>
       <p className="mb-2 flex items-center justify-between text-ink-2">

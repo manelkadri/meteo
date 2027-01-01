@@ -1,9 +1,10 @@
 'use client'
 
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 import useSWR, { useSWRConfig, type SWRConfiguration } from 'swr'
 import { toWeatherGrid, type WeatherGrid } from '@/frontend/domain/grid'
 import type { Country } from '@/frontend/domain/countries'
+import type { SelectedPoint } from '@/frontend/domain/saved-view'
 import type { Department } from '@/frontend/domain/vigilance'
 import { useLanguage } from '@/frontend/language/language-context'
 import type { GridGroup, ModelChoice } from '@/shared/forecast'
@@ -77,6 +78,17 @@ export const useCountries = () => useSWR<Country[], Error>('countries', api.coun
 export function useLocality(position: Coordinates | null) {
   const { id } = useLanguage()
   return usePointResource(`locality ${id}`, position, (place) => api.locality(place, id))
+}
+
+/** A place found by its French name keeps it until the English one is known, and the other way round. */
+export function useNamedPoint(point: SelectedPoint | null): SelectedPoint | null {
+  const { id: language } = useLanguage()
+  const asked = point?.id !== undefined && point.language !== language ? point.id : null
+  const { data } = useSWR(asked !== null && ['place name', language, asked], () => api.placeName(asked!, language), {
+    ...OPTIONS,
+    refreshInterval: 0,
+  })
+  return useMemo(() => (point && data ? { ...point, name: data.name, language } : point), [point, data, language])
 }
 
 export function usePlaceSearch(query: string) {

@@ -4,14 +4,14 @@ import { useMemo, type CSSProperties } from 'react'
 import clsx from 'clsx'
 import { Pause, Play, Sunrise, Sunset } from 'lucide-react'
 import { daylightPeriods } from '@/frontend/domain/astronomy'
-import { clockLabel, dayOf, hourOf, timeZoneCity, timeZoneOffsetLabel } from '@/frontend/domain/time'
+import { clockLabel, dayOf, hourOf, timeZoneOffsetLabel } from '@/frontend/domain/time'
 import { useLanguage } from '@/frontend/language/language-context'
 import { Button, IconButton } from '@/frontend/ui/button'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
 
 export function TimeBar() {
   const { timeline, astronomy, forecast } = useWorkspace()
-  const { text, formatClock, relativeDayLabel } = useLanguage()
+  const { text, formatClock, relativeDayLabel, timeZonePlace } = useLanguage()
   const words = text.timeline
   const { ready, time, timeZone, playing, index, nowIndex, now } = timeline
   const offset = index - nowIndex
@@ -36,9 +36,9 @@ export function TimeBar() {
             {offset !== 0 && `${offset > 0 ? '+' : '−'}${Math.abs(offset)} h`}
           </span>
         </p>
-        <p className="truncate text-xs text-ink-2" title={words.timeZone(timeZone)}>
+        <p className="truncate text-xs text-ink-2" title={words.timeZone(timeZonePlace(timeZone))}>
           {time ? relativeDayLabel(time, timeZone, new Date(now)) : forecast.error ? words.noForecast : words.loading}
-          {time && timeZone !== 'Europe/Paris' && `, ${timeZoneCity(timeZone)}`}
+          {time && timeZone !== 'Europe/Paris' && `, ${timeZonePlace(timeZone)}`}
         </p>
       </div>
 
