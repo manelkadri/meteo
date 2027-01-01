@@ -3,7 +3,7 @@
 import { useId, type PointerEvent, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { areaPath, linePath, niceScale } from '@/frontend/domain/chart'
-import { CHART_COLORS, CHART_INK } from '@/frontend/domain/chart-colors'
+import { AGGREGATE_COLOR, CHART_COLORS, CHART_INK } from '@/frontend/domain/chart-colors'
 import { lineLengthKm, type TopographicProfile } from '@/frontend/domain/topographic-profile'
 import { useLanguage } from '@/frontend/language/language-context'
 import { Button, IconButton } from '@/frontend/ui/button'
@@ -204,7 +204,7 @@ function ProfileChart({ tool, profile }: { tool: ProfileTool; profile: Topograph
           x={x(highest.index)}
           y={y(highest.altitude) - 6}
           textAnchor={x(highest.index) > WIDTH - 40 ? 'end' : x(highest.index) < LEFT + 30 ? 'start' : 'middle'}
-          fill="#1d1d1f"
+          fill={AGGREGATE_COLOR}
         >
           {formatQuantity(highest.altitude, 'm')}
         </text>
@@ -213,7 +213,7 @@ function ProfileChart({ tool, profile }: { tool: ProfileTool; profile: Topograph
           <>
             <line x1={x(tool.focus)} x2={x(tool.focus)} y1={TOP} y2={BOTTOM} stroke={CHART_INK.label} />
             {read.altitude !== null && (
-              <circle cx={x(tool.focus)} cy={y(read.altitude)} r={5} fill={CHART_COLORS.blue} stroke="#fff" strokeWidth={2} />
+              <circle cx={x(tool.focus)} cy={y(read.altitude)} r={5} fill={CHART_COLORS.blue} stroke={CHART_INK.ring} strokeWidth={2} />
             )}
           </>
         )}

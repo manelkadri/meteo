@@ -53,7 +53,7 @@ export function OfficialLink({ country }: { country: string }) {
   const href = country === FRANCE ? FRENCH_SITE : warnings.services[country]?.link
   if (!href) return null
   return (
-    <a href={href} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+    <a href={href} target="_blank" rel="noreferrer" className="text-link hover:underline">
       {country === FRANCE ? text.alerts.officialMap : text.alerts.officialSite}
     </a>
   )

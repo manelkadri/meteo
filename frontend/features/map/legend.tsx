@@ -1,8 +1,9 @@
 'use client'
 
 import { VIGILANCE_COLORS } from '@/frontend/domain/chart-colors'
-import { LAYERS, isWind, type LayerId } from '@/frontend/domain/layers'
+import { LAYERS, isWind, layersIn, type LayerId } from '@/frontend/domain/layers'
 import { useLanguage } from '@/frontend/language/language-context'
+import { useTheme } from '@/frontend/theme/theme-context'
 import { PaletteScale, ZoneSample } from '@/frontend/ui/palette-scale'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
 
@@ -10,6 +11,7 @@ import { useWorkspace } from '@/frontend/workspace/workspace-context'
 export function Legend() {
   const { layers, observed, flashes, alertLevels } = useWorkspace()
   const { text, layerUnit } = useLanguage()
+  const { theme } = useTheme()
   const visible = layers.items.filter((layer) => layer.visible).map((layer) => layer.id)
   const clouds = visible.filter((id) => LAYERS[id].drawing === 'clouds')
   const winds = visible.filter(isWind)
@@ -52,7 +54,7 @@ export function Legend() {
                 ))}
               </p>
             ) : (
-              <PaletteScale palette={LAYERS[id]} className="mt-1" />
+              <PaletteScale palette={layersIn(theme)[id]} className="mt-1" />
             )}
           </li>
         ))}

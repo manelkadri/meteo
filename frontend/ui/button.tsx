@@ -4,9 +4,9 @@ import clsx from 'clsx'
 type Variant = 'default' | 'primary' | 'plain'
 
 const VARIANTS: Record<Variant, string> = {
-  default: 'bg-surface text-ink shadow-control hover:bg-[#fafafb] active:bg-sunken',
+  default: 'bg-control text-ink shadow-control hover:bg-control-hover active:bg-sunken',
   primary: 'bg-accent text-white hover:bg-[#0068d1] active:bg-[#005bb8]',
-  plain: 'text-ink-2 hover:bg-black/5 hover:text-ink active:bg-black/10',
+  plain: 'text-ink-2 hover:bg-veil/5 hover:text-ink active:bg-veil/10',
 }
 
 interface ButtonProps extends ComponentProps<'button'> {
@@ -43,7 +43,7 @@ export function IconButton({ label, icon, pressed, className, ...props }: IconBu
       aria-pressed={pressed}
       className={clsx(
         'grid size-7 shrink-0 place-items-center rounded-md transition-colors disabled:pointer-events-none disabled:opacity-35 [&_svg]:size-4',
-        pressed ? 'bg-accent-soft text-accent' : 'text-ink-2 hover:bg-black/5 hover:text-ink active:bg-black/10',
+        pressed ? 'bg-accent-soft text-link' : 'text-ink-2 hover:bg-veil/5 hover:text-ink active:bg-veil/10',
         className,
       )}
       {...props}

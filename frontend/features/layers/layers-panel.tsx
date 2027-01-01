@@ -6,13 +6,14 @@ import { GripVertical } from 'lucide-react'
 import { useAirForecast, useLocality } from '@/frontend/api/hooks'
 import { BASEMAPS } from '@/frontend/domain/basemaps'
 import { fieldAt, groupOf, meanOverGrid, valuesOf } from '@/frontend/domain/grid'
-import { GLOBE_LAYER_IDS, LAYERS, WIND_HEIGHTS, isWind, variableOf, type LayerId } from '@/frontend/domain/layers'
+import { GLOBE_LAYER_IDS, LAYERS, WIND_HEIGHTS, isWind, layersIn, variableOf, type LayerId } from '@/frontend/domain/layers'
 import { MODEL_SOURCES } from '@/frontend/domain/models'
 import { isSymbol, positionIn, symbolSize } from '@/frontend/domain/palette'
 import { FRANCE } from '@/frontend/domain/countries'
 import { coversHour } from '@/frontend/domain/vigilance'
 import { SceneSettings } from '@/frontend/features/immersive/scene-settings'
 import { useLanguage } from '@/frontend/language/language-context'
+import { useTheme } from '@/frontend/theme/theme-context'
 import { Button } from '@/frontend/ui/button'
 import { InfoTip } from '@/frontend/ui/info-tip'
 import { PaletteBar } from '@/frontend/ui/palette-scale'
@@ -162,12 +163,13 @@ function LayerList() {
 function LayerRow({ id, value, handle }: { id: LayerId; value: string | null; handle?: ReactNode }) {
   const { layers } = useWorkspace()
   const { text } = useLanguage()
+  const { theme } = useTheme()
   const { name, summary } = text.layers[id]
   const visible = layers.items.some((layer) => layer.id === id && layer.visible)
   const selected = layers.selectedId === id
   return (
     <li
-      className={clsx('flex items-center gap-1.5 rounded-md pr-1', handle ? 'pl-1' : 'pl-1.5', selected && 'bg-black/[0.07]')}
+      className={clsx('flex items-center gap-1.5 rounded-md pr-1', handle ? 'pl-1' : 'pl-1.5', selected && 'bg-veil/[0.07]')}
       style={{ height: ROW_HEIGHT }}
     >
       {handle}
@@ -187,7 +189,7 @@ function LayerRow({ id, value, handle }: { id: LayerId; value: string | null; ha
         onClick={() => layers.select(id)}
         className="ml-1 flex h-full min-w-0 flex-1 items-center gap-2 text-left"
       >
-        <PaletteBar palette={LAYERS[id]} className="h-3 w-5 shrink-0" />
+        <PaletteBar palette={layersIn(theme)[id]} className="h-3 w-5 shrink-0" />
         <span className={clsx('min-w-0 flex-1 truncate', !visible && 'text-ink-2')}>{name}</span>
         <span className="shrink-0 text-xs tabular-nums text-ink-2">{value}</span>
       </button>
@@ -324,7 +326,7 @@ function BasemapPicker() {
   return (
     <PanelSection title={text.panel.basemap}>
       <div className="grid grid-cols-3 gap-2" role="group" aria-label={text.panel.basemap}>
-        {BASEMAPS.map(({ id, thumb }) => (
+        {BASEMAPS.map(({ id, thumb, drawn }) => (
           <button
             key={id}
             type="button"
@@ -339,7 +341,9 @@ function BasemapPicker() {
               alt=""
               className={clsx(
                 'aspect-[4/3] w-full rounded-md object-cover',
-                id === basemap ? 'outline-2 outline-offset-1 outline-accent' : 'shadow-control',
+                // As on the map.
+                drawn && 'dark:hue-rotate-180 dark:invert-[0.85] dark:saturate-50',
+                id === basemap ? 'outline-2 outline-offset-1 outline-link' : 'shadow-control',
               )}
             />
             <span className={clsx('mt-1 block text-2xs', id === basemap ? 'font-medium text-ink' : 'text-ink-2')}>

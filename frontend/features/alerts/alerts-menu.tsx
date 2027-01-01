@@ -178,7 +178,7 @@ function AlertRow({ alert }: { alert: Alert }) {
       </p>
       {areas.length > MAX_NAMES ? (
         <details className="text-xs">
-          <summary className="w-fit cursor-pointer text-accent">{count}</summary>
+          <summary className="w-fit cursor-pointer text-link">{count}</summary>
           {names}
         </details>
       ) : (
@@ -242,7 +242,7 @@ function Elsewhere({ onChoose }: { onChoose: () => void }) {
                   // The worst alert comes first.
                   showCountry(found, alerts.find(({ zones }) => zones.length > 0)?.zones[0].box)
                 }}
-                className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-black/5"
+                className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-veil/5"
               >
                 <LevelMark level={alerts[0].level} />
                 <span className="shrink-0 font-medium">{countryName(found.code)}</span>

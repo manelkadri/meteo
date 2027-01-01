@@ -1,10 +1,9 @@
 'use client'
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import { keepChoice } from '@/frontend/ui/keep-choice'
 import { LANGUAGE_COOKIE, type LanguageId } from '@/shared/language'
 import { LANGUAGES, type Language } from './languages'
-
-const YEAR_SECONDS = 365 * 24 * 60 * 60
 
 interface LanguageChoice extends Language {
   /** Changes the words in place: the map, the place and the hour stay as they are. */
@@ -21,7 +20,7 @@ export function LanguageProvider({ initial, children }: { initial: LanguageId; c
       setLanguage(next: LanguageId) {
         setId(next)
         document.documentElement.lang = next
-        document.cookie = `${LANGUAGE_COOKIE}=${next}; path=/; max-age=${YEAR_SECONDS}; samesite=lax`
+        keepChoice(LANGUAGE_COOKIE, next)
       },
     }),
     [id],

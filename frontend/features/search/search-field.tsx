@@ -82,7 +82,7 @@ export function SearchField() {
           aria-label={words.clear}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => setQuery('')}
-          className="absolute right-1.5 top-1/2 grid size-4 -translate-y-1/2 place-items-center rounded-full bg-ink-3 text-white"
+          className="absolute right-1.5 top-1/2 grid size-4 -translate-y-1/2 place-items-center rounded-full bg-ink-3 text-window"
         >
           <X className="size-3" aria-hidden />
         </button>
@@ -109,7 +109,7 @@ export function SearchField() {
                   className={clsx('cursor-default rounded-[5px] px-2 py-1', index === current && 'bg-accent text-white')}
                 >
                   <span className="block truncate">{place.name}</span>
-                  <span className={clsx('block truncate text-xs', index === current ? 'text-white/85' : 'text-ink-2')}>
+                  <span className={clsx('block truncate text-xs', index === current ? 'text-white' : 'text-ink-2')}>
                     {place.area}
                   </span>
                 </li>

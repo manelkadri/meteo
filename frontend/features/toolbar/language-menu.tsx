@@ -30,13 +30,13 @@ export function LanguageMenu() {
                   value={choice}
                   closeOnClick
                   lang={choice}
-                  className="flex h-8 cursor-default items-center gap-2.5 rounded-md px-2 outline-none data-highlighted:bg-black/[0.06]"
+                  className="flex h-8 cursor-default items-center gap-2.5 rounded-md px-2 outline-none data-highlighted:bg-veil/[0.06]"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- local SVG */}
                   <img src={`/flags/${choice}.svg`} alt="" className="h-3.5 w-[21px] rounded-[2px] shadow-control" />
                   {LANGUAGES[choice].name}
                   <Menu.RadioItemIndicator className="ml-auto">
-                    <Check className="size-4 text-accent" aria-hidden />
+                    <Check className="size-4 text-link" aria-hidden />
                   </Menu.RadioItemIndicator>
                 </Menu.RadioItem>
               ))}

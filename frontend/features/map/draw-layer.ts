@@ -115,7 +115,7 @@ const SYMBOLS_PER_CELL: Record<SymbolDrawing, number> = {
   suns: 4,
   flowers: 5,
 }
-/** On every symbol, to stand out on dark backgrounds such as the aerial photo. */
+/** On every dark symbol, to stand out on dark backgrounds such as the aerial photo. */
 const EDGE_COLOR = 'rgba(255, 255, 255, 0.8)'
 
 /** Canvas at the scale of the symbols, the same on both axes: dots stay round. */
@@ -136,7 +136,11 @@ function drawLines(
   const context = prepareSharp(grid, grid.cols, canvas)
   if (!context) return
   const { width, height } = canvas
-  drawIsolines(context, grid, field, timeIndex, { color: rgbaCss(def.stops[0].rgba), dashed: def.dashed })
+  drawIsolines(context, grid, field, timeIndex, {
+    color: rgbaCss(def.stops[0].rgba),
+    edge: def.edge ?? EDGE_COLOR,
+    dashed: def.dashed,
+  })
   context.globalCompositeOperation = 'destination-in'
   for (const [x, y] of [
     [width, 0],
@@ -182,7 +186,7 @@ function stampsFor(def: LayerDef, symbol: SymbolDrawing, spacing: number): Stamp
       context.lineCap = 'round'
       sizes.forEach((size, step) => {
         const color = rgbaCss(samplePalette(def.stops, min + ((max - min) * step) / STAMPS))
-        SYMBOLS[symbol](context, (step + 0.5) * box, box / 2, size * spacing, color)
+        SYMBOLS[symbol](context, (step + 0.5) * box, box / 2, size * spacing, color, def.edge ?? EDGE_COLOR)
       })
     }
     stamps = { image, box, sizes }
@@ -266,27 +270,27 @@ export function drawFlashes(def: LayerDef, flashes: ObservedFlashes, cols: numbe
     const scale = symbolSize('bolts', positionIn(def.domain, count)) * fadeAt(x) * fadeAt(y)
     if (!(scale > 0.04)) continue
     const color = rgbaCss(samplePalette(def.stops, count))
-    drawBolt(context, x * width, y * height, scale * size * FLASH_SCALE, color, def.edge)
+    drawBolt(context, x * width, y * height, scale * size * FLASH_SCALE, color, def.edge ?? EDGE_COLOR)
   }
 }
 
-function drawDot(context: Context, x: number, y: number, size: number, color: string) {
+function drawDot(context: Context, x: number, y: number, size: number, color: string, edge: string) {
   context.beginPath()
   context.arc(x, y, size * 0.27, 0, 2 * Math.PI)
   context.lineWidth = size * 0.14
-  context.strokeStyle = EDGE_COLOR
+  context.strokeStyle = edge
   context.stroke()
   context.fillStyle = color
   context.fill()
 }
 
 /** Slanted like falling rain. */
-function drawStreak(context: Context, x: number, y: number, size: number, color: string) {
+function drawStreak(context: Context, x: number, y: number, size: number, color: string, edge: string) {
   context.beginPath()
   context.moveTo(x + size * 0.2, y - size * 0.42)
   context.lineTo(x - size * 0.2, y + size * 0.42)
   context.lineWidth = size * 0.4
-  context.strokeStyle = EDGE_COLOR
+  context.strokeStyle = edge
   context.stroke()
   context.lineWidth = size * 0.22
   context.strokeStyle = color
@@ -294,7 +298,7 @@ function drawStreak(context: Context, x: number, y: number, size: number, color:
 }
 
 /** Six branches. */
-function drawFlake(context: Context, x: number, y: number, size: number, color: string) {
+function drawFlake(context: Context, x: number, y: number, size: number, color: string, edge: string) {
   context.beginPath()
   for (let branch = 0; branch < 3; branch++) {
     const [dx, dy] = [Math.sin((branch * Math.PI) / 3) * size * 0.36, Math.cos((branch * Math.PI) / 3) * size * 0.36]
@@ -302,17 +306,17 @@ function drawFlake(context: Context, x: number, y: number, size: number, color: 
     context.lineTo(x + dx, y + dy)
   }
   context.lineWidth = size * 0.26
-  context.strokeStyle = EDGE_COLOR
+  context.strokeStyle = edge
   context.stroke()
   context.lineWidth = size * 0.12
   context.strokeStyle = color
   context.stroke()
 }
 
-/** Two passes over the same path: the light edge, then the symbol. */
-function strokeWithEdge(context: Context, path: Path2D, size: number, width: number, color: string) {
+/** Two passes over the same path: the edge, then the symbol. */
+function strokeWithEdge(context: Context, path: Path2D, size: number, width: number, color: string, edge: string) {
   context.lineWidth = size * (width + 0.14)
-  context.strokeStyle = EDGE_COLOR
+  context.strokeStyle = edge
   context.stroke(path)
   context.lineWidth = size * width
   context.strokeStyle = color
@@ -320,7 +324,7 @@ function strokeWithEdge(context: Context, path: Path2D, size: number, width: num
 }
 
 /** Two chevrons that point to the east. */
-function drawChevrons(context: Context, x: number, y: number, size: number, color: string) {
+function drawChevrons(context: Context, x: number, y: number, size: number, color: string, edge: string) {
   const path = new Path2D()
   for (const shift of [-0.3, 0.06]) {
     path.moveTo(x + shift * size, y - 0.3 * size)
@@ -328,18 +332,18 @@ function drawChevrons(context: Context, x: number, y: number, size: number, colo
     path.lineTo(x + shift * size, y + 0.3 * size)
   }
   context.lineJoin = 'round'
-  strokeWithEdge(context, path, size, 0.13, color)
+  strokeWithEdge(context, path, size, 0.13, color, edge)
 }
 
 /** Three lines, the sign of the fog on weather maps. */
-function drawMist(context: Context, x: number, y: number, size: number, color: string) {
+function drawMist(context: Context, x: number, y: number, size: number, color: string, edge: string) {
   const path = new Path2D()
   for (const row of [-1, 0, 1]) {
     const reach = row === 0 ? 0.34 : 0.26
     path.moveTo(x - reach * size, y + row * 0.21 * size)
     path.lineTo(x + reach * size, y + row * 0.21 * size)
   }
-  strokeWithEdge(context, path, size, 0.09, color)
+  strokeWithEdge(context, path, size, 0.09, color, edge)
 }
 
 const BOLT = [
@@ -351,7 +355,7 @@ const BOLT = [
   [0.03, -0.1],
 ]
 
-function drawBolt(context: Context, x: number, y: number, size: number, color: string, edge = EDGE_COLOR) {
+function drawBolt(context: Context, x: number, y: number, size: number, color: string, edge: string) {
   context.beginPath()
   for (const [dx, dy] of BOLT) context.lineTo(x + dx * size, y + dy * size)
   context.closePath()
@@ -363,7 +367,7 @@ function drawBolt(context: Context, x: number, y: number, size: number, color: s
 }
 
 /** The cell of a beehive, the usual tile of a pollution map. */
-function drawHexagon(context: Context, x: number, y: number, size: number, color: string) {
+function drawHexagon(context: Context, x: number, y: number, size: number, color: string, edge: string) {
   context.beginPath()
   for (let corner = 0; corner < 6; corner++) {
     const angle = ((corner + 0.5) * Math.PI) / 3
@@ -372,14 +376,14 @@ function drawHexagon(context: Context, x: number, y: number, size: number, color
   context.closePath()
   context.lineJoin = 'round'
   context.lineWidth = size * 0.14
-  context.strokeStyle = EDGE_COLOR
+  context.strokeStyle = edge
   context.stroke()
   context.fillStyle = color
   context.fill()
 }
 
 /** A disc and eight rays. */
-function drawSun(context: Context, x: number, y: number, size: number, color: string) {
+function drawSun(context: Context, x: number, y: number, size: number, color: string, edge: string) {
   const path = new Path2D()
   for (let ray = 0; ray < 8; ray++) {
     const [dx, dy] = [Math.cos((ray * Math.PI) / 4) * size, Math.sin((ray * Math.PI) / 4) * size]
@@ -388,13 +392,13 @@ function drawSun(context: Context, x: number, y: number, size: number, color: st
   }
   path.moveTo(x + size * 0.13, y)
   path.arc(x, y, size * 0.13, 0, 2 * Math.PI)
-  strokeWithEdge(context, path, size, 0.1, color)
+  strokeWithEdge(context, path, size, 0.1, color, edge)
   context.fillStyle = color
   context.fill(path)
 }
 
 /** Five petals around a light heart. */
-function drawFlower(context: Context, x: number, y: number, size: number, color: string) {
+function drawFlower(context: Context, x: number, y: number, size: number, color: string, edge: string) {
   const petals = new Path2D()
   for (let petal = 0; petal < 5; petal++) {
     const angle = ((petal * 2) / 5 - 0.5) * Math.PI
@@ -403,7 +407,7 @@ function drawFlower(context: Context, x: number, y: number, size: number, color:
     petals.arc(cx, cy, size * 0.15, 0, 2 * Math.PI)
   }
   context.lineWidth = size * 0.12
-  context.strokeStyle = EDGE_COLOR
+  context.strokeStyle = edge
   context.stroke(petals)
   context.fillStyle = color
   context.fill(petals)
@@ -413,7 +417,7 @@ function drawFlower(context: Context, x: number, y: number, size: number, color:
   context.fill()
 }
 
-type DrawSymbol = (context: Context, x: number, y: number, size: number, color: string) => void
+type DrawSymbol = (context: Context, x: number, y: number, size: number, color: string, edge: string) => void
 
 const SYMBOLS: Record<SymbolDrawing, DrawSymbol> = {
   dots: drawDot,

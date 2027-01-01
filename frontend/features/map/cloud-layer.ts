@@ -2,8 +2,9 @@ import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap 
 import { sampleField, type FieldAtHour, type WeatherGrid } from '@/frontend/domain/grid'
 import { CLOUD_BANDS, CLOUD_LEVELS, HIGHEST_TOP, type CloudLayerId, type ObservedSky } from '@/frontend/domain/satellite'
 import { createCloudNoise } from './cloud-noise'
-import { COMPOSE_SHADER, FLAT_OPACITY, FORECAST_SHADER, OBSERVED_SHADER, PATTERN_SIZES } from './cloud-shaders'
+import { COMPOSE_SHADER, DARK_BRIGHTNESS, FLAT_OPACITY, FORECAST_SHADER, OBSERVED_SHADER, PATTERN_SIZES } from './cloud-shaders'
 import type { BBox } from '@/shared/grid'
+import type { Theme } from '@/shared/theme'
 import { TERRAIN_SOURCE } from './map-style'
 import { fadeAt, latitudeAt, mercatorX, mercatorY } from '@/frontend/domain/projection'
 import { RenderTarget, ShaderProgram, createTexture } from './shader-program'
@@ -153,6 +154,7 @@ export class CloudScene {
   /** Clouds seen by the satellite. When there are some, they replace those of the forecast. */
   observed: ObservedSky | null = null
 
+  private theme: Theme = 'light'
   private tools: {
     gl: WebGL2RenderingContext
     forecast: ShaderProgram
@@ -176,6 +178,17 @@ export class CloudScene {
   /** From 0 on a flat map to 1. */
   get tilt() {
     return Math.min(1, this.map.getPitch() / FULL_TILT)
+  }
+
+  /** From 0 to 1. */
+  get brightness() {
+    const { flat, tilted } = DARK_BRIGHTNESS
+    return this.theme === 'dark' ? flat + (tilted - flat) * this.tilt : 1
+  }
+
+  setTheme(theme: Theme) {
+    this.theme = theme
+    this.map.triggerRepaint()
   }
 
   setSun(azimuthDeg: number, altitudeDeg: number) {
@@ -419,6 +432,7 @@ export class CloudLayer implements CustomLayerInterface {
     // Seen from above, the map stays readable through the clouds. The more it tilts, the more real they get.
     const flat = this.scene.observed ? FLAT_OPACITY.observed : FLAT_OPACITY.forecast
     gl.uniform1f(compose.at('u_opacity'), this.opacity * (flat + (1 - flat) * this.scene.tilt))
+    gl.uniform1f(compose.at('u_brightness'), this.scene.brightness)
     compose.draw()
   }
 

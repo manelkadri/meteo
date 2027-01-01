@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import type { BodyPosition, SunInfo } from '@/frontend/domain/astronomy'
+import { CHART_INK } from '@/frontend/domain/chart-colors'
 import { timeZoneCity } from '@/frontend/domain/time'
 import { useLanguage } from '@/frontend/language/language-context'
 import { IconButton } from '@/frontend/ui/button'
@@ -146,9 +147,9 @@ function SunPath({ sun, instant }: { sun: SunInfo; instant: number }) {
   const y = day ? PATH.horizon + 2 * share * (1 - share) * (PATH.top - PATH.horizon) : PATH.horizon + 7
   return (
     <svg viewBox={`0 0 ${PATH.width} ${PATH.height}`} className="block w-full" role="img" aria-label={text.astronomy.sunCourse}>
-      <path d={PATH_CURVE} fill="#fdf3d3" stroke="#e5b93c" strokeWidth={1.5} />
-      <line x1={0} x2={PATH.width} y1={PATH.horizon} y2={PATH.horizon} stroke="#c2c2c8" />
-      <circle cx={x} cy={y} r={5.5} fill={day ? '#f2a600' : '#8a8f9d'} stroke="#fff" strokeWidth={2} />
+      <path d={PATH_CURVE} fill="#f2a600" fillOpacity={0.15} stroke="#e5b93c" strokeWidth={1.5} />
+      <line x1={0} x2={PATH.width} y1={PATH.horizon} y2={PATH.horizon} stroke={CHART_INK.axis} />
+      <circle cx={x} cy={y} r={5.5} fill={day ? '#f2a600' : '#8a8f9d'} stroke={CHART_INK.ring} strokeWidth={2} />
     </svg>
   )
 }

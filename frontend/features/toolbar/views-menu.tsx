@@ -105,7 +105,7 @@ interface ViewRowProps {
 function ViewRow({ view: { name, mode, instant }, timeZone, onOpen, onRemove }: ViewRowProps) {
   const { text, formatMoment } = useLanguage()
   return (
-    <li className="flex items-center gap-1 rounded-md pr-1 hover:bg-black/[0.05]">
+    <li className="flex items-center gap-1 rounded-md pr-1 hover:bg-veil/[0.05]">
       <button type="button" onClick={onOpen} className="min-w-0 flex-1 rounded-md px-2 py-1 text-left">
         <span className="block truncate">{name}</span>
         <span className="block truncate text-xs text-ink-2">

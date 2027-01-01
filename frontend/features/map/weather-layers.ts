@@ -1,12 +1,13 @@
 import type { ExpressionSpecification, GeoJSONSource, ImageSource, Map as MapLibreMap } from 'maplibre-gl'
 import { VIGILANCE_COLORS } from '@/frontend/domain/chart-colors'
 import { cellPosition, fieldAt, type WeatherGrids, type WindField } from '@/frontend/domain/grid'
-import { IMAGE_LAYER_IDS, LAYERS, WIND_STOPS, type LayerId, type LayerState } from '@/frontend/domain/layers'
+import { IMAGE_LAYER_IDS, LAYERS, layersIn, type LayerId, type LayerState } from '@/frontend/domain/layers'
 import type { ObservedFlashes } from '@/frontend/domain/lightning'
 import { rgbaCss, samplePalette } from '@/frontend/domain/palette'
 import type { Zones } from '@/frontend/domain/vigilance'
 import { CLOUD_LEVELS, type ObservedSky } from '@/frontend/domain/satellite'
 import type { BBox } from '@/shared/grid'
+import type { Theme } from '@/shared/theme'
 import { CloudLayer, CloudScene } from './cloud-layer'
 import { clearLayer, drawFlashes, drawLayer } from './draw-layer'
 import { EMPTY_FEATURES, OUTLINE_LAYER } from './map-style'
@@ -34,17 +35,15 @@ export interface WeatherData {
   wind: WindField | null
   /** Null at an hour that the satellite has not seen. */
   flashes: ObservedFlashes | null
+  theme: Theme
 }
 
 type Corners = [[number, number], [number, number], [number, number], [number, number]]
 
-/** Speeds (km/h) at which the arrow gets darker. */
-const ARROWS = [0, 10, 20, 35, 55, 80].map((minSpeed) => ({
-  minSpeed,
-  color: rgbaCss(samplePalette(WIND_STOPS, minSpeed + 5)),
-}))
+/** Speeds (km/h) at which the arrow stands out more. */
+const ARROW_SPEEDS = [0, 10, 20, 35, 55, 80]
 
-function drawArrow(color: string): ImageData {
+function drawArrow(color: string, edge: string): ImageData {
   const size = 64
   const canvas = new OffscreenCanvas(size, size)
   const context = canvas.getContext('2d')!
@@ -52,7 +51,7 @@ function drawArrow(color: string): ImageData {
   const shape = new Path2D('M0 -23 L13 -4 L5 -4 L5 21 L-5 21 L-5 -4 L-13 -4 Z')
   context.lineJoin = 'round'
   context.lineWidth = 6
-  context.strokeStyle = '#ffffff'
+  context.strokeStyle = edge
   context.stroke(shape)
   context.fillStyle = color
   context.fill(shape)
@@ -110,6 +109,8 @@ export class WeatherLayers {
   private readonly sky: CloudScene
   private readonly clouds: Map<LayerId, CloudLayer>
   private stack: LayerState[] = []
+  /** Null before the first drawing. */
+  private theme: Theme | null = null
 
   constructor(private readonly map: MapLibreMap) {
     this.wind = new WindLayer(layerIdOf('wind-particles'), map)
@@ -147,8 +148,7 @@ export class WeatherLayers {
       OUTLINE_LAYER,
     )
 
-    ARROWS.forEach(({ minSpeed, color }) => map.addImage(`wind-${minSpeed}`, drawArrow(color)))
-    const [first, ...others] = ARROWS
+    const [first, ...others] = ARROW_SPEEDS
     map.addSource(ARROW_LAYER, { type: 'geojson', data: EMPTY_FEATURES })
     map.addLayer(
       {
@@ -159,8 +159,8 @@ export class WeatherLayers {
           'icon-image': [
             'step',
             ['get', 'speed'],
-            `wind-${first.minSpeed}`,
-            ...others.flatMap(({ minSpeed }) => [minSpeed, `wind-${minSpeed}`]),
+            `wind-${first}`,
+            ...others.flatMap((speed) => [speed, `wind-${speed}`]),
           ] as never,
           'icon-size': ['interpolate', ['linear'], ['get', 'speed'], 0, 0.3, 20, 0.38, 45, 0.48, 80, 0.6],
           'icon-rotate': ['get', 'rotation'],
@@ -178,22 +178,37 @@ export class WeatherLayers {
   drawData(data: WeatherData, visible: ReadonlySet<LayerId>) {
     for (const id of IMAGE_LAYER_IDS) if (visible.has(id)) this.drawImage(id, data)
     for (const [id, layer] of this.clouds) if (visible.has(id)) layer.setField(fieldOf(id, data))
+    this.setTheme(data.theme)
     this.map
       .getSource<GeoJSONSource>(ARROW_LAYER)
       ?.setData(visible.has('wind') && data.wind ? windFeatures(data.wind, data.time) : EMPTY_FEATURES)
   }
 
+  /** Arrows and clouds. The other layers are drawn again with their data. */
+  private setTheme(theme: Theme) {
+    if (theme === this.theme) return
+    this.sky.setTheme(theme)
+    const { stops, edge = '#ffffff' } = layersIn(theme).wind
+    for (const speed of ARROW_SPEEDS) {
+      const image = drawArrow(rgbaCss(samplePalette(stops, speed + 5)), edge)
+      if (this.theme) this.map.updateImage(`wind-${speed}`, image)
+      else this.map.addImage(`wind-${speed}`, image)
+    }
+    this.theme = theme
+  }
+
   private drawImage(id: LayerId, data: WeatherData) {
+    const def = layersIn(data.theme)[id]
     const canvas = this.canvases.get(id) ?? document.createElement('canvas')
     this.canvases.set(id, canvas)
     let area: BBox | null = null
     if (id === 'lightning') {
       const { flashes, grids } = data
-      if (flashes && grids.base) drawFlashes(LAYERS[id], flashes, grids.base.cols, canvas)
+      if (flashes && grids.base) drawFlashes(def, flashes, grids.base.cols, canvas)
       area = flashes
     } else {
       const field = fieldOf(id, data)
-      if (field) drawLayer(LAYERS[id], field, canvas)
+      if (field) drawLayer(def, field, canvas)
       area = field?.grid ?? null
     }
 

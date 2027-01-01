@@ -17,6 +17,7 @@ import { clockLabel, dayOf, hourOf } from '@/frontend/domain/time'
 import { FRANCE } from '@/frontend/domain/countries'
 import { LevelMark, OfficialLink, Period, useHazardName } from '@/frontend/features/alerts/vigilance-lines'
 import { useLanguage } from '@/frontend/language/language-context'
+import { useTheme } from '@/frontend/theme/theme-context'
 import { Failure, Loading } from '@/frontend/ui/feedback'
 import { InfoTip } from '@/frontend/ui/info-tip'
 import type { SelectedPoint } from '@/frontend/domain/saved-view'
@@ -142,11 +143,12 @@ function Section({ title, info, scale, children }: SectionProps) {
 }
 
 function LevelDot({ level }: { level: Level | null }) {
+  const { theme } = useTheme()
   return (
     <span
       aria-hidden
       className="size-2.5 shrink-0 rounded-full"
-      style={{ backgroundColor: level?.color ?? STATUS_COLORS.unknown }}
+      style={{ backgroundColor: STATUS_COLORS[theme][level?.status ?? 'unknown'] }}
     />
   )
 }
@@ -287,7 +289,8 @@ function UvDay({ air, index }: { air: AirForecast; index: number }) {
                 width={12}
                 height={height}
                 rx={2}
-                fill={selected ? CHART_INK.selection : '#9ec5f0'}
+                fill={CHART_INK.selection}
+                fillOpacity={selected ? 1 : 0.4}
               />
               {hourOf(time) % 6 === 0 && (
                 <text x={i * 14 + 9} y={53} textAnchor={i === 0 ? 'start' : 'middle'} fill={CHART_INK.label}>
@@ -401,7 +404,7 @@ function FloodSection({ flood }: { flood: FloodForecast }) {
           return (
             <g key={time}>
               {value !== null && (
-                <circle cx={x(index)} cy={y(value)} r={4} fill={CHART_COLORS.blue} stroke="#fff" strokeWidth={2}>
+                <circle cx={x(index)} cy={y(value)} r={4} fill={CHART_COLORS.blue} stroke={CHART_INK.ring} strokeWidth={2}>
                   <title>
                     {words.riverDay(
                       dayTinyLabel(time),

@@ -80,7 +80,7 @@ function NightRow({ label, night, selected, onSelect }: NightRowProps) {
       onClick={onSelect}
       className={clsx(
         'flex h-7 w-full items-center gap-2.5 rounded-md px-1.5 text-left',
-        selected ? 'bg-black/[0.07]' : 'hover:bg-black/[0.03]',
+        selected ? 'bg-veil/[0.07]' : 'hover:bg-veil/[0.03]',
       )}
     >
       <span className="w-32 whitespace-nowrap">{label}</span>

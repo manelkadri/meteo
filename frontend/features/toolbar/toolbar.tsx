@@ -1,12 +1,13 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Download, Globe, Map, Mountain, PanelLeft, PanelRight } from 'lucide-react'
+import { Download, Globe, Map, Moon, Mountain, PanelLeft, PanelRight, Sun } from 'lucide-react'
 import type { ViewMode } from '@/frontend/domain/saved-view'
 import { AlertsMenu } from '@/frontend/features/alerts/alerts-menu'
 import { HelpDialog } from '@/frontend/features/help/help-dialog'
 import { SearchField } from '@/frontend/features/search/search-field'
 import { useLanguage } from '@/frontend/language/language-context'
+import { useTheme } from '@/frontend/theme/theme-context'
 import { Button, IconButton } from '@/frontend/ui/button'
 import { Segmented } from '@/frontend/ui/segmented'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
@@ -29,6 +30,7 @@ interface ToolbarProps {
 export function Toolbar({ sidebarOpen, onToggleSidebar }: ToolbarProps) {
   const { mode, changeMode, exportImage, point, analysisOpen, setAnalysisOpen } = useWorkspace()
   const { text } = useLanguage()
+  const { theme, toggleTheme } = useTheme()
   const words = text.toolbar
   return (
     // On a phone, the search has a line of its own.
@@ -48,7 +50,7 @@ export function Toolbar({ sidebarOpen, onToggleSidebar }: ToolbarProps) {
         segments={MODES.map(({ id, icon }) => ({ id, icon, label: text.modes[id] }))}
         value={mode}
         onChange={changeMode}
-        className="shrink-0 max-sm:mr-auto max-sm:[&_svg]:hidden"
+        className="shrink-0 max-[380px]:[&_button]:px-1.5 max-sm:mr-auto max-sm:[&_svg]:hidden"
       />
       <div className="flex min-w-0 flex-1 justify-end max-sm:order-last max-sm:basis-full">
         <SearchField />
@@ -59,6 +61,11 @@ export function Toolbar({ sidebarOpen, onToggleSidebar }: ToolbarProps) {
         <span className="max-lg:sr-only">{words.export}</span>
       </Button>
       <LanguageMenu />
+      <IconButton
+        label={theme === 'dark' ? words.lightMode : words.darkMode}
+        icon={theme === 'dark' ? <Sun /> : <Moon />}
+        onClick={toggleTheme}
+      />
       <HelpDialog />
       <AlertsMenu />
       <IconButton

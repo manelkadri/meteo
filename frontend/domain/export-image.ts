@@ -1,3 +1,6 @@
+/** Colour of the style sheet, in the theme on screen. */
+const colorOf = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(`--color-${name}`)
+
 /** Assembles the drawn layers of the map and a caption, then downloads the result as PNG. */
 export async function downloadMapImage(layers: HTMLCanvasElement[], caption: string, credits: string, name: string) {
   const [base] = layers
@@ -10,15 +13,15 @@ export async function downloadMapImage(layers: HTMLCanvasElement[], caption: str
   if (!context) throw new Error('Canvas indisponible')
 
   for (const layer of layers) context.drawImage(layer, 0, 0, base.width, base.height)
-  context.fillStyle = '#f5f5f7'
+  context.fillStyle = colorOf('window')
   context.fillRect(0, base.height, output.width, footer)
   context.textBaseline = 'middle'
   const middle = base.height + footer / 2
-  context.fillStyle = '#1d1d1f'
+  context.fillStyle = colorOf('ink')
   context.font = `600 ${12 * scale}px system-ui, sans-serif`
   context.fillText(caption, 12 * scale, middle)
   const used = context.measureText(caption).width + 36 * scale
-  context.fillStyle = '#55555c'
+  context.fillStyle = colorOf('ink-2')
   context.font = `${11 * scale}px system-ui, sans-serif`
   context.textAlign = 'right'
   context.fillText(credits, output.width - 12 * scale, middle, output.width - used)

@@ -15,9 +15,10 @@ import {
 } from '@/frontend/features/map/overlays'
 import { PointCard, isOnCard, type Follow } from '@/frontend/features/map/point-card'
 import { useLanguage } from '@/frontend/language/language-context'
+import { useTheme } from '@/frontend/theme/theme-context'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
 import { AstronomyPanel } from './astronomy-panel'
-import { addPin, followPlace, sampleAltitudes, setBasemap, setReliefDetail, setTerrain } from './globe/ground'
+import { addPin, followPlace, sampleAltitudes, setBasemap, setGroundTheme, setReliefDetail, setTerrain } from './globe/ground'
 import { applyLight, cloudShade, setClock } from './globe/light'
 import { ProfilePanel } from './profile-panel'
 import { useGlobe, type LoadedGlobe } from './use-globe'
@@ -101,9 +102,13 @@ export function ImmersiveView() {
 
 function useBasemap(loaded: LoadedGlobe | null) {
   const { basemap } = useWorkspace()
+  const { theme } = useTheme()
   useEffect(() => {
     if (loaded) setBasemap(loaded.globe, basemap)
   }, [loaded, basemap])
+  useEffect(() => {
+    if (loaded) setGroundTheme(loaded.globe, basemap, theme)
+  }, [loaded, basemap, theme])
 }
 
 function useRelief(loaded: LoadedGlobe | null, terrain: TerrainProvider | null) {

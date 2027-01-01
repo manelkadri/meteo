@@ -106,6 +106,12 @@ Le bouton avec la Terre change la langue. Le français est la langue de départ,
 
 ![Interface en anglais avec le menu des langues ouvert : drapeau français et drapeau britannique](docs/images/langue.jpg)
 
+### En clair ou en sombre
+
+Le bouton avec la lune passe l'application en gris foncé, le bouton avec le soleil la remet en clair. Les deux fonds dessinés, le plan IGN et OpenStreetMap, changent aussi de couleur ; la photo aérienne reste la même. Le navigateur retient le choix.
+
+![Carte de la France en mode sombre : panneaux gris foncé, fond de carte sombre, traits de vent blancs et départements en vigilance orange et rouge](docs/images/sombre.jpg)
+
 ### Sur téléphone
 
 <img src="docs/images/mobile.jpg" alt="Carte de la France avec les départements en vigilance orange et rouge, et barre du temps, sur un écran de téléphone" width="260">

@@ -32,7 +32,7 @@ export function PresetPicker() {
                 const { name, summary } = words.list[preset.id]
                 const chosen = preset === current
                 return (
-                  <li key={preset.id} className="flex items-center gap-1 rounded-md pr-1.5 hover:bg-black/[0.05]">
+                  <li key={preset.id} className="flex items-center gap-1 rounded-md pr-1.5 hover:bg-veil/[0.05]">
                     <button
                       type="button"
                       aria-pressed={chosen}
@@ -42,7 +42,7 @@ export function PresetPicker() {
                       }}
                       className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left"
                     >
-                      <Check className={clsx('size-3.5 shrink-0 text-accent', !chosen && 'invisible')} aria-hidden />
+                      <Check className={clsx('size-3.5 shrink-0 text-link', !chosen && 'invisible')} aria-hidden />
                       <span className="min-w-0">
                         <span className="block font-medium">{name}</span>
                         <span className="block text-2xs text-ink-2">

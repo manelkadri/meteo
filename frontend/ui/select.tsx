@@ -20,7 +20,7 @@ export function Select<T extends string>({ label, options, value, onChange, clas
         aria-label={label}
         value={value}
         onChange={(event) => onChange(event.target.value as T)}
-        className="h-7 w-full appearance-none text-ellipsis rounded-md bg-surface pl-2.5 pr-7 shadow-control"
+        className="h-7 w-full appearance-none text-ellipsis rounded-md bg-control pl-2.5 pr-7 shadow-control"
       >
         {options.map(({ id, name }) => (
           <option key={id} value={id}>

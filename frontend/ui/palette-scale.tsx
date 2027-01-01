@@ -110,7 +110,7 @@ function Symbol({ drawing, color, size, edge }: SymbolProps) {
       )
     case 'bolts':
       return (
-        <svg viewBox="0 0 10 12" width={9 * size} height={11 * size} fill={color} stroke={edge} strokeLinejoin="round">
+        <svg viewBox="0 0 10 12" width={9 * size} height={11 * size} fill={color} stroke={edge} strokeLinejoin="round" className="dark:stroke-none">
           <path d="M6 1 2.2 6.8h2.5L4 11l3.8-6H5.3Z" />
         </svg>
       )

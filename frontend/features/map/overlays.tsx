@@ -102,7 +102,7 @@ function Origin({ observed, children }: { observed: boolean; children: ReactNode
   const Icon = observed ? Satellite : CalendarClock
   return (
     <p className="flex items-center gap-1.5 rounded-md bg-surface/95 px-2 py-1 text-xs shadow-float">
-      <Icon className={observed ? 'size-3.5 text-accent' : 'size-3.5 text-ink-3'} aria-hidden />
+      <Icon className={observed ? 'size-3.5 text-link' : 'size-3.5 text-ink-3'} aria-hidden />
       {children}
     </p>
   )

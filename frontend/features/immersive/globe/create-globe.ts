@@ -38,7 +38,6 @@ export function createGlobe(library: CesiumLibrary, container: HTMLElement): Glo
   scene.backgroundColor = library.Color.fromCssColorString('#05090e')
   scene.fog.enabled = false
   if (scene.moon) scene.moon.textureUrl = MOON_TEXTURE
-  scene.globe.baseColor = library.Color.fromCssColorString('#c3d3dd')
   scene.globe.depthTestAgainstTerrain = true
   scene.globe.tileCacheSize = 80
   // Cesium hides day and night below 10 000 km by default. Keep them at every scale.

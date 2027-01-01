@@ -88,11 +88,11 @@ function Track() {
             </span>
           </div>
         ))}
-        <div className="absolute inset-x-0 top-[21px] h-1.5 overflow-hidden rounded-full bg-[#aeb6c8]">
+        <div className="absolute inset-x-0 top-[21px] h-1.5 overflow-hidden rounded-full bg-[#aeb6c8] dark:bg-[#5b6273]">
           {daylight.map(([rise, set]) => (
             <span
               key={rise}
-              className="absolute inset-y-0 bg-[#f7d774]"
+              className="absolute inset-y-0 bg-[#f7d774] dark:bg-[#cba84c]"
               style={{ left: `${place(rise)}%`, width: `${place(set) - place(rise)}%` }}
             />
           ))}

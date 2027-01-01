@@ -22,9 +22,9 @@ export function Switch({ label, hint, checked, onChange, disabled }: SwitchProps
         checked={checked}
         onCheckedChange={onChange}
         disabled={disabled}
-        className="relative h-[18px] w-8 shrink-0 rounded-full bg-[#c9c9cf] transition-colors data-checked:bg-accent data-disabled:opacity-40"
+        className="relative h-[18px] w-8 shrink-0 rounded-full bg-[#c9c9cf] transition-colors dark:bg-track data-checked:bg-accent data-disabled:opacity-40"
       >
-        <BaseSwitch.Thumb className="block size-[14px] translate-x-0.5 rounded-full bg-white shadow-sm transition-transform data-checked:translate-x-4" />
+        <BaseSwitch.Thumb className="block size-[14px] translate-x-0.5 rounded-full bg-knob shadow-sm transition-transform data-checked:translate-x-4" />
       </BaseSwitch.Root>
     </label>
   )

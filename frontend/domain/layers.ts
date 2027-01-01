@@ -1,4 +1,5 @@
 import type { GridVariable } from '@/shared/forecast'
+import type { Theme } from '@/shared/theme'
 import { STATUS_COLORS, VIGILANCE_COLORS } from './chart-colors'
 
 export type LayerId =
@@ -78,7 +79,7 @@ export interface LayerDef {
   ticks: number[]
   /** Dashed lines, to tell two layers of lines apart. */
   dashed?: boolean
-  /** Outline of the symbols, when the usual white one would not show them on a light map. */
+  /** Outline of the symbols, when the usual white one would not show them. */
   edge?: string
   stops: ColorStop[]
   defaultVisible: boolean
@@ -128,34 +129,28 @@ const VISIBILITY_STOPS: ColorStop[] = [stop(0, '#3f3325'), stop(5000, '#7a6a55')
 const STORM_STOPS: ColorStop[] = [stop(100, '#9d6bdf'), stop(1500, '#6d28d9'), stop(3000, '#3b0a80')]
 
 /** The colours of the steps, as in the analysis of a place, each in the middle of its step. */
-const AIR_STOPS: ColorStop[] = [
-  stop(10, STATUS_COLORS.good),
-  stop(30, STATUS_COLORS.warning),
-  stop(50, STATUS_COLORS.serious),
-  stop(70, STATUS_COLORS.critical),
-  stop(90, STATUS_COLORS.severe),
-  stop(110, STATUS_COLORS.extreme),
-]
+function stepStops(theme: Theme) {
+  const { good, warning, serious, critical, severe, extreme } = STATUS_COLORS[theme]
+  return {
+    'air-quality': [
+      stop(10, good),
+      stop(30, warning),
+      stop(50, serious),
+      stop(70, critical),
+      stop(90, severe),
+      stop(110, extreme),
+    ],
+    uv: [stop(1, good), stop(3.5, warning), stop(6, serious), stop(8.5, critical), stop(11, extreme)],
+    pollen: [stop(0.5, good), stop(1.5, warning), stop(2.5, serious), stop(3.5, critical)],
+  } satisfies Partial<Record<LayerId, ColorStop[]>>
+}
 
-const UV_STOPS: ColorStop[] = [
-  stop(1, STATUS_COLORS.good),
-  stop(3.5, STATUS_COLORS.warning),
-  stop(6, STATUS_COLORS.serious),
-  stop(8.5, STATUS_COLORS.critical),
-  stop(11, STATUS_COLORS.extreme),
-]
-
-const POLLEN_STOPS: ColorStop[] = [
-  stop(0.5, STATUS_COLORS.good),
-  stop(1.5, STATUS_COLORS.warning),
-  stop(2.5, STATUS_COLORS.serious),
-  stop(3.5, STATUS_COLORS.critical),
-]
+const STEP_STOPS = stepStops('light')
 
 const LIGHTNING_STOPS: ColorStop[] = [stop(1, '#ffe14d'), stop(40, '#ffb300')]
 
 /** Ink, not colours: the wind stays readable on any temperature. */
-export const WIND_STOPS: ColorStop[] = [stop(0, '#76818f'), stop(20, '#465160'), stop(50, '#1f2733'), stop(90, '#05070a')]
+const WIND_STOPS: ColorStop[] = [stop(0, '#76818f'), stop(20, '#465160'), stop(50, '#1f2733'), stop(90, '#05070a')]
 
 export const LAYERS: Record<LayerId, LayerDef> = {
   vigilance: {
@@ -362,7 +357,7 @@ export const LAYERS: Record<LayerId, LayerDef> = {
     digits: 0,
     domain: [0, 120],
     ticks: [0, 20, 40, 60, 80, 100],
-    stops: AIR_STOPS,
+    stops: STEP_STOPS['air-quality'],
     defaultVisible: false,
     defaultOpacity: 0.9,
   },
@@ -374,7 +369,7 @@ export const LAYERS: Record<LayerId, LayerDef> = {
     digits: 1,
     domain: [0, 12],
     ticks: [0, 2, 5, 7, 10],
-    stops: UV_STOPS,
+    stops: STEP_STOPS.uv,
     defaultVisible: false,
     defaultOpacity: 0.95,
   },
@@ -387,11 +382,40 @@ export const LAYERS: Record<LayerId, LayerDef> = {
     named: true,
     domain: [0, 4],
     ticks: [0.5, 1.5, 2.5, 3.5],
-    stops: POLLEN_STOPS,
+    stops: STEP_STOPS.pollen,
     defaultVisible: false,
     defaultOpacity: 0.95,
   },
 }
+
+const LIGHT_WIND_STOPS: ColorStop[] = [stop(0, '#949eac'), stop(20, '#bcc5d1'), stop(50, '#e4e9f0'), stop(90, '#ffffff')]
+
+/** On a dark map, what was dark becomes light. The colours that already stand out stay the same. */
+const DARK_STOPS: Partial<Record<LayerId, ColorStop[]>> = {
+  ...stepStops('dark'),
+  wind: LIGHT_WIND_STOPS,
+  'wind-particles': LIGHT_WIND_STOPS,
+  gusts: [stop(20, '#ffb066'), stop(60, '#ff7a5c'), stop(100, '#ff5c9a')],
+  rain: [stop(0, '#6fb0ff'), stop(2, '#96a0ff'), stop(4, '#c78bff'), stop(8, '#ff7fb8')],
+  snow: [stop(0, '#b4d8f7'), stop(4, '#ffffff')],
+  pressure: [stop(960, '#e0bdf0'), stop(1050, '#e0bdf0')],
+  'freezing-level': [stop(0, '#8fc6ff'), stop(5000, '#8fc6ff')],
+  humidity: [stop(40, '#58aeaa'), stop(70, '#8bd8d4'), stop(100, '#ccfbf7')],
+  // The thicker the fog, the lighter.
+  visibility: [stop(0, '#f6ecdc'), stop(5000, '#bcae98'), stop(10_000, '#8d8170')],
+  'storm-risk': [stop(100, '#a78bda'), stop(1500, '#bd93ff'), stop(3000, '#e7d5ff')],
+}
+const DARK_EDGE = 'rgba(20, 21, 25, 0.8)'
+
+const DARK_LAYERS = Object.fromEntries(
+  Object.entries(LAYERS).map(([id, def]) => [
+    id,
+    { ...def, stops: DARK_STOPS[def.id] ?? def.stops, edge: def.edge ?? DARK_EDGE },
+  ]),
+) as Record<LayerId, LayerDef>
+
+/** The layers with their colours for a theme: those of the map, of the legend and of the list. */
+export const layersIn = (theme: Theme) => (theme === 'dark' ? DARK_LAYERS : LAYERS)
 
 /** Display order, top of the stack first. */
 export const STACK_ORDER: LayerId[] = [

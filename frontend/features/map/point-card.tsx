@@ -29,7 +29,7 @@ const HOT = 25
 function feltColor(felt: number | null | undefined): string {
   if (felt == null) return 'bg-sunken'
   if (felt < MILD) return 'bg-accent text-white'
-  return felt < HOT ? 'bg-success text-white' : 'bg-[#ffcc33]'
+  return felt < HOT ? 'bg-[#1f7a35] text-white' : 'bg-[#ffcc33] text-[#1d1d1f]'
 }
 
 export interface Pixel {

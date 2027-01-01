@@ -1,32 +1,31 @@
 import type { AirVariable } from '@/shared/forecast'
 import type { Thresholds } from '@/shared/pollen'
-import { STATUS_COLORS } from './chart-colors'
+import type { Status } from './chart-colors'
 
 /** Position of a value on a scale. The words of each step are in the texts of the language, in the same order. */
 export interface Level {
   index: number
-  color: string
+  status: Status
 }
 
 type Value = number | null | undefined
 
 /** `limits`: highest value of each step. Above the last one, the last step. */
-function levelOf(value: Value, limits: readonly number[], colors: readonly string[]): Level | null {
+function levelOf(value: Value, limits: readonly number[], steps: readonly Status[]): Level | null {
   if (value == null || !Number.isFinite(value)) return null
   const found = limits.findIndex((limit) => value <= limit)
   const index = found < 0 ? limits.length : found
-  return { index, color: colors[index] }
+  return { index, status: steps[index] }
 }
 
-const LEVEL_COLORS = [STATUS_COLORS.good, STATUS_COLORS.warning, STATUS_COLORS.serious, STATUS_COLORS.critical]
+const STEPS: Status[] = ['good', 'warning', 'serious', 'critical']
 
 /** European Air Quality Index bands (EEA). */
-export const airLevel = (value: Value) =>
-  levelOf(value, [20, 40, 60, 80, 100], [...LEVEL_COLORS, STATUS_COLORS.severe, STATUS_COLORS.extreme])
+export const airLevel = (value: Value) => levelOf(value, [20, 40, 60, 80, 100], [...STEPS, 'severe', 'extreme'])
 
-export const uvLevel = (value: Value) => levelOf(value, [2, 5, 7, 10], [...LEVEL_COLORS, STATUS_COLORS.extreme])
+export const uvLevel = (value: Value) => levelOf(value, [2, 5, 7, 10], [...STEPS, 'extreme'])
 
-export const bandLevel = (value: Value, thresholds: Thresholds) => levelOf(value, thresholds, LEVEL_COLORS)
+export const bandLevel = (value: Value, thresholds: Thresholds) => levelOf(value, thresholds, STEPS)
 
 /** Indicative thresholds (WHO and EU), in µg/m³. */
 export const POLLUTANTS = [
@@ -55,5 +54,5 @@ const RAIN_STEPS = [
 /** Indicative heavy-rain reading of the hourly forecast; not an official warning. */
 export function rainLevel(maxHourly: number | null, total24: number | null): Level {
   const index = RAIN_STEPS.filter(({ hourly, daily }) => (maxHourly ?? 0) >= hourly || (total24 ?? 0) >= daily).length
-  return { index, color: LEVEL_COLORS[index] }
+  return { index, status: STEPS[index] }
 }

@@ -9,7 +9,6 @@ const INTERVALS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000]
 const MAX_LINES = 12
 const LINE_WIDTH = 2.4
 const DASHES = [14, 9]
-const HALO = 'rgba(255, 255, 255, 0.75)'
 const FONT = '600 19px Inter, system-ui, sans-serif'
 /** Along a line, in pixels. */
 const LABEL_SPACING = 620
@@ -23,7 +22,7 @@ export function drawIsolines(
   grid: WeatherGrid,
   field: Float32Array,
   timeIndex: number,
-  { color, dashed }: { color: string; dashed?: boolean },
+  { color, edge, dashed }: { color: string; edge: string; dashed?: boolean },
 ) {
   const { width, height } = context.canvas
   const cols = (grid.cols - 1) * STEPS + 1
@@ -53,7 +52,7 @@ export function drawIsolines(
   context.lineJoin = 'round'
   context.lineCap = 'round'
   for (const [style, lineWidth] of [
-    [HALO, LINE_WIDTH + 3],
+    [edge, LINE_WIDTH + 3],
     [color, LINE_WIDTH],
   ] as const) {
     context.strokeStyle = style
@@ -66,7 +65,7 @@ export function drawIsolines(
   context.setLineDash([])
 
   const taken: Point[] = []
-  for (const { level, points } of lines) labelLine(context, String(Math.round(level)), points, color, taken)
+  for (const { level, points } of lines) labelLine(context, String(Math.round(level)), points, { color, edge }, taken)
 }
 
 /** Cubic B-spline: rounder than the values of the grid, which would draw broken lines. */
@@ -168,7 +167,13 @@ function traceLevel(values: Float32Array, cols: number, rows: number, level: num
 }
 
 /** Writes the value along the line, far enough from the other numbers. */
-function labelLine(context: CanvasRenderingContext2D, text: string, points: Point[], color: string, taken: Point[]) {
+function labelLine(
+  context: CanvasRenderingContext2D,
+  text: string,
+  points: Point[],
+  { color, edge }: { color: string; edge: string },
+  taken: Point[],
+) {
   context.font = FONT
   context.textAlign = 'center'
   context.textBaseline = 'middle'
@@ -191,7 +196,9 @@ function labelLine(context: CanvasRenderingContext2D, text: string, points: Poin
     // Never upside down.
     context.rotate(Math.abs(angle) > Math.PI / 2 ? angle + Math.PI : angle)
     context.lineWidth = 8
-    context.strokeStyle = 'rgba(255, 255, 255, 0.95)'
+    context.strokeStyle = edge
+    // Twice: the line must not show through the number.
+    context.strokeText(text, 0, 0)
     context.strokeText(text, 0, 0)
     context.fillStyle = color
     context.fillText(text, 0, 0)

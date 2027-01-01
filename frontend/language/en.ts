@@ -48,6 +48,8 @@ export const en: Texts = {
     export: 'Export',
     exportTitle: 'Save the map as an image',
     language: 'Language',
+    darkMode: 'Switch to dark mode',
+    lightMode: 'Switch to light mode',
   },
 
   search: {

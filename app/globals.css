@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
 /* ------------------------------------------------------------------ Tokens */
 
 @theme {
@@ -25,12 +27,26 @@
   --color-sunken: #e9e9ed;
   --color-line: #d5d5db;
   --color-line-soft: #e6e6ea;
+  --color-axis: #c2c2c8;
+  /* Seen before the map is drawn. */
+  --color-ground: #dfe8ee;
+
+  /* Buttons, fields and boxes, which stand out from the panels. */
+  --color-control: #ffffff;
+  --color-control-hover: #fafafb;
+  --color-control-edge: #b5b5bd;
+  --color-track: #d2d2d8;
+  --color-knob: #ffffff;
+  /* Always used with a low opacity, under the pointer or behind what is selected. */
+  --color-veil: #000000;
 
   --color-ink: #1d1d1f;
   --color-ink-2: #55555c;
   --color-ink-3: #6e6e76;
 
+  /* The accent is behind white words. Coloured words are links. */
   --color-accent: #0071e3;
+  --color-link: #0071e3;
   --color-accent-soft: #e3effc;
   --color-danger: #d70015;
   --color-warning: #a35200;
@@ -41,11 +57,49 @@
   --radius-lg: 8px;
   --radius-xl: 12px;
 
-  --shadow-control: 0 0.5px 1px rgb(0 0 0 / 0.12), 0 0 0 0.5px rgb(0 0 0 / 0.14);
-  --shadow-float: 0 4px 14px rgb(0 0 0 / 0.12), 0 0 0 0.5px rgb(0 0 0 / 0.14);
-  --shadow-menu: 0 10px 30px rgb(0 0 0 / 0.2), 0 0 0 0.5px rgb(0 0 0 / 0.16);
+  --shadow-control: 0 0.5px 1px rgb(0 0 0 / 0.12), 0 0 0 0.5px var(--edge);
+  --shadow-float: 0 4px 14px rgb(0 0 0 / 0.12), 0 0 0 0.5px var(--edge);
+  --shadow-menu: 0 10px 30px rgb(0 0 0 / 0.2), 0 0 0 0.5px var(--edge);
 
   --animate-appear: appear 0.14s ease-out both;
+}
+
+:root {
+  color-scheme: light;
+  /* Thin line around what floats. */
+  --edge: rgb(0 0 0 / 0.15);
+}
+
+/* Dark greys, never black. The closer to the reader, the lighter. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --edge: rgb(255 255 255 / 0.16);
+
+  --color-window: #2b2c30;
+  --color-sidebar: #2e2f34;
+  --color-surface: #38393f;
+  --color-sunken: #232428;
+  --color-line: #47484f;
+  --color-line-soft: #3f4046;
+  --color-axis: #63646c;
+  --color-ground: #34373c;
+
+  --color-control: #47484f;
+  --color-control-hover: #505159;
+  --color-control-edge: #7d7e87;
+  --color-track: #595a62;
+  --color-knob: #e8e8ec;
+  --color-veil: #ffffff;
+
+  --color-ink: #ededf0;
+  --color-ink-2: #c0c1c8;
+  --color-ink-3: #a6a7af;
+
+  --color-link: #7db8ff;
+  --color-accent-soft: #24405f;
+  --color-danger: #ff8084;
+  --color-warning: #f2ad60;
+  --color-success: #6fce8a;
 }
 
 @keyframes appear {
@@ -56,9 +110,6 @@
 }
 
 @layer base {
-  html {
-    color-scheme: light;
-  }
   body {
     @apply bg-window text-sm text-ink antialiased;
   }
@@ -68,7 +119,7 @@
     @apply select-none;
   }
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--color-link);
     outline-offset: 1px;
   }
   ::selection {
@@ -76,7 +127,7 @@
   }
   * {
     scrollbar-width: thin;
-    scrollbar-color: #c1c1c8 transparent;
+    scrollbar-color: var(--color-axis) transparent;
   }
 }
 
@@ -95,12 +146,12 @@
   .slider::-webkit-slider-runnable-track {
     height: 4px;
     border-radius: 2px;
-    background: linear-gradient(to right, var(--color-accent) var(--fill, 0%), #d2d2d8 var(--fill, 0%));
+    background: linear-gradient(to right, var(--color-accent) var(--fill, 0%), var(--color-track) var(--fill, 0%));
   }
   .slider::-moz-range-track {
     height: 4px;
     border-radius: 2px;
-    background: #d2d2d8;
+    background: var(--color-track);
   }
   .slider::-moz-range-progress {
     height: 4px;
@@ -113,7 +164,7 @@
     height: 16px;
     margin-top: -6px;
     border-radius: 50%;
-    background: #fff;
+    background: var(--color-knob);
     box-shadow:
       0 0 0 0.5px rgb(0 0 0 / 0.2),
       0 1px 3px rgb(0 0 0 / 0.28);
@@ -123,7 +174,7 @@
     height: 16px;
     border: 0;
     border-radius: 50%;
-    background: #fff;
+    background: var(--color-knob);
     box-shadow:
       0 0 0 0.5px rgb(0 0 0 / 0.2),
       0 1px 3px rgb(0 0 0 / 0.28);
@@ -153,8 +204,8 @@
     width: 14px;
     height: 14px;
     border-radius: 3.5px;
-    background: #fff center / 10px no-repeat;
-    box-shadow: inset 0 0 0 1px #b5b5bd;
+    background: var(--color-control) center / 10px no-repeat;
+    box-shadow: inset 0 0 0 1px var(--color-control-edge);
   }
   .checkbox:checked {
     background-color: var(--color-accent);

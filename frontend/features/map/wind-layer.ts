@@ -1,7 +1,8 @@
 import type { CustomLayerInterface, Map as MapLibreMap } from 'maplibre-gl'
 import { sampleField, type WindField } from '@/frontend/domain/grid'
-import { WIND_STOPS } from '@/frontend/domain/layers'
+import { layersIn } from '@/frontend/domain/layers'
 import { samplePalette } from '@/frontend/domain/palette'
+import type { Theme } from '@/shared/theme'
 import { seenArea } from './seen-area'
 import { RenderTarget, ShaderProgram, ignoreDepth } from './shader-program'
 
@@ -17,9 +18,18 @@ const CALM_KMH = 0.4
 /** Dense screens have more pixels than thin moving lines need, and drawing them all is slow. */
 const MAX_PIXELS = 2_000_000
 
-/** Trails get darker and thicker as the wind gets stronger. Widths in pixels. */
+/** Trails stand out more and get thicker as the wind gets stronger. Widths in pixels. */
 const CLASSES = 9
-const COLORS = Array.from({ length: CLASSES }, (_, index) => samplePalette(WIND_STOPS, index * 10 + 5).slice(0, 3)).flat()
+const colorsIn = (theme: Theme) =>
+  Array.from({ length: CLASSES }, (_, index) =>
+    samplePalette(layersIn(theme).wind.stops, index * 10 + 5).slice(0, 3),
+  ).flat()
+const COLORS: Record<Theme, number[]> = { light: colorsIn('light'), dark: colorsIn('dark') }
+/** Around the lines, to read them on any ground. The colour is already multiplied by the opacity. */
+const EDGES: Record<Theme, [number, number, number, number]> = {
+  light: [0.55, 0.55, 0.55, 0.55],
+  dark: [0.05, 0.05, 0.06, 0.6],
+}
 /** Share of a trail erased in one second at normal speed. */
 const FADE_PER_SECOND = 0.995
 
@@ -30,6 +40,7 @@ layout(location = 1) in float a_class;
 uniform vec2 u_size;
 uniform float u_edge;
 uniform vec3 u_colors[${CLASSES}];
+uniform vec4 u_edge_color;
 out vec2 v_place;
 flat out float v_length;
 flat out float v_half;
@@ -39,7 +50,7 @@ void main() {
   float end = float(gl_VertexID >> 1);
   v_length = distance(a_line.xy, a_line.zw);
   v_half = 0.6 + 0.1 * a_class + 0.5 * u_edge;
-  v_color = u_edge > 0.0 ? vec4(vec3(0.55), 0.55) : vec4(u_colors[int(a_class)] / 255.0, 1.0);
+  v_color = u_edge > 0.0 ? u_edge_color : vec4(u_colors[int(a_class)] / 255.0, 1.0);
   vec2 along = (a_line.zw - a_line.xy) / v_length;
   float reach = v_half + 1.0;
   v_place = vec2(mix(-reach, v_length + reach, end), side * reach);
@@ -48,7 +59,7 @@ void main() {
 }`
 
 /**
- * Drawn twice: a light edge for dark backgrounds such as the aerial photo, then the line itself.
+ * Drawn twice: an edge for the grounds that are close to the colour of the line, then the line itself.
  * The edge has flat ends: a round one would cover the end of the previous segment.
  */
 const LINE_SHADER = `#version 300 es
@@ -124,6 +135,7 @@ export interface WindState {
   running: boolean
   speed: number
   density: number
+  theme: Theme
 }
 
 /** Particles carried by the wind field. A layer of the map like the others: what is above it covers it. */
@@ -143,7 +155,7 @@ export class WindLayer implements CustomLayerInterface {
   /** Lines of the frame: two positions and a class of speed for each. */
   private readonly lines = new Float32Array(MAX_PARTICLES * LINE_SIZE)
 
-  private state: WindState = { wind: null, timeIndex: 0, running: false, speed: 1, density: 1 }
+  private state: WindState = { wind: null, timeIndex: 0, running: false, speed: 1, density: 1, theme: 'light' }
   private count = 0
   private lastTime = 0
   private restart = true
@@ -163,8 +175,10 @@ export class WindLayer implements CustomLayerInterface {
   }
 
   update(state: WindState) {
-    const { wind, timeIndex, running } = this.state
-    if (state.wind !== wind || state.timeIndex !== timeIndex || state.running !== running) this.restart = true
+    const { wind, timeIndex, running, theme } = this.state
+    const same =
+      state.wind === wind && state.timeIndex === timeIndex && state.running === running && state.theme === theme
+    if (!same) this.restart = true
     this.state = state
     this.map.triggerRepaint()
   }
@@ -173,7 +187,7 @@ export class WindLayer implements CustomLayerInterface {
   prerender(gl: WebGL2RenderingContext) {
     const { tools } = this
     const { clientWidth, clientHeight } = this.map.getCanvas()
-    const { wind } = this.state
+    const { wind, theme } = this.state
     if (!this.ready || !wind || !tools || !clientWidth || !clientHeight) return
     const now = performance.now()
     const elapsed = Math.min(0.05, (now - this.lastTime) / 1000)
@@ -202,7 +216,8 @@ export class WindLayer implements CustomLayerInterface {
     line.use()
     gl.uniform2f(line.at('u_size'), clientWidth, clientHeight)
     gl.uniform1f(line.at('u_ratio'), ratio)
-    gl.uniform3fv(line.at('u_colors'), COLORS)
+    gl.uniform3fv(line.at('u_colors'), COLORS[theme])
+    gl.uniform4fv(line.at('u_edge_color'), EDGES[theme])
     gl.bindVertexArray(tools.vertexArray)
     gl.bindBuffer(gl.ARRAY_BUFFER, tools.buffer)
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.lines, 0, count * LINE_SIZE)

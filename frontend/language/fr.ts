@@ -51,6 +51,8 @@ export const fr = {
     export: 'Exporter',
     exportTitle: 'Enregistrer la carte en image',
     language: 'Langue',
+    darkMode: 'Passer en mode sombre',
+    lightMode: 'Passer en mode clair',
   },
 
   search: {

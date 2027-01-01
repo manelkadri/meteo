@@ -6,12 +6,13 @@ import { ChevronDown, ChevronUp } from 'lucide-react'
 import { FRANCE_BOUNDS } from '@/frontend/domain/grid'
 import type { LayerId } from '@/frontend/domain/layers'
 import { useLanguage } from '@/frontend/language/language-context'
+import { useTheme } from '@/frontend/theme/theme-context'
 import { usePrefersReducedMotion } from '@/frontend/ui/use-media-query'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
 import { EngineFailure, ForecastStatus, MapControls, MapCredits, MapLoading, MapNotice, Origins } from './overlays'
 import { CursorReading } from './cursor-reading'
 import { Legend } from './legend'
-import { BASEMAP_IDS, HILLSHADE_LAYER, TERRAIN_SOURCE, basemapLayer } from './map-style'
+import { BASEMAP_IDS, HILLSHADE_LAYER, TERRAIN_SOURCE, applyTheme, basemapLayer } from './map-style'
 import { PointCard, isOnCard, type Follow } from './point-card'
 import { tiltWithTouchpad } from './touchpad'
 import { FIT_FRANCE, useMap, type LoadedMap } from './use-map'
@@ -30,11 +31,13 @@ function MapEngine({ onReset }: { onReset: () => void }) {
   const workspace = useWorkspace()
   const { mode, basemap, view, selectPoint, reportView, forecast, loading, registerCapture } = workspace
   const { text } = useLanguage()
+  const { theme } = useTheme()
   const container = useRef<HTMLDivElement>(null)
   const card = useRef<HTMLDivElement>(null)
   const { loaded, failure } = useMap({
     container,
     basemap,
+    theme,
     initialView: view,
     onClick: (place, pixel) => {
       if (!isOnCard(card.current, pixel)) selectPoint(place)
@@ -52,6 +55,9 @@ function MapEngine({ onReset }: { onReset: () => void }) {
   }, [loaded, registerCapture])
 
   useBasemap(loaded)
+  useEffect(() => {
+    if (loaded) applyTheme(loaded.map, theme)
+  }, [loaded, theme])
   useRelief(loaded)
   useFlight(loaded)
   usePin(loaded)
@@ -65,7 +71,7 @@ function MapEngine({ onReset }: { onReset: () => void }) {
 
   return (
     <div className="absolute inset-0">
-      <div ref={container} role="region" aria-label={text.map.region} className="size-full bg-[#dfe8ee]" />
+      <div ref={container} role="region" aria-label={text.map.region} className="size-full bg-ground" />
       <CursorReading />
       <PointCard ref={card} follow={follow} />
 
@@ -209,14 +215,15 @@ function useWeather(loaded: LoadedMap | null) {
   const { zones } = warnings
   const { time } = timeline
   const { items } = layers
+  const { theme } = useTheme()
   const weather = loaded?.weather
 
   // Opacity and order change often and cost nothing: only the set of visible layers redraws the data.
   const visibleKey = items.flatMap((layer) => (layer.visible ? layer.id : [])).join()
   const visible = useMemo(() => new Set(visibleKey.split(',')) as Set<LayerId>, [visibleKey])
   useEffect(() => {
-    if (grids.base) weather?.drawData({ grids, time, wind, flashes: flashes.data }, visible)
-  }, [weather, grids, time, wind, flashes.data, visible])
+    if (grids.base) weather?.drawData({ grids, time, wind, flashes: flashes.data, theme }, visible)
+  }, [weather, grids, time, wind, flashes.data, theme, visible])
   useEffect(() => weather?.setZones(zones), [weather, zones])
   useEffect(() => weather?.applyStack(items), [weather, items])
   useEffect(() => weather?.setObservedSky(observed.data), [weather, observed.data])
@@ -224,10 +231,11 @@ function useWeather(loaded: LoadedMap | null) {
 
 function useWind(loaded: LoadedMap | null) {
   const { wind, timeline, layers } = useWorkspace()
+  const { theme } = useTheme()
   const reducedMotion = usePrefersReducedMotion()
   const { speed, density } = layers.wind
   const timeIndex = timeline.time === null ? -1 : (wind?.grid.times.indexOf(timeline.time) ?? -1)
   useEffect(() => {
-    loaded?.weather.setWind({ wind, timeIndex, running: !reducedMotion, speed, density })
-  }, [loaded, wind, timeIndex, reducedMotion, speed, density])
+    loaded?.weather.setWind({ wind, timeIndex, running: !reducedMotion, speed, density, theme })
+  }, [loaded, wind, timeIndex, reducedMotion, speed, density, theme])
 }

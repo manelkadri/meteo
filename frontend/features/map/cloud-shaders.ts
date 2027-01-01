@@ -8,6 +8,9 @@ const [BILLOWS, EDGES] = [0.94, 0.34]
 /** Share of the opacity left on a flat map, which must stay readable through the clouds. */
 export const FLAT_OPACITY = { forecast: 0.58, observed: 0.56 }
 
+/** In the dark theme, clouds are grey: the light lines of the wind are read over them. Flat map, then tilted one. */
+export const DARK_BRIGHTNESS = { flat: 0.5, tilted: 0.85 }
+
 /** What every shader of the clouds needs: the camera, the area covered and the terrain. */
 const VIEW = `#version 300 es
 precision highp float;
@@ -336,11 +339,12 @@ precision mediump float;
 uniform sampler2D u_clouds;
 uniform vec2 u_texel;
 uniform float u_opacity;
+uniform float u_brightness;
 in vec2 v_position;
 out vec4 result;
 void main() {
   vec2 uv = v_position * 0.5 + 0.5;
-  result = 0.25 * u_opacity * (
+  result = vec4(vec3(u_brightness), 1.0) * 0.25 * u_opacity * (
     texture(u_clouds, uv + u_texel * vec2(-0.75, -0.25)) + texture(u_clouds, uv + u_texel * vec2(0.25, -0.75)) +
     texture(u_clouds, uv + u_texel * vec2(0.75, 0.25)) + texture(u_clouds, uv + u_texel * vec2(-0.25, 0.75)));
 }`

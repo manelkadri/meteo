@@ -25,7 +25,7 @@ export function InfoTip({ title, children, className }: InfoTipProps) {
         delay={120}
         aria-label={text.moreAbout(title)}
         className={clsx(
-          'grid size-[18px] shrink-0 place-items-center rounded-full text-ink-3 transition-colors hover:text-accent data-popup-open:text-accent',
+          'grid size-[18px] shrink-0 place-items-center rounded-full text-ink-3 transition-colors hover:text-link data-popup-open:text-link',
           className,
         )}
       >

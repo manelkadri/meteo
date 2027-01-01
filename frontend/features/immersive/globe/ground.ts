@@ -1,8 +1,9 @@
 import type { Cartesian2, TerrainProvider } from 'cesium'
-import type { BasemapId } from '@/frontend/domain/basemaps'
+import { BASEMAPS, DARK_DRAWING, type BasemapId } from '@/frontend/domain/basemaps'
 import { QUALITIES, type QualityMode } from '@/frontend/domain/immersion'
 import { BASEMAP_TILES } from '@/frontend/domain/tiles'
 import type { LngLat } from '@/frontend/domain/topographic-profile'
+import type { Theme } from '@/shared/theme'
 import type { Globe } from './create-globe'
 
 export function setBasemap({ library, widget }: Globe, id: BasemapId) {
@@ -10,6 +11,19 @@ export function setBasemap({ library, widget }: Globe, id: BasemapId) {
   widget.imageryLayers.removeAll()
   widget.imageryLayers.addImageryProvider(new library.UrlTemplateImageryProvider({ url, maximumLevel: maxZoom }))
   widget.scene.requestRender()
+}
+
+/** In the dark theme, the drawn maps are turned over, as on the flat map. */
+export function setGroundTheme({ library, widget }: Globe, id: BasemapId, theme: Theme) {
+  const { scene, imageryLayers } = widget
+  const dark = theme === 'dark' && BASEMAPS.some((basemap) => basemap.id === id && basemap.drawn)
+  const layer = imageryLayers.get(0)
+  // A negative contrast turns the image over. Half a turn of the hues gives them back.
+  layer.contrast = dark ? DARK_DRAWING.white - DARK_DRAWING.black : 1
+  layer.hue = dark ? Math.PI : 0
+  layer.saturation = dark ? DARK_DRAWING.colour : 1
+  scene.globe.baseColor = library.Color.fromCssColorString(theme === 'dark' ? '#34373c' : '#c3d3dd')
+  scene.requestRender()
 }
 
 /** Null gives a smooth globe. */

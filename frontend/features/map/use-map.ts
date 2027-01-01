@@ -5,6 +5,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import type { BasemapId } from '@/frontend/domain/basemaps'
 import { FRANCE_BOUNDS, MIN_ZOOM, type MapView } from '@/frontend/domain/grid'
 import { dropCursorPixel, setCursor } from '@/frontend/workspace/cursor-store'
+import type { Theme } from '@/shared/theme'
 import { createMapStyle } from './map-style'
 import { seenArea } from './seen-area'
 import { WeatherLayers } from './weather-layers'
@@ -28,6 +29,7 @@ const RECOVERY_MS = 5000
 interface UseMapOptions {
   container: RefObject<HTMLDivElement | null>
   basemap: BasemapId
+  theme: Theme
   initialView: MapView | null
   onClick: (position: { lng: number; lat: number }, pixel: { x: number; y: number }) => void
   onView: (view: MapView) => void
@@ -47,7 +49,7 @@ function readView(map: MapLibreMap): MapView {
 }
 
 /** Life cycle of the MapLibre map. Returns the map once its style is loaded. */
-export function useMap({ container, basemap, initialView, onClick, onView, onReset }: UseMapOptions) {
+export function useMap({ container, basemap, theme, initialView, onClick, onView, onReset }: UseMapOptions) {
   const [loaded, setLoaded] = useState<LoadedMap | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
 
@@ -56,7 +58,7 @@ export function useMap({ container, basemap, initialView, onClick, onView, onRes
     library.setWorkerUrl('/maplibre/maplibre-gl-worker.mjs')
     return new library.Map({
       container: element,
-      style: createMapStyle(basemap),
+      style: createMapStyle(basemap, theme),
       ...(initialView
         ? { center: initialView.center, zoom: initialView.zoom }
         : { bounds: FRANCE_BOUNDS, fitBoundsOptions: FIT_FRANCE }),

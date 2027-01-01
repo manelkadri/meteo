@@ -3,7 +3,7 @@
 import { useState, type PointerEvent } from 'react'
 import clsx from 'clsx'
 import { areaPath, bandPath, linePath, niceScale, type Scale } from '@/frontend/domain/chart'
-import { CHART_INK } from '@/frontend/domain/chart-colors'
+import { AGGREGATE_COLOR, CHART_INK } from '@/frontend/domain/chart-colors'
 import { clockLabel } from '@/frontend/domain/time'
 import { useLanguage } from '@/frontend/language/language-context'
 import type { HourlySeries } from '@/shared/forecast'
@@ -137,7 +137,7 @@ export function TimeChart({
         ))}
         <line x1={LEFT} x2={WIDTH - RIGHT} y1={bottom} y2={bottom} stroke={CHART_INK.axis} />
 
-        {band && <path d={bandPath(band.upper, band.lower, x, y)} fill="#1d1d1f" fillOpacity={0.07} />}
+        {band && <path d={bandPath(band.upper, band.lower, x, y)} fill={AGGREGATE_COLOR} fillOpacity={0.07} />}
         {series.map(({ label, color, values, kind = 'line', strong }) =>
           kind === 'bar' ? (
             <g key={label} fill={color}>
@@ -183,7 +183,7 @@ export function TimeChart({
         {series.map(({ label, color, values, kind }) => {
           const value = values[focus]
           return value == null || kind === 'bar' ? null : (
-            <circle key={label} cx={x(focus)} cy={y(value)} r={4} fill={color} stroke="#fff" strokeWidth={2} />
+            <circle key={label} cx={x(focus)} cy={y(value)} r={4} fill={color} stroke={CHART_INK.ring} strokeWidth={2} />
           )
         })}
       </svg>
@@ -192,7 +192,7 @@ export function TimeChart({
         type="button"
         onClick={() => setShowTable((current) => !current)}
         aria-expanded={showTable}
-        className="mt-1 rounded text-xs text-accent hover:underline"
+        className="mt-1 rounded text-xs text-link hover:underline"
       >
         {showTable ? text.chart.hideTable : text.chart.showTable}
       </button>

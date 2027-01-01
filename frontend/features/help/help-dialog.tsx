@@ -25,13 +25,13 @@ export function HelpDialog() {
         <span className="max-lg:sr-only">{words.button}</span>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/25" />
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/25 dark:bg-black/50" />
         <Dialog.Popup className="fixed left-1/2 top-1/2 z-50 flex max-h-[84vh] w-[600px] max-w-[94vw] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl bg-window shadow-menu outline-none">
           <header className="flex items-center justify-between border-b border-line py-2.5 pl-5 pr-3">
             <Dialog.Title className="text-base font-semibold">{words.title}</Dialog.Title>
             <Dialog.Close
               aria-label={words.close}
-              className="grid size-7 place-items-center rounded-md text-ink-2 hover:bg-black/5"
+              className="grid size-7 place-items-center rounded-md text-ink-2 hover:bg-veil/5"
             >
               <X className="size-4" aria-hidden />
             </Dialog.Close>
@@ -50,7 +50,7 @@ export function HelpDialog() {
             <ul className="flex flex-wrap gap-x-4 gap-y-1">
               {LINKS.map(({ label, href }) => (
                 <li key={href}>
-                  <a href={href} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                  <a href={href} target="_blank" rel="noreferrer" className="text-link hover:underline">
                     {label}
                   </a>
                 </li>

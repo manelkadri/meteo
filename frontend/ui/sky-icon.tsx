@@ -18,12 +18,12 @@ import {
 import type { SkyState } from '@/frontend/domain/sky'
 import { useLanguage } from '@/frontend/language/language-context'
 
-const SUN = 'text-[#d97706]'
-const MOON = 'text-[#4f5bb5]'
+const SUN = 'text-[#d97706] dark:text-[#f6b44b]'
+const MOON = 'text-[#4f5bb5] dark:text-[#a9b4ff]'
 const CLOUD = 'text-ink-3'
-const RAIN = 'text-accent'
-const SNOW = 'text-[#0e86b5]'
-const STORM = 'text-[#8b3fc7]'
+const RAIN = 'text-link'
+const SNOW = 'text-[#0e86b5] dark:text-[#6fcdf2]'
+const STORM = 'text-[#8b3fc7] dark:text-[#cf9bff]'
 
 interface Look {
   day: LucideIcon

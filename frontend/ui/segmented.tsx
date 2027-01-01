@@ -21,7 +21,7 @@ interface SegmentedProps<T extends string> {
 
 export function Segmented<T extends string>({ label, segments, value, onChange, className, stretch }: SegmentedProps<T>) {
   return (
-    <div role="group" aria-label={label} className={clsx('flex rounded-[7px] bg-black/[0.07] p-0.5', className)}>
+    <div role="group" aria-label={label} className={clsx('flex rounded-[7px] bg-veil/[0.07] p-0.5', className)}>
       {segments.map((segment) => {
         const active = segment.id === value
         return (
@@ -33,7 +33,7 @@ export function Segmented<T extends string>({ label, segments, value, onChange, 
             className={clsx(
               'flex h-6 items-center justify-center gap-1.5 whitespace-nowrap rounded-[5px] text-xs [&_svg]:size-3.5',
               stretch ? 'flex-auto px-1.5' : 'px-2.5',
-              active ? 'bg-surface font-medium text-ink shadow-control' : 'text-ink-2 hover:text-ink',
+              active ? 'bg-control font-medium text-ink shadow-control' : 'text-ink-2 hover:text-ink',
             )}
           >
             {segment.icon}
