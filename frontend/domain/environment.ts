@@ -27,6 +27,14 @@ export const uvLevel = (value: Value) => levelOf(value, [2, 5, 7, 10], [...STEPS
 
 export const bandLevel = (value: Value, thresholds: Thresholds) => levelOf(value, thresholds, STEPS)
 
+/** State of the sea from the height of its waves, on the scale of the World Meteorological Organization. */
+export const seaLevel = (value: Value) =>
+  levelOf(
+    value,
+    [0.1, 0.5, 1.25, 2.5, 4, 6, 9, 14],
+    ['good', 'good', 'good', 'warning', 'serious', 'critical', 'severe', 'extreme', 'extreme'],
+  )
+
 /** Indicative thresholds (WHO and EU), in µg/m³. */
 export const POLLUTANTS = [
   { key: 'pm2_5', thresholds: [10, 25, 50] },

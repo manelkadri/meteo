@@ -14,7 +14,7 @@ export const MODEL_IDS = ['meteofrance_seamless', 'icon_seamless', 'ecmwf_ifs025
 
 export type ModelId = (typeof MODEL_IDS)[number]
 
-/** The source takes the best model of each place. */
+/** Météo-France for the first two days around France, the European Centre everywhere else and after. */
 export const AUTO_MODEL = 'best_match'
 
 /** Model of the map and of the analysis of a place. */
@@ -30,7 +30,7 @@ export const WIND_LEVELS = [925, 850, 700, 500, 300] as const
 type WindLevelVariable = `wind_${'speed' | 'direction'}_${(typeof WIND_LEVELS)[number]}hPa`
 
 /**
- * Variables asked together. Ten at most in a group: beyond, the source counts each point as several calls. Only the
+ * Variables asked together. Ten at most in a group: beyond, the API counts each point as several calls. Only the
  * first group is always loaded, the others wait for a layer that needs them.
  */
 export const GRID_GROUPS = {
@@ -53,10 +53,26 @@ export const GRID_GROUPS = {
   ]),
   /** From Copernicus CAMS, whatever the weather model. The level of pollen is ours: see `pollenLevel`. */
   environment: ['european_aqi', 'uv_index', 'pollen_level'],
+  /** From Copernicus Marine, whatever the weather model. */
+  sea: ['wave_height', 'wave_direction'],
 } as const
 
 export type GridGroup = keyof typeof GRID_GROUPS
 export type GridVariable = (typeof GRID_GROUPS)[GridGroup][number]
+
+/**
+ * Values of a grid, written as whole numbers and as differences with the hour before: a hosted function cannot send
+ * more than 4.5 MB, and it is a quarter less to download.
+ */
+export interface PackedValues {
+  /** Decimals of the values. Negative for tens. */
+  digits: number
+  /**
+   * Flat array indexed as `time * cells + cell`, cells ordered north to south, west to east. Each number is what to
+   * add to the last known one of its cell.
+   */
+  steps: HourlySeries
+}
 
 export interface GridForecast {
   bounds: BBox
@@ -64,11 +80,8 @@ export interface GridForecast {
   rows: number
   timeZone: string
   times: string[]
-  /**
-   * Flat arrays indexed as `time * cells + cell`, cells ordered north to south, west to east. A variable that the
-   * model does not give is left out.
-   */
-  values: Partial<Record<GridVariable, HourlySeries>>
+  /** A variable that the model does not give is left out. */
+  values: Partial<Record<GridVariable, PackedValues>>
   fetchedAt: number
 }
 
@@ -188,6 +201,35 @@ export interface FloodForecast {
   /** Highest member of the ensemble. */
   dischargeMax: HourlySeries
   unit: string
+}
+
+// Sea ------------------------------------------------------------------------
+
+export const SEA_VARIABLES = [
+  /** Metres: the mean of the highest third of the waves. Wind waves and swell together. */
+  'wave_height',
+  /** Where the waves come from, like the wind. */
+  'wave_direction',
+  /** Seconds from one wave to the next. */
+  'wave_period',
+  'swell_wave_height',
+  'swell_wave_direction',
+  'swell_wave_period',
+  /** At the surface. */
+  'sea_surface_temperature',
+  'ocean_current_velocity',
+  /** Where the water goes, unlike the wind and the waves. */
+  'ocean_current_direction',
+  /** Metres above the mean level of the sea, tide included. */
+  'sea_level_height_msl',
+] as const
+
+export type SeaVariable = (typeof SEA_VARIABLES)[number]
+
+export interface SeaForecast {
+  timeZone: string
+  times: string[]
+  hourly: Partial<Record<SeaVariable, HourlySeries>>
 }
 
 // Places ---------------------------------------------------------------------

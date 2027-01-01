@@ -11,6 +11,7 @@ import type {
   Place,
   PlaceName,
   PointForecast,
+  SeaForecast,
 } from '@/shared/forecast'
 import { ApiError, type ApiErrorBody } from '@/shared/errors'
 import type { GridArea } from '@/shared/grid'
@@ -52,6 +53,8 @@ export const api = {
     getJson<PointForecast>('/api/forecast/point', { ...at(position), model }),
   models: (position: Coordinates) => getJson<ModelsForecast>('/api/forecast/models', at(position)),
   airQuality: (position: Coordinates) => getJson<AirForecast>('/api/air-quality', at(position)),
+  /** Null away from the sea. */
+  sea: (position: Coordinates) => getJson<SeaForecast | null>('/api/sea', at(position)),
   flood: (position: Coordinates) => getJson<FloodForecast>('/api/flood', at(position)),
   vigilance: () => getJson<Vigilance>('/api/vigilance'),
   worldWarnings: (level: WorldLevels) => getJson<WorldWarnings>('/api/vigilance/world', { level }),

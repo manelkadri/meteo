@@ -52,6 +52,7 @@ const SYMBOLS = [
   'streaks',
   'flakes',
   'chevrons',
+  'crests',
   'mist',
   'bolts',
   'hexagons',

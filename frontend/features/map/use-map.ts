@@ -95,10 +95,10 @@ export function useMap({ container, basemap, theme, language, initialView, onCli
         if (cancelled) return
         const current = create(library, element)
         map = current
-        current.on('load', () => {
-          setLoaded({ map: current, library, weather: new WeatherLayers(current) })
-          reportView(current)
-        })
+        // The forecast of this area can be on its way while the map is being drawn.
+        reportView(current)
+        // Not "load", which waits for every image of the ground: the weather does not depend on them.
+        current.once('style.load', () => setLoaded({ map: current, library, weather: new WeatherLayers(current) }))
         current.on('moveend', () => reportView(current))
         current.on('click', ({ lngLat, point }) => reportClick({ lng: lngLat.lng, lat: lngLat.lat }, point))
         current.on('mousemove', ({ lngLat: { lng, lat }, point: { x, y } }) =>

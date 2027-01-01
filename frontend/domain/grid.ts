@@ -1,4 +1,4 @@
-import { GRID_GROUPS, type GridForecast, type GridGroup, type GridVariable } from '@/shared/forecast'
+import { GRID_GROUPS, type GridForecast, type GridGroup, type GridVariable, type PackedValues } from '@/shared/forecast'
 import type { BBox } from '@/shared/grid'
 import type { WindHeight } from './layers'
 
@@ -42,15 +42,19 @@ export interface WeatherGrid extends BBox {
 /** Grids of the displayed zone. Those a visible layer needs, once they have arrived. */
 export type WeatherGrids = Record<GridGroup, WeatherGrid | null>
 
+function unpackValues({ digits, steps }: PackedValues, cells: number): Float32Array {
+  const scale = 10 ** digits
+  const last = new Float64Array(cells)
+  return Float32Array.from(steps, (step, index) => (step === null ? NaN : (last[index % cells] += step) / scale))
+}
+
 export function toWeatherGrid(forecast: GridForecast): WeatherGrid {
   const { bounds, cols, rows, timeZone, times, fetchedAt } = forecast
+  const cells = cols * rows
   const values = Object.fromEntries(
-    Object.entries(forecast.values).map(([name, series]) => [
-      name,
-      Float32Array.from(series, (value) => value ?? Number.NaN),
-    ]),
+    Object.entries(forecast.values).map(([name, packed]) => [name, unpackValues(packed, cells)]),
   )
-  return { ...bounds, cols, rows, cells: cols * rows, timeZone, times, fetchedAt, values }
+  return { ...bounds, cols, rows, cells, timeZone, times, fetchedAt, values }
 }
 
 /** Group of the grid that holds a variable. */
@@ -58,6 +62,15 @@ export function groupOf(variable: GridVariable): GridGroup {
   const groups = Object.keys(GRID_GROUPS) as GridGroup[]
   return groups.find((group) => (GRID_GROUPS[group] as readonly GridVariable[]).includes(variable))!
 }
+
+/** From this number of cells, the points are twice as close as the eye needs: the symbols only use one in two. */
+const DENSE_CELLS = 220
+
+/**
+ * Cells from one symbol to the next, on both axes. Closer points make the values more exact: they must not make the
+ * symbols smaller, nor hide the map under them.
+ */
+export const symbolStep = ({ cells }: Pick<WeatherGrid, 'cells'>) => (cells > DENSE_CELLS ? 2 : 1)
 
 /** Values of one variable at one hour, ready to be drawn. Null when the grid or the hour is missing. */
 export interface FieldAtHour {
@@ -123,7 +136,7 @@ export interface WindField {
 }
 
 /** Wind at one height, or null while its grid is on its way. */
-export function windAt(grids: WeatherGrids, height: WindHeight): WindField | null {
+export function windAt(grids: Partial<WeatherGrids>, height: WindHeight): WindField | null {
   const speedName = `wind_speed_${height}` as const
   const grid = grids[groupOf(speedName)]
   const speed = grid?.values[speedName]

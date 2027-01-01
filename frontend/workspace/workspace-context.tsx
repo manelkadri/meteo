@@ -3,13 +3,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNamedPoint, usePointForecast } from '@/frontend/api/hooks'
 import { computeAstronomy } from '@/frontend/domain/astronomy'
-import { basemapFor, type BasemapChoice, type BasemapId } from '@/frontend/domain/basemaps'
+import { basemapFor, isBeyondIgn, type BasemapChoice, type BasemapId } from '@/frontend/domain/basemaps'
 import { downloadMapImage } from '@/frontend/domain/export-image'
 import { FRANCE_CENTER, fieldAt, groupOf, hasValues, windAt, type MapView } from '@/frontend/domain/grid'
 import { LAYERS, variableOf, type LayerId } from '@/frontend/domain/layers'
 import { DEFAULT_IMMERSION, EXAGGERATION_DEFAULT, type ImmersionSettings } from '@/frontend/domain/immersion'
 import { MODEL_SOURCES } from '@/frontend/domain/models'
-import { completeStack, type SelectedPoint, type ViewMode, type ViewSettings } from '@/frontend/domain/saved-view'
+import type { SelectedPoint, ViewMode, ViewSettings } from '@/frontend/domain/saved-view'
 import { clockLabel } from '@/frontend/domain/time'
 import { FRANCE, viewOf, type Country } from '@/frontend/domain/countries'
 import { zonesWithin } from '@/frontend/domain/vigilance'
@@ -18,12 +18,13 @@ import { APP_NAME } from '@/shared/app'
 import { AUTO_MODEL, type ModelChoice } from '@/shared/forecast'
 import { DEFAULT_TIME_ZONE, type BBox } from '@/shared/grid'
 import { useForecastGrid } from './use-forecast-grid'
+import { useLand } from './use-land'
 import { useLayers } from './use-layers'
 import { useObservedFlashes, useObservedSky } from './use-observed'
 import { useTimeline } from './use-timeline'
 import { useWarnings } from './use-warnings'
 
-export type AnalysisTab = 'hourly' | 'night' | 'vertical' | 'models' | 'environment'
+export type AnalysisTab = 'hourly' | 'night' | 'vertical' | 'models' | 'sea' | 'environment'
 
 /** Camera movement asked by the interface. A new object triggers a new movement. */
 export type Flight =
@@ -42,7 +43,6 @@ function useWorkspaceState() {
   const { id: language, text, dayLongLabel, timeZonePlace } = useLanguage()
   const [mode, setMode] = useState<ViewMode>('2d')
   const [basemapChoice, setBasemapChoice] = useState<BasemapChoice | null>(null)
-  const basemap = basemapFor(language, basemapChoice)
   const [model, setModel] = useState<ModelChoice>(AUTO_MODEL)
   const [exaggeration, setExaggeration] = useState(EXAGGERATION_DEFAULT)
   const [hillshade, setHillshade] = useState(true)
@@ -85,7 +85,15 @@ function useWorkspaceState() {
   const temperature = fieldAt(grids, 'temperature_2m', timeline.time)
   const wind = useMemo(() => windAt(grids, windHeight), [grids, windHeight])
 
+  const land = useLand(grids.sea)
   const warnings = useWarnings(timeline, view?.center ?? FRANCE_CENTER, point)
+  // The globe is seen from too far for the details of the IGN map to matter.
+  const beyondIgn =
+    mode !== 'immersive' &&
+    view !== null &&
+    warnings.countries.length > 0 &&
+    isBeyondIgn(warnings.country?.code ?? null, view.zoom)
+  const basemap = basemapFor(language, basemapChoice, beyondIgn)
   const observed = useObservedSky(grid, timeline, cloudsShown)
   const flashes = useObservedFlashes(grid, timeline, flashesShown)
   const { setBusy } = timeline
@@ -114,6 +122,7 @@ function useWorkspaceState() {
     basemap: mode === 'immersive' ? null : basemap,
     satelliteYear: seenAt ? new Date(seenAt).getUTCFullYear() : null,
     air: groups.includes('environment'),
+    sea: groups.includes('sea'),
     warnings: {
       france: zonesOnScreen.some(({ country }) => country === FRANCE),
       world: zonesOnScreen.some(({ country }) => country !== FRANCE),
@@ -210,8 +219,8 @@ function useWorkspaceState() {
     setView(saved.camera)
     setFlight({ to: 'view', camera: saved.camera })
     // As if it had been chosen in French: a view does not bring French names into another language either.
-    setBasemapChoice({ id: saved.basemap, language: 'fr' })
-    layers.restore(completeStack(saved.layers), saved.windAnimation, saved.windHeight)
+    setBasemapChoice({ id: saved.basemap, language: 'fr', beyondIgn: false })
+    layers.restore(saved.layers, saved.windAnimation, saved.windHeight)
     setModel(saved.model)
     selectPoint(saved.point)
     setExaggeration(saved.exaggeration)
@@ -243,7 +252,9 @@ function useWorkspaceState() {
     mode,
     changeMode,
     basemap,
-    setBasemap: (id: BasemapId) => setBasemapChoice({ id, language }),
+    setBasemap: (id: BasemapId) => setBasemapChoice({ id, language, beyondIgn }),
+    /** True when another map takes the place of the IGN one, which has no detail here. */
+    basemapReplaced: basemap !== basemapFor(language, basemapChoice, false),
     /** Model of the map and of the analysis of a place. */
     model,
     setModel,
@@ -279,6 +290,7 @@ function useWorkspaceState() {
     /** Clouds and lightning seen by the satellite at the selected hour, when it has already come. */
     observed,
     flashes,
+    land,
     /** Official warnings of the world, for the bell, the map and the analysis of a place. */
     warnings,
     /** Colours of the zones on screen. */

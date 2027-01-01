@@ -1,35 +1,25 @@
 'use client'
 
-import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import clsx from 'clsx'
-import { GripVertical } from 'lucide-react'
-import { useAirForecast, useLocality } from '@/frontend/api/hooks'
 import { BASEMAPS } from '@/frontend/domain/basemaps'
-import { fieldAt, groupOf, meanOverGrid, valuesOf } from '@/frontend/domain/grid'
-import { GLOBE_LAYER_IDS, LAYERS, WIND_HEIGHTS, isWind, layersIn, variableOf, type LayerId } from '@/frontend/domain/layers'
+import { fieldAt, groupOf, valuesOf } from '@/frontend/domain/grid'
+import { GLOBE_LAYER_IDS, LAYERS, WIND_HEIGHTS, isWind, variableOf, type LayerId } from '@/frontend/domain/layers'
 import { MODEL_SOURCES } from '@/frontend/domain/models'
 import { isSymbol, positionIn, symbolSize } from '@/frontend/domain/palette'
 import { FRANCE } from '@/frontend/domain/countries'
 import { coversHour } from '@/frontend/domain/vigilance'
 import { SceneSettings } from '@/frontend/features/immersive/scene-settings'
 import { useLanguage } from '@/frontend/language/language-context'
-import { useTheme } from '@/frontend/theme/theme-context'
 import { Button } from '@/frontend/ui/button'
-import { InfoTip } from '@/frontend/ui/info-tip'
-import { PaletteBar } from '@/frontend/ui/palette-scale'
 import { PanelSection } from '@/frontend/ui/panel-section'
 import { Select } from '@/frontend/ui/select'
 import { Slider } from '@/frontend/ui/slider'
 import { Switch } from '@/frontend/ui/switch'
 import { usePrefersReducedMotion } from '@/frontend/ui/use-media-query'
-import { usePlaceHours } from '@/frontend/workspace/use-place-hours'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
 import { AUTO_MODEL, MODEL_CHOICES } from '@/shared/forecast'
-import { pollenLevel } from '@/shared/pollen'
 import { ExaggerationSlider } from './exaggeration-slider'
-import { PresetPicker } from './preset-picker'
-
-const ROW_HEIGHT = 26
+import { LayerList } from './layer-list'
 
 export function LayersPanel() {
   const { mode, reset } = useWorkspace()
@@ -48,153 +38,6 @@ export function LayersPanel() {
         </Button>
       </div>
     </>
-  )
-}
-
-const NO_HOURS: string[] = []
-
-/**
- * Values beside the layers: those of the selected place, the same as in its analysis, or the mean of the zone
- * without a place. `source` says which.
- */
-function useLayerValues() {
-  const { point, pointForecast, forecast, timeline, layers, warnings } = useWorkspace()
-  const { text, formatLayerValue } = useLanguage()
-  const locality = useLocality(point)
-  const air = useAirForecast(point).data
-  const place = point && pointForecast.data
-  const { index } = usePlaceHours(place?.times ?? NO_HOURS, place?.timeZone ?? timeline.timeZone)
-  const { index: airIndex } = usePlaceHours(air?.times ?? NO_HOURS, air?.timeZone ?? timeline.timeZone)
-
-  function valueOf(id: LayerId): number | null | undefined {
-    const variable = variableOf(id, layers.windHeight)
-    if (!variable) return null
-    if (place) {
-      if (variable === 'pollen_level') return air && pollenLevel(air.hourly, airIndex)
-      if (variable === 'european_aqi' || variable === 'uv_index') return air?.hourly[variable]?.[airIndex]
-      return place.hourly[variable]?.[index]
-    }
-    const field = fieldAt(forecast.grids, variable, timeline.time)
-    return field && meanOverGrid(field)
-  }
-
-  return {
-    source: place ? (point.name ?? locality.data?.name ?? text.panel.chosenPlace) : text.panel.zoneMean,
-    writtenOf(id: LayerId): string | null {
-      if (id === 'vigilance') {
-        if (!place || !warnings.place) return null
-        const { current, knowledge } = warnings.place
-        if (current.length > 0) return text.alerts.levels[current[0].level]
-        return knowledge === 'known' ? text.alerts.noneShort : null
-      }
-      const value = valueOf(id)
-      return value == null ? null : formatLayerValue(id, value)
-    },
-  }
-}
-
-function LayerList() {
-  const { layers, mode } = useWorkspace()
-  const { text } = useLanguage()
-  const { source, writtenOf } = useLayerValues()
-  const [dragged, setDragged] = useState<LayerId | null>(null)
-
-  /** The list follows the pointer, not the handle: a row that changes place in the page loses the pointer. */
-  function drag(event: PointerEvent<HTMLUListElement>) {
-    if (!dragged) return
-    const top = event.currentTarget.getBoundingClientRect().top
-    layers.moveTo(dragged, Math.floor((event.clientY - top) / ROW_HEIGHT))
-  }
-
-  if (mode === 'immersive') {
-    return (
-      <PanelSection title={text.panel.clouds} aside={source}>
-        <ul className="-mx-1.5">
-          {GLOBE_LAYER_IDS.map((id) => (
-            <LayerRow key={id} id={id} value={writtenOf(id)} />
-          ))}
-        </ul>
-        <p className="mt-1.5 text-2xs text-ink-3">{text.panel.globeOnlyClouds}</p>
-      </PanelSection>
-    )
-  }
-
-  return (
-    <PanelSection title={text.panel.layers} info={text.panel.layersInfo} aside={source}>
-      <PresetPicker />
-      <ul
-        className={clsx('-mx-1.5', dragged && 'cursor-grabbing')}
-        onPointerMove={drag}
-        onLostPointerCapture={() => setDragged(null)}
-      >
-        {layers.items.map((layer, index) => (
-          <LayerRow
-            key={layer.id}
-            id={layer.id}
-            value={writtenOf(layer.id)}
-            handle={
-              <button
-                type="button"
-                aria-label={text.panel.move(text.layers[layer.id].name)}
-                title={text.panel.moveHint}
-                onPointerDown={(event) => {
-                  event.currentTarget.closest('ul')?.setPointerCapture(event.pointerId)
-                  setDragged(layer.id)
-                  layers.select(layer.id)
-                }}
-                onKeyDown={(event: KeyboardEvent) => {
-                  const delta = { ArrowUp: -1, ArrowDown: 1 }[event.key]
-                  if (!delta) return
-                  event.preventDefault()
-                  layers.moveTo(layer.id, index + delta)
-                }}
-                className="cursor-grab touch-none text-ink-3/60 hover:text-ink-2 active:cursor-grabbing"
-              >
-                <GripVertical className="size-3.5" aria-hidden />
-              </button>
-            }
-          />
-        ))}
-      </ul>
-    </PanelSection>
-  )
-}
-
-function LayerRow({ id, value, handle }: { id: LayerId; value: string | null; handle?: ReactNode }) {
-  const { layers } = useWorkspace()
-  const { text } = useLanguage()
-  const { theme } = useTheme()
-  const { name, summary } = text.layers[id]
-  const visible = layers.items.some((layer) => layer.id === id && layer.visible)
-  const selected = layers.selectedId === id
-  return (
-    <li
-      className={clsx('flex items-center gap-1.5 rounded-md pr-1', handle ? 'pl-1' : 'pl-1.5', selected && 'bg-veil/[0.07]')}
-      style={{ height: ROW_HEIGHT }}
-    >
-      {handle}
-      <input
-        type="checkbox"
-        className="checkbox"
-        checked={visible}
-        onChange={(event) => {
-          layers.setVisible(id, event.target.checked)
-          layers.select(id)
-        }}
-        aria-label={text.panel.show(name)}
-      />
-      <button
-        type="button"
-        aria-pressed={selected}
-        onClick={() => layers.select(id)}
-        className="ml-1 flex h-full min-w-0 flex-1 items-center gap-2 text-left"
-      >
-        <PaletteBar palette={layersIn(theme)[id]} className="h-3 w-5 shrink-0" />
-        <span className={clsx('min-w-0 flex-1 truncate', !visible && 'text-ink-2')}>{name}</span>
-        <span className="shrink-0 text-xs tabular-nums text-ink-2">{value}</span>
-      </button>
-      <InfoTip title={name}>{summary}</InfoTip>
-    </li>
   )
 }
 
@@ -287,7 +130,11 @@ function useMissingData(id: LayerId): string | null {
   if (!shown.field) return words.notGiven(text.models[model].name)
   const values = valuesOf(shown)
   // Beyond the last hour of a weather model, the map says so itself.
-  if (values.length === 0) return groupOf(variable) === 'environment' ? words.noAir : null
+  if (values.length === 0) {
+    const group = groupOf(variable)
+    if (group === 'sea') return words.noSea
+    return group === 'environment' ? words.noAir : null
+  }
   const { drawing, domain } = LAYERS[id]
   const empty = isSymbol(drawing) && values.every((value) => symbolSize(drawing, positionIn(domain, value)) === 0)
   return empty ? words.nothingHere : null
@@ -321,7 +168,7 @@ function ReliefSettings() {
 }
 
 function BasemapPicker() {
-  const { basemap, setBasemap } = useWorkspace()
+  const { basemap, setBasemap, basemapReplaced } = useWorkspace()
   const { text } = useLanguage()
   return (
     <PanelSection title={text.panel.basemap}>
@@ -352,6 +199,7 @@ function BasemapPicker() {
           </button>
         ))}
       </div>
+      {basemapReplaced && <p className="mt-1.5 text-2xs text-ink-3">{text.panel.basemapReplaced}</p>}
     </PanelSection>
   )
 }

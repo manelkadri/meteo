@@ -1,7 +1,8 @@
 import type { ExpressionSpecification, GeoJSONSource, ImageSource, Map as MapLibreMap } from 'maplibre-gl'
 import { VIGILANCE_COLORS } from '@/frontend/domain/chart-colors'
-import { cellPosition, fieldAt, type WeatherGrids, type WindField } from '@/frontend/domain/grid'
+import { cellPosition, fieldAt, symbolStep, type WeatherGrids, type WindField } from '@/frontend/domain/grid'
 import { IMAGE_LAYER_IDS, LAYERS, layersIn, type LayerId, type LayerState } from '@/frontend/domain/layers'
+import type { IsLand } from '@/frontend/domain/land'
 import type { ObservedFlashes } from '@/frontend/domain/lightning'
 import { rgbaCss, samplePalette } from '@/frontend/domain/palette'
 import type { Zones } from '@/frontend/domain/vigilance'
@@ -35,6 +36,7 @@ export interface WeatherData {
   wind: WindField | null
   /** Null at an hour that the satellite has not seen. */
   flashes: ObservedFlashes | null
+  land: IsLand | null
   theme: Theme
 }
 
@@ -82,8 +84,10 @@ function windFeatures({ grid, ...wind }: WindField, time: string | null): GeoJSO
   const timeIndex = time === null ? -1 : grid.times.indexOf(time)
   if (timeIndex < 0) return EMPTY_FEATURES
   const start = timeIndex * grid.cells
+  const step = symbolStep(grid)
   const features: GeoJSON.Feature[] = []
   for (let cell = 0; cell < grid.cells; cell++) {
+    if ((cell % grid.cols) % step > 0 || Math.floor(cell / grid.cols) % step > 0) continue
     const speed = wind.speed[start + cell]
     const direction = wind.direction[start + cell]
     if (Number.isNaN(speed) || Number.isNaN(direction)) continue
@@ -109,6 +113,9 @@ export class WeatherLayers {
   private readonly sky: CloudScene
   private readonly clouds: Map<LayerId, CloudLayer>
   private stack: LayerState[] = []
+  private arrows = EMPTY_FEATURES
+  /** Outline then level of each zone on the map. */
+  private zones: unknown[] = []
   /** Null before the first drawing. */
   private theme: Theme | null = null
 
@@ -179,9 +186,9 @@ export class WeatherLayers {
     for (const id of IMAGE_LAYER_IDS) if (visible.has(id)) this.drawImage(id, data)
     for (const [id, layer] of this.clouds) if (visible.has(id)) layer.setField(fieldOf(id, data))
     this.setTheme(data.theme)
-    this.map
-      .getSource<GeoJSONSource>(ARROW_LAYER)
-      ?.setData(visible.has('wind') && data.wind ? windFeatures(data.wind, data.time) : EMPTY_FEATURES)
+    const arrows = visible.has('wind') && data.wind ? windFeatures(data.wind, data.time) : EMPTY_FEATURES
+    if (arrows !== this.arrows) this.map.getSource<GeoJSONSource>(ARROW_LAYER)?.setData(arrows)
+    this.arrows = arrows
   }
 
   /** Arrows and clouds. The other layers are drawn again with their data. */
@@ -204,11 +211,11 @@ export class WeatherLayers {
     let area: BBox | null = null
     if (id === 'lightning') {
       const { flashes, grids } = data
-      if (flashes && grids.base) drawFlashes(def, flashes, grids.base.cols, canvas)
+      if (flashes && grids.base) drawFlashes(def, flashes, grids.base, canvas)
       area = flashes
     } else {
       const field = fieldOf(id, data)
-      if (field) drawLayer(def, field, canvas)
+      if (field) drawLayer(def, field, canvas, data.land)
       area = field?.grid ?? null
     }
 
@@ -239,6 +246,10 @@ export class WeatherLayers {
 
   /** Zones in orange and in red. They do not wait for the forecast. */
   setZones(zones: Zones) {
+    // From one hour to the next they are often the same, and the outlines of the whole world are heavy to send.
+    const drawn = zones.features.map(({ geometry, properties }) => [geometry.coordinates, properties.level]).flat()
+    if (drawn.length === this.zones.length && drawn.every((value, index) => value === this.zones[index])) return
+    this.zones = drawn
     this.map.getSource<GeoJSONSource>(ZONE_LAYER)?.setData(zones)
   }
 

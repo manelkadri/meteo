@@ -62,6 +62,7 @@
   --shadow-menu: 0 10px 30px rgb(0 0 0 / 0.2), 0 0 0 0.5px var(--edge);
 
   --animate-appear: appear 0.14s ease-out both;
+  --animate-point-out: point-out 2.6s ease-in both;
 }
 
 :root {
@@ -106,6 +107,12 @@
   from {
     opacity: 0;
     transform: translateY(3px);
+  }
+}
+
+@keyframes point-out {
+  to {
+    opacity: 0;
   }
 }
 

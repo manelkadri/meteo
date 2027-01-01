@@ -337,7 +337,7 @@ const isCloud = (id: string): id is CloudLayerId => id in LEVELS
 
 /** Mean wind of the zone at 10 m, in repetitions of the pattern per second. */
 function driftVelocity(grid: WeatherGrid, timeIndex: number, tile: { x: number; y: number }) {
-  const wind = windAt({ base: grid, hazards: null, upperWind: null, environment: null }, '10m')
+  const wind = windAt({ base: grid }, '10m')
   const mean = (field: Float32Array | undefined) => meanOverGrid({ grid, field, timeIndex }) ?? 0
   const degreesPerSecond = DRIFT_SPEEDUP / 3600 / KM_PER_DEGREE
   const cosLat = Math.cos((((grid.south + grid.north) / 2) * Math.PI) / 180)

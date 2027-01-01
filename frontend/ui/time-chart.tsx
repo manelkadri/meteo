@@ -71,7 +71,7 @@ export function TimeChart({
   }
 
   return (
-    <figure className="m-0">
+    <figure>
       <figcaption className="flex items-baseline justify-between gap-2">
         <span className="text-sm font-medium">
           {title} <span className="font-normal text-ink-3">({unit})</span>

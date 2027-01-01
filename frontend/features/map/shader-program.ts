@@ -6,11 +6,25 @@ void main() {
   gl_Position = vec4(v_position, 0.0, 1.0);
 }`
 
+/** Milliseconds between two looks at the graphics card while it prepares the programs. */
+const LOOK_AGAIN_MS = 60
+
+/**
+ * True when all the programs can draw. Otherwise the map is drawn again a little later: it stays usable while the
+ * graphics card works, which takes seconds on a small computer.
+ */
+export function allReady(programs: ShaderProgram[], map: { triggerRepaint(): void }): boolean {
+  const ready = programs.every((program) => program.ready)
+  if (!ready) setTimeout(() => map.triggerRepaint(), LOOK_AGAIN_MS)
+  return ready
+}
+
 /** Program of the graphics card, for the layers that draw themselves in the map. Covers the whole target by default. */
 export class ShaderProgram {
   private readonly program: WebGLProgram
   private readonly vertexArray: WebGLVertexArrayObject
   private readonly locations = new Map<string, WebGLUniformLocation | null>()
+  private checked = false
 
   constructor(
     private readonly gl: WebGL2RenderingContext,
@@ -28,12 +42,22 @@ export class ShaderProgram {
       gl.attachShader(this.program, shader)
     }
     gl.linkProgram(this.program)
-    if (!gl.getProgramParameter(this.program, gl.LINK_STATUS) && !gl.isContextLost()) {
-      const logs = gl.getAttachedShaders(this.program)?.map((shader) => gl.getShaderInfoLog(shader))
-      throw new Error(`Shader refusé : ${[gl.getProgramInfoLog(this.program), ...(logs ?? [])].join(' ')}`)
-    }
     // Empty on purpose: the vertex shader only needs the number of the vertex.
     this.vertexArray = gl.createVertexArray()
+  }
+
+  /** False while the graphics card prepares the program. Any other question before that would freeze the page. */
+  get ready(): boolean {
+    if (this.checked) return true
+    const { gl, program } = this
+    const progress = gl.getExtension('KHR_parallel_shader_compile')
+    if (progress && !gl.getProgramParameter(program, progress.COMPLETION_STATUS_KHR)) return false
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) {
+      const logs = gl.getAttachedShaders(program)?.map((shader) => gl.getShaderInfoLog(shader))
+      throw new Error(`Shader refusé : ${[gl.getProgramInfoLog(program), ...(logs ?? [])].join(' ')}`)
+    }
+    this.checked = true
+    return true
   }
 
   use() {

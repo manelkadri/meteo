@@ -1,9 +1,11 @@
-import { sampleField, type FieldAtHour, type WeatherGrid } from '@/frontend/domain/grid'
+import { sampleField, symbolStep, type FieldAtHour, type WeatherGrid } from '@/frontend/domain/grid'
+import type { IsLand } from '@/frontend/domain/land'
 import type { LayerDef } from '@/frontend/domain/layers'
 import { clusterFlashes, type ObservedFlashes } from '@/frontend/domain/lightning'
 import { isSymbol, positionIn, rgbaCss, samplePalette, symbolSize, type SymbolDrawing } from '@/frontend/domain/palette'
 import { drawIsolines } from './isolines'
 import { fadeAt, latitudeAt, mercatorX, mercatorY } from '@/frontend/domain/projection'
+import type { GridVariable } from '@/shared/forecast'
 import type { BBox } from '@/shared/grid'
 
 type Context = CanvasRenderingContext2D
@@ -14,9 +16,15 @@ export function clearLayer(canvas: HTMLCanvasElement) {
 }
 
 /** Draws one layer over the whole grid. The map then stretches the image between its four corners. */
-export function drawLayer(def: LayerDef, { grid, field, timeIndex }: FieldAtHour, canvas: HTMLCanvasElement): void {
+export function drawLayer(
+  def: LayerDef,
+  { grid, field, timeIndex }: FieldAtHour,
+  canvas: HTMLCanvasElement,
+  /** Where a layer of the sea has nothing to show. */
+  land: IsLand | null,
+): void {
   if (!field) clearLayer(canvas)
-  else if (isSymbol(def.drawing)) drawSymbols(def, def.drawing, grid, field, timeIndex, canvas)
+  else if (isSymbol(def.drawing)) drawSymbols(def, def.drawing, grid, field, timeIndex, canvas, def.seaOnly ? land : null)
   else if (def.drawing === 'isolines') drawLines(def, grid, field, timeIndex, canvas)
   else drawFill(def, grid, field, timeIndex, canvas)
 }
@@ -109,6 +117,7 @@ const SYMBOLS_PER_CELL: Record<SymbolDrawing, number> = {
   streaks: 7,
   flakes: 6,
   chevrons: 4.5,
+  crests: 3.5,
   mist: 5,
   bolts: 5,
   hexagons: 7,
@@ -118,12 +127,14 @@ const SYMBOLS_PER_CELL: Record<SymbolDrawing, number> = {
 /** On every dark symbol, to stand out on dark backgrounds such as the aerial photo. */
 const EDGE_COLOR = 'rgba(255, 255, 255, 0.8)'
 
-/** Canvas at the scale of the symbols, the same on both axes: dots stay round. */
-function prepareSharp({ west, east, north, south }: BBox, cols: number, canvas: HTMLCanvasElement) {
-  const width = (cols - 1) * SYMBOL_PIXELS_PER_CELL
+/** Canvas at the scale of the symbols, the same on both axes: dots stay round. `cells` is its width in cells. */
+function prepareSharp({ west, east, north, south }: BBox, cells: number, canvas: HTMLCanvasElement) {
+  const width = Math.round(cells * SYMBOL_PIXELS_PER_CELL)
   const height = Math.round((width * (mercatorY(south) - mercatorY(north))) / (mercatorX(east) - mercatorX(west)))
   return prepare(canvas, width, height)
 }
+
+const symbolCells = (grid: WeatherGrid) => (grid.cols - 1) / symbolStep(grid)
 
 /** Lines of equal value, faded on the edges like the other layers. */
 function drawLines(
@@ -133,7 +144,7 @@ function drawLines(
   timeIndex: number,
   canvas: HTMLCanvasElement,
 ) {
-  const context = prepareSharp(grid, grid.cols, canvas)
+  const context = prepareSharp(grid, symbolCells(grid), canvas)
   if (!context) return
   const { width, height } = canvas
   drawIsolines(context, grid, field, timeIndex, {
@@ -195,6 +206,12 @@ function stampsFor(def: LayerDef, symbol: SymbolDrawing, spacing: number): Stamp
   return stamps
 }
 
+/** Symbols turned to where the gust or the wave goes. Both directions say where it comes from. */
+const TURNED_BY: Partial<Record<SymbolDrawing, GridVariable>> = {
+  chevrons: 'wind_direction_10m',
+  crests: 'wave_direction',
+}
+
 /** Symbols that grow with the value. They leave the layers below visible between them. */
 function drawSymbols(
   def: LayerDef,
@@ -203,14 +220,15 @@ function drawSymbols(
   field: Float32Array,
   timeIndex: number,
   canvas: HTMLCanvasElement,
+  isHidden: IsLand | null,
 ) {
   const { west, east } = grid
-  const context = prepareSharp(grid, grid.cols, canvas)
+  const context = prepareSharp(grid, symbolCells(grid), canvas)
   if (!context) return
   const { width, height } = canvas
 
-  // Only the chevrons are turned, to where the gust goes.
-  const directions = symbol === 'chevrons' ? grid.values.wind_direction_10m : undefined
+  const turnedBy = TURNED_BY[symbol]
+  const directions = turnedBy && grid.values[turnedBy]
   const spacing = SYMBOL_PIXELS_PER_CELL / SYMBOLS_PER_CELL[symbol]
   const rowHeight = spacing * 0.866
   const { image, box, sizes } = stampsFor(def, symbol, spacing)
@@ -221,7 +239,7 @@ function drawSymbols(
       const lng = west + ((east - west) * x) / width
       const position = positionIn(def.domain, sampleField(grid, field, timeIndex, lng, lat))
       const size = symbolSize(symbol, position) * fadeAt(x / width) * fadeAt(y / height)
-      if (!(size > 0.04)) continue
+      if (!(size > 0.04) || isHidden?.(lng, lat)) continue
       const step = Math.round(position * STAMPS)
       const scale = size / sizes[step]
       const angle = directions ? sampleHeading(grid, directions, timeIndex, lng, lat) : 0
@@ -233,7 +251,7 @@ function drawSymbols(
   context.resetTransform()
 }
 
-/** Where the wind goes, in radians from the east, clockwise. Neighbouring directions are averaged as vectors. */
+/** Where the wind or the wave goes, in radians from the east, clockwise. Neighbouring directions are averaged as vectors. */
 function sampleHeading(grid: WeatherGrid, directions: Float32Array, timeIndex: number, lng: number, lat: number): number {
   const u = ((lng - grid.west) / (grid.east - grid.west)) * (grid.cols - 1)
   const v = ((grid.north - lat) / (grid.north - grid.south)) * (grid.rows - 1)
@@ -260,8 +278,8 @@ function sampleHeading(grid: WeatherGrid, directions: Float32Array, timeIndex: n
 const FLASH_SCALE = 1.25
 
 /** Bolts where the satellite saw lightning, larger where there was more. */
-export function drawFlashes(def: LayerDef, flashes: ObservedFlashes, cols: number, canvas: HTMLCanvasElement) {
-  const context = prepareSharp(flashes, cols, canvas)
+export function drawFlashes(def: LayerDef, flashes: ObservedFlashes, grid: WeatherGrid, canvas: HTMLCanvasElement) {
+  const context = prepareSharp(flashes, symbolCells(grid), canvas)
   if (!context) return
   const { width, height } = canvas
   const size = SYMBOL_PIXELS_PER_CELL / SYMBOLS_PER_CELL.bolts
@@ -333,6 +351,16 @@ function drawChevrons(context: Context, x: number, y: number, size: number, colo
   }
   context.lineJoin = 'round'
   strokeWithEdge(context, path, size, 0.13, color, edge)
+}
+
+/** Two crests, seen from above, that roll to the east. */
+function drawCrests(context: Context, x: number, y: number, size: number, color: string, edge: string) {
+  const path = new Path2D()
+  for (const shift of [-0.22, 0.03]) {
+    path.moveTo(x + shift * size, y - 0.28 * size)
+    path.quadraticCurveTo(x + (shift + 0.3) * size, y, x + shift * size, y + 0.28 * size)
+  }
+  strokeWithEdge(context, path, size * 0.75, 0.12, color, edge)
 }
 
 /** Three lines, the sign of the fog on weather maps. */
@@ -424,6 +452,7 @@ const SYMBOLS: Record<SymbolDrawing, DrawSymbol> = {
   streaks: drawStreak,
   flakes: drawFlake,
   chevrons: drawChevrons,
+  crests: drawCrests,
   mist: drawMist,
   bolts: drawBolt,
   hexagons: drawHexagon,

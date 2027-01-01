@@ -19,6 +19,7 @@ export type LayerId =
   | 'humidity'
   | 'pressure'
   | 'freezing-level'
+  | 'waves'
   | 'air-quality'
   | 'uv'
   | 'pollen'
@@ -50,6 +51,7 @@ export type LayerDrawing =
   | 'streaks'
   | 'flakes'
   | 'chevrons'
+  | 'crests'
   | 'mist'
   | 'bolts'
   | 'hexagons'
@@ -77,6 +79,8 @@ export interface LayerDef {
   named?: boolean
   domain: [number, number]
   ticks: number[]
+  /** Nothing on land. */
+  seaOnly?: boolean
   /** Dashed lines, to tell two layers of lines apart. */
   dashed?: boolean
   /** Outline of the symbols, when the usual white one would not show them. */
@@ -122,6 +126,9 @@ const FREEZING_STOPS: ColorStop[] = [stop(0, '#0a4fa3'), stop(5000, '#0a4fa3')]
 
 /** From a gust that shakes the trees to one that uproots them. */
 const GUST_STOPS: ColorStop[] = [stop(20, '#d9660b'), stop(60, '#c2230f'), stop(100, '#6b0f3c')]
+
+/** From a calm sea to a storm. Below the blue of the rain, and darker. */
+const WAVE_STOPS: ColorStop[] = [stop(0, '#0a8f9c'), stop(2, '#0b6296'), stop(4, '#2b2f86'), stop(8, '#5a0f5e')]
 
 /** The thicker the fog, the darker. */
 const VISIBILITY_STOPS: ColorStop[] = [stop(0, '#3f3325'), stop(5000, '#7a6a55'), stop(10_000, '#a89c8a')]
@@ -349,6 +356,19 @@ export const LAYERS: Record<LayerId, LayerDef> = {
     defaultVisible: false,
     defaultOpacity: 0.8,
   },
+  waves: {
+    id: 'waves',
+    drawing: 'crests',
+    variable: 'wave_height',
+    seaOnly: true,
+    unit: 'm',
+    digits: 1,
+    domain: [0, 8],
+    ticks: [0, 2, 4, 6, 8],
+    stops: WAVE_STOPS,
+    defaultVisible: false,
+    defaultOpacity: 0.95,
+  },
   'air-quality': {
     id: 'air-quality',
     drawing: 'hexagons',
@@ -396,6 +416,7 @@ const DARK_STOPS: Partial<Record<LayerId, ColorStop[]>> = {
   wind: LIGHT_WIND_STOPS,
   'wind-particles': LIGHT_WIND_STOPS,
   gusts: [stop(20, '#ffb066'), stop(60, '#ff7a5c'), stop(100, '#ff5c9a')],
+  waves: [stop(0, '#5fe0dc'), stop(2, '#7fd0ff'), stop(4, '#b3b8ff'), stop(8, '#f0a8ff')],
   rain: [stop(0, '#6fb0ff'), stop(2, '#96a0ff'), stop(4, '#c78bff'), stop(8, '#ff7fb8')],
   snow: [stop(0, '#b4d8f7'), stop(4, '#ffffff')],
   pressure: [stop(960, '#e0bdf0'), stop(1050, '#e0bdf0')],
@@ -417,28 +438,24 @@ const DARK_LAYERS = Object.fromEntries(
 /** The layers with their colours for a theme: those of the map, of the legend and of the list. */
 export const layersIn = (theme: Theme) => (theme === 'dark' ? DARK_LAYERS : LAYERS)
 
-/** Display order, top of the stack first. */
-export const STACK_ORDER: LayerId[] = [
-  'wind-particles',
-  'wind',
-  'gusts',
-  'lightning',
-  'storm-risk',
-  'pressure',
-  'freezing-level',
-  'uv',
-  'pollen',
-  'air-quality',
-  'vigilance',
-  'clouds-high',
-  'clouds-mid',
-  'clouds-low',
-  'rain',
-  'snow',
-  'visibility',
-  'humidity',
-  'temperature',
-]
+/**
+ * The layers by theme, in the order of the first visit: the top of the stack first. The families can be moved, and the
+ * layers inside them, but a layer never changes family. Each layer has one.
+ */
+export const FAMILIES = {
+  atmosphere: ['wind-particles', 'wind', 'gusts', 'pressure', 'freezing-level'],
+  sea: ['waves'],
+  storms: ['lightning', 'storm-risk'],
+  environment: ['uv', 'pollen', 'air-quality', 'vigilance'],
+  clouds: ['clouds-high', 'clouds-mid', 'clouds-low', 'visibility'],
+  precipitation: ['rain', 'snow'],
+  temperature: ['humidity', 'temperature'],
+} as const satisfies Record<string, LayerId[]>
+
+export type FamilyId = keyof typeof FAMILIES
+
+/** Order of the first visit, top of the stack first. */
+export const STACK_ORDER: LayerId[] = Object.values(FAMILIES).flat()
 
 /** Heights at which the wind can be shown. Above 10 m they are pressure levels: the altitude is a round value. */
 export const WIND_HEIGHTS = ['10m', '925hPa', '850hPa', '700hPa', '500hPa', '300hPa'] as const

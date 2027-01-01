@@ -32,7 +32,7 @@ export function Segmented<T extends string>({ label, segments, value, onChange, 
             onClick={() => onChange(segment.id)}
             className={clsx(
               'flex h-6 items-center justify-center gap-1.5 whitespace-nowrap rounded-[5px] text-xs [&_svg]:size-3.5',
-              stretch ? 'flex-auto px-1.5' : 'px-2.5',
+              stretch ? 'flex-auto px-1.5 max-[380px]:px-1' : 'px-2.5',
               active ? 'bg-control font-medium text-ink shadow-control' : 'text-ink-2 hover:text-ink',
             )}
           >

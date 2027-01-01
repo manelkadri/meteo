@@ -26,7 +26,7 @@ export const MODEL_COLORS: Record<ModelId, string> = {
 
 /** Weather service behind each choice, for the credits of the map. */
 export const MODEL_SOURCES: Record<ModelChoice, string> = {
-  best_match: 'Météo-France',
+  best_match: 'Météo-France, ECMWF',
   meteofrance_seamless: 'Météo-France',
   icon_seamless: 'DWD',
   ecmwf_ifs025: 'ECMWF',

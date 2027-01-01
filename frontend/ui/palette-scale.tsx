@@ -102,6 +102,20 @@ function Symbol({ drawing, color, size, edge }: SymbolProps) {
       return <Snowflake color={color} size={11 * size} strokeWidth={3} />
     case 'chevrons':
       return <ChevronsRight color={color} size={12 * size} strokeWidth={4} />
+    case 'crests':
+      return (
+        <svg
+          viewBox="0 0 10 10"
+          width={11 * size}
+          height={11 * size}
+          fill="none"
+          stroke={color}
+          strokeWidth={1.7}
+          strokeLinecap="round"
+        >
+          <path d="M1.5 1Q5.5 5 1.5 9M5.5 1Q9.5 5 5.5 9" />
+        </svg>
+      )
     case 'mist':
       return (
         <svg viewBox="0 0 10 10" width={10 * size} height={10 * size} stroke={color} strokeWidth={1.5} strokeLinecap="round">

@@ -7,12 +7,16 @@ export const PRESETS = [
   { id: 'thunder', layers: ['lightning', 'storm-risk', 'rain'] },
   { id: 'rain', layers: ['clouds-high', 'clouds-mid', 'clouds-low', 'rain'] },
   { id: 'mountain', layers: ['gusts', 'freezing-level', 'snow', 'temperature'] },
+  { id: 'seaside', layers: ['waves', 'wind', 'rain', 'temperature'] },
   { id: 'road', layers: ['rain', 'snow', 'visibility', 'temperature'] },
   { id: 'health', layers: ['uv', 'pollen', 'air-quality'] },
 ] as const satisfies { id: string; layers: LayerId[] }[]
 
 export type Preset = (typeof PRESETS)[number]
 export type PresetId = Preset['id']
+
+/** The one of the first visit. */
+export const DEFAULT_PRESET = PRESETS[0]
 
 /** The official warnings are not part of a choice of weather: no preset turns them on or off. */
 export const isInPresets = (id: LayerId) => id !== 'vigilance'

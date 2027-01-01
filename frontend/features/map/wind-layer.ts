@@ -2,9 +2,11 @@ import type { CustomLayerInterface, Map as MapLibreMap } from 'maplibre-gl'
 import { sampleField, type WindField } from '@/frontend/domain/grid'
 import { layersIn } from '@/frontend/domain/layers'
 import { samplePalette } from '@/frontend/domain/palette'
+import { mercatorX, mercatorY } from '@/frontend/domain/projection'
+import type { BBox } from '@/shared/grid'
 import type { Theme } from '@/shared/theme'
 import { seenArea } from './seen-area'
-import { RenderTarget, ShaderProgram, ignoreDepth } from './shader-program'
+import { RenderTarget, ShaderProgram, allReady, ignoreDepth } from './shader-program'
 
 const MIN_PARTICLES = 140
 const MAX_PARTICLES = 2200
@@ -15,6 +17,9 @@ const REFERENCE_AREA = 700_000
 const TIME_FACTOR = 2.3
 const KM_PER_DEGREE = 111
 const CALM_KMH = 0.4
+/** Each frame draws the whole map again. Thirty a second look as smooth for trails, and leave the processor in peace. */
+const FRAME_MS = 1000 / 30
+const SCREEN_WAIT_MS = 10
 /** Dense screens have more pixels than thin moving lines need, and drawing them all is slow. */
 const MAX_PIXELS = 2_000_000
 
@@ -158,6 +163,7 @@ export class WindLayer implements CustomLayerInterface {
   private state: WindState = { wind: null, timeIndex: 0, running: false, speed: 1, density: 1, theme: 'light' }
   private count = 0
   private lastTime = 0
+  private nextFrame: number | undefined
   private restart = true
 
   constructor(
@@ -171,6 +177,7 @@ export class WindLayer implements CustomLayerInterface {
   }
 
   onRemove() {
+    window.clearTimeout(this.nextFrame)
     this.map.off('move', this.requestRestart)
   }
 
@@ -189,8 +196,9 @@ export class WindLayer implements CustomLayerInterface {
     const { clientWidth, clientHeight } = this.map.getCanvas()
     const { wind, theme } = this.state
     if (!this.ready || !wind || !tools || !clientWidth || !clientHeight) return
+    if (!allReady([tools.line, tools.fade, tools.compose], this.map)) return
     const now = performance.now()
-    const elapsed = Math.min(0.05, (now - this.lastTime) / 1000)
+    const elapsed = Math.min(0.1, (now - this.lastTime) / 1000)
     this.lastTime = now
 
     const { target, fade, line } = tools
@@ -236,8 +244,10 @@ export class WindLayer implements CustomLayerInterface {
     compose.texture('u_trails', 0, gl.TEXTURE_2D, target.texture)
     gl.uniform1f(compose.at('u_opacity'), this.opacity)
     compose.draw()
-    // The trails never stop: ask for the next frame.
-    this.map.triggerRepaint()
+    // The trails never stop: ask for the next frame. The screen adds the end of its own wait, hence the margin.
+    window.clearTimeout(this.nextFrame)
+    const wait = FRAME_MS - (performance.now() - this.lastTime) - SCREEN_WAIT_MS
+    this.nextFrame = window.setTimeout(() => this.map.triggerRepaint(), wait)
   }
 
   private get ready() {
@@ -248,6 +258,20 @@ export class WindLayer implements CustomLayerInterface {
   /** Trails are drawn in screen space: they are wiped as soon as the map moves. */
   private readonly requestRestart = () => {
     this.restart = true
+  }
+
+  /**
+   * Gives the pixel of a place. On a flat map it is a simple scale: asking the library for thousands of places at each
+   * frame is slower, but it is the only way with a relief.
+   */
+  private projection(area: BBox): (lng: number, lat: number) => { x: number; y: number } {
+    const { map } = this
+    if (map.getPitch() > 0 || map.getBearing() !== 0 || map.getTerrain()) return (lng, lat) => map.project([lng, lat])
+    const [from, to] = [map.project([area.west, area.north]), map.project([area.east, area.south])]
+    const [left, top] = [mercatorX(area.west), mercatorY(area.north)]
+    const across = (to.x - from.x) / (mercatorX(area.east) - left)
+    const down = (to.y - from.y) / (mercatorY(area.south) - top)
+    return (lng, lat) => ({ x: from.x + (mercatorX(lng) - left) * across, y: from.y + (mercatorY(lat) - top) * down })
   }
 
   /** Moves the particles and fills `lines`. Returns the number of lines. */
@@ -271,6 +295,7 @@ export class WindLayer implements CustomLayerInterface {
 
     // Degrees per km/h during this frame: constant speed on screen whatever the zoom.
     const step = (TIME_FACTOR * 2 ** (6 - this.map.getZoom()) * speed * elapsed) / KM_PER_DEGREE
+    const project = this.projection(area)
     let lines = 0
     for (let i = 0; i < count; i++) {
       this.life[i] -= elapsed
@@ -286,7 +311,7 @@ export class WindLayer implements CustomLayerInterface {
       }
       this.lng[i] = lng + (east * step) / Math.max(0.15, Math.cos((lat * Math.PI) / 180))
       this.lat[i] = lat + north * step
-      const { x, y } = this.map.project([this.lng[i], this.lat[i]])
+      const { x, y } = project(this.lng[i], this.lat[i])
       if (this.drawn[i]) {
         const length = Math.hypot(x - this.x[i], y - this.y[i])
         // Below a quarter of a pixel, wait for the next frame. Very long jumps are artefacts.

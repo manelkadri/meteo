@@ -95,6 +95,7 @@ export const en: Texts = {
     place: 'Loading the forecast of this place',
     models: 'Asking the four models',
     air: 'Loading the air quality',
+    sea: 'Loading the sea forecast',
     rivers: 'Loading the river flow',
     warnings: 'Loading the weather warnings',
     altitudes: (length) => `Reading the altitudes over ${length}`,
@@ -117,9 +118,9 @@ export const en: Texts = {
     legend: 'Legend',
     windAt: (height) => `Wind at ${height}`,
     clouds: 'Clouds',
-    credits: ({ source, basemap, satelliteYear, air, warnings }) =>
+    credits: ({ source, basemap, satelliteYear, air, sea, warnings }) =>
       [
-        `Data by Open-Meteo, ${source}${air ? ', Copernicus CAMS' : ''} (CC BY 4.0)`,
+        `Data by Open-Meteo, ${source}${air ? ', Copernicus CAMS' : ''}${sea ? ', Copernicus Marine' : ''} (CC BY 4.0)`,
         satelliteYear && `modified EUMETSAT Meteosat data ${satelliteYear} (CC BY 4.0)`,
         warnings.france && 'warnings by Météo-France (Licence Ouverte)',
         warnings.world && 'warnings of the national weather services via the WMO',
@@ -156,6 +157,7 @@ export const en: Texts = {
     place: 'Forecast of this place unavailable',
     models: 'Comparison unavailable',
     air: 'Air quality unavailable',
+    sea: 'Sea forecast unavailable',
     rivers: 'River flow unavailable',
     warnings: 'Warnings unavailable',
   },
@@ -207,7 +209,8 @@ export const en: Texts = {
     unshared: (country) =>
       `${country}: this country does not share its warnings with the World Meteorological Organization. There is no way to tell whether there are any: see its weather service.`,
     atSea: 'The map is centred on the sea. Move it to a country to see its warnings.',
-    noneAtSea: 'No known warning here. Warnings for the high seas are not included.',
+    noneAtSea:
+      'No known warning here. Not all countries share their warnings at sea, and France does not: read the official marine bulletin.',
     elsewhere: (count) => `Elsewhere in the world: ${count} ${count > 1 ? 'countries' : 'country'}`,
     unknown: 'There is no way to tell whether there are warnings right now.',
     issued: (time, end) => `Mainland France, bulletin of ${time}, valid until ${end}.`,
@@ -258,6 +261,11 @@ export const en: Texts = {
       name: 'Gusts',
       summary:
         'Strongest burst of wind in the hour, 10 m above the ground. From 60 km/h, branches can break. The chevrons grow with it, from orange to purple.',
+    },
+    waves: {
+      name: 'Waves',
+      summary:
+        'Height of the waves at sea, from trough to crest. It is the average of the highest ones: now and then, a wave is almost twice as high. The crests are turned to where the waves go, and grow with them. Nothing on lakes.',
     },
     'wind-particles': {
       name: 'Animated wind',
@@ -360,6 +368,10 @@ export const en: Texts = {
         name: 'Mountains and snow',
         summary: 'Falling snow, height above which it freezes, gusts and temperature. Worth a look before an outing.',
       },
+      seaside: {
+        name: 'Seaside',
+        summary: 'Waves, wind, rain and temperature. For the beach, surfing or a walk on the coast. It is not a marine bulletin.',
+      },
       road: {
         name: 'On the road',
         summary: 'Fog, rain, snow and temperature. Near 0 °C, the road can freeze: check the traffic reports too.',
@@ -389,7 +401,8 @@ export const en: Texts = {
   models: {
     best_match: {
       name: 'Automatic',
-      origin: 'The best model for each place. In France, AROME and ARPEGE, then a global model after the 4th day.',
+      origin:
+        'The most precise one for each place. In and around France, AROME by Météo-France (1.5 km) for two days. After that and elsewhere, the global model of the European centre (9 km).',
     },
     meteofrance_seamless: { name: 'AROME and ARPEGE', origin: 'Météo-France, 1.5 to 25 km, 4 days' },
     icon_seamless: { name: 'ICON', origin: 'DWD, Germany, 2 to 11 km, 7 days' },
@@ -401,14 +414,25 @@ export const en: Texts = {
     label: 'Layers and settings',
     layers: 'Layers',
     layersInfo:
-      'Tick a layer to see it on the map. The figures are those of the chosen place, or the average of the area on screen. A layer hides those below it: drag its handle to change the order. The suggestions tick several at once.',
+      'Tick a layer to see it on the map. The figures are those of the chosen place, or the average of the area on screen. A layer hides those below it: drag the handle of a layer or of a group to change the order, which is kept in this browser. The suggestions tick several layers at once and open their groups.',
     clouds: 'Clouds',
     globeOnlyClouds: 'The globe only draws clouds. The other layers can be seen in 2D and in relief.',
     chosenPlace: 'Chosen place',
     zoneMean: 'Average of the area',
     show: (name) => `Show the layer ${name}`,
     move: (name) => `Move the layer ${name} (up and down arrows)`,
+    moveFamily: (name) => `Move the group ${name} and its layers (up and down arrows)`,
     moveHint: 'Drag to change the order',
+    families: {
+      atmosphere: 'Atmosphere',
+      sea: 'Sea',
+      storms: 'Thunderstorms',
+      environment: 'Environment',
+      clouds: 'Clouds and visibility',
+      precipitation: 'Precipitation',
+      temperature: 'Temperature and humidity',
+    },
+    shownOf: (shown, total) => `${shown} of ${total} on the map`,
     height: 'Height',
     windHeight: 'Height of the wind',
     opacity: 'Opacity',
@@ -422,6 +446,7 @@ export const en: Texts = {
     nothingHere: 'Nothing to draw at this hour in the area on screen.',
     noAir:
       'No value here at this hour. Air quality and UV are forecast five days ahead, pollen four, in Europe only.',
+    noSea: 'No sea here, or no wave forecast at this hour.',
     noBulletin: 'The bulletin goes from today to tomorrow evening: it says nothing about this hour.',
     noZone: 'No area in orange or red here for this hour. The bell tells whether the country shares its warnings.',
     model: 'Forecast model',
@@ -433,6 +458,7 @@ export const en: Texts = {
     actualHeight: 'Real',
     hillshade: 'Shading by the sun',
     basemap: 'Base map',
+    basemapReplaced: 'The IGN map has no detail here: OpenStreetMap takes its place.',
     reset: 'Reset everything',
   },
 
@@ -556,11 +582,13 @@ export const en: Texts = {
       night: 'Night',
       vertical: 'Altitude',
       models: 'Models',
+      sea: 'Sea',
       environment: 'Environment',
     },
     removePlace: 'Remove this place from the map',
     searchingPlace: 'Looking up the place',
     unnamed: 'Unnamed place',
+    atSea: 'At sea',
     noArea: 'Name of the place unavailable',
     outside: 'Outside known towns',
     altitude: (value) => `altitude ${value}`,
@@ -729,6 +757,38 @@ export const en: Texts = {
       `${wet} model${wet > 1 ? 's' : ''} out of ${count} forecast${wet > 1 ? '' : 's'} rain, ${highest} at most.`,
   },
 
+  sea: {
+    waves: 'Waves',
+    wavesInfo:
+      'Height from trough to crest: the average of the highest waves. Now and then, a wave is almost twice as high. The period is the time between two waves: the longer it is, the more power they have.',
+    states: [
+      'Calm sea',
+      'Smooth sea',
+      'Slight sea',
+      'Moderate sea',
+      'Rough sea',
+      'Very rough sea',
+      'High sea',
+      'Very high sea',
+      'Phenomenal sea',
+    ],
+    height: 'Height',
+    period: 'Period',
+    from: 'Coming from',
+    chart: 'Height of the waves',
+    swell: 'Swell',
+    swellInfo:
+      'Waves born from a wind that blows far away. They are long and regular, and arrive even without wind: these are the ones for surfing.',
+    water: 'Water and current',
+    temperature: 'Temperature',
+    current: (direction) => `Current to ${direction}`,
+    level: 'Level',
+    levelInfo:
+      'Height of the sea compared with a worldwide average level, tide included. It tells whether the sea is rising or falling, not the depth of water in a harbour.',
+    tide: { up: 'The sea is rising.', down: 'The sea is falling.' },
+    note: 'Computed about every 8 km: in a harbour, a bay or on a beach, the sea can be quite different. It replaces neither the tide tables nor the official marine bulletin. Do not use it to navigate.',
+  },
+
   environment: {
     noData: 'No data',
     levels: ['Low', 'Moderate', 'High', 'Very high'],
@@ -816,7 +876,7 @@ export const en: Texts = {
         title: 'Official warnings',
         paragraphs: [
           'The bell shows the orange and red warnings of the country at the centre of the map, then those of the other countries. The figure is the number of warnings of the country. The list opens by itself once a day, and again when a new or graver warning is issued. The application checks every five minutes, as long as it is open.',
-          'In mainland France, they come from Météo-France, by department. Elsewhere, they come from the national weather services, gathered by the World Meteorological Organization. Some countries do not take part: the bell says so, and never says “no warning” without knowing. Overseas France and the high seas are not covered.',
+          'In mainland France, they come from Météo-France, by department. Elsewhere, they come from the national weather services, gathered by the World Meteorological Organization. Some countries do not take part: the bell says so, and never says “no warning” without knowing. Overseas France is not covered. At sea, only some countries share their warnings, and France is not one of them.',
           'The Warnings layer gives each area its colour of the chosen day, like the official French map: a warning for the evening shows from the morning on. It goes away once it is over. Yellow is not drawn: it is in the Environment tab of a place. Outside France, orange means severe danger and red extreme danger, and the outlines are simplified.',
           'In case of danger, follow the official site and the instructions of the authorities: they prevail.',
         ],
@@ -824,7 +884,8 @@ export const en: Texts = {
       {
         title: 'Forecasts shown on the map',
         paragraphs: [
-          'Hourly forecasts by Open-Meteo over seven days. In automatic mode, Open-Meteo takes the best model for each place: in France, AROME and ARPEGE by Météo-France for four days, then a global model. Beyond three or four days, trust the trend, not the exact hour.',
+          'Hourly forecasts by Open-Meteo over seven days. In automatic mode, the map takes the finest model for each place: in and around France, AROME by Météo-France for two days, then the global model of the European centre. Beyond three or four days, trust the trend, not the exact hour.',
+          'The free service of Open-Meteo has a daily limit. Once it is reached, the application reads the same models in the open files of Open-Meteo: the figures stay the same, only the first opening of an area takes longer. ICON and GFS have no such backup: go back to the automatic mode then.',
           'The choice of the model, under the list of layers, applies to the map and to the analysis of a place. Not all of them give everything: only the automatic mode and GFS have the visibility, and neither IFS nor AROME and ARPEGE have the freezing level.',
           'The map queries a grid of points that follows the area on screen and gets finer as you zoom in. Between the points, colours are interpolated: the image is smoothed, it is not more precise than the model (1.5 to 2.5 km for AROME).',
         ],
@@ -833,7 +894,8 @@ export const en: Texts = {
         title: 'Layers',
         paragraphs: [
           'The (i) beside each layer says what it shows and how to read it. The same sign appears wherever a word needs explaining.',
-          'The suggestions, above the list, tick three to five layers that go well together. You can then add or remove some.',
+          'The layers are sorted into groups, which a click opens or closes. The figure tells how many layers of the group are on the map. Drag a handle to move a layer inside its group, or a group with all its layers: what is higher in the list covers the rest on the map. This order is kept in this browser.',
+          'The suggestions, above the list, tick three to five layers that go well together, open their groups and highlight them for a moment. You can then add or remove some.',
           'With a mouse, a bubble follows the pointer and gives the value of the visible layers. The ≈ sign is a reminder that the temperature is an estimate between two points of the forecast, which does not know the exact relief. A click gives the forecast of the place.',
           'The wind is read 10 m above the ground or higher up, from 750 to 9000 m. These heights are rounded: they are pressure levels, which move up and down a little with the weather.',
         ],
@@ -880,9 +942,16 @@ export const en: Texts = {
         ],
       },
       {
+        title: 'Sea',
+        paragraphs: [
+          'Waves, water temperature and currents come from Copernicus Marine, on the map as in the Sea tab of a place. That tab only appears near the sea. Lakes are not covered.',
+          'The computation is done about every 8 km: it sees neither breakwaters, nor small bays, nor sandbanks. It replaces neither tide tables nor the official marine bulletin, and is not meant for navigation.',
+        ],
+      },
+      {
         title: 'Base maps',
         paragraphs: [
-          'The IGN map is only detailed in France. Abroad, it turns blurry or white as you zoom in: choose OpenStreetMap or the aerial photo.',
+          'The IGN map is only detailed in France. Elsewhere, OpenStreetMap takes its place by itself as you zoom in, and it comes back in France. To keep it all the same, click it again.',
           'The names of OpenStreetMap follow the chosen language, in 2D and in relief. Those of the IGN map are part of the image: they stay in French. On the globe, OpenStreetMap writes each name in the language of its country.',
         ],
       },

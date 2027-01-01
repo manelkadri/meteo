@@ -17,7 +17,7 @@ const WORDS: [Hazard, RegExp][] = [
   ['dryness', /dry.?air|air sec/i],
   ['dust', /\bdust|\bsand|polvo|arena|sable|poussière|haboob|пыльн|غبار|رملي/i],
   ['fog', /\bfog|\bmist\b|niebla|neblina|nevoeiro|brouillard|nebbia|nebel|visibil|туман|ضباب|kabut/i],
-  ['storm', /thunder|lightning|\bhail|orage|tormenta|trovoada|granizo|temporal[ei]|tempestade|gewitter|petir|гроз|رعد/i],
+  ['storm', /thunder|lightning|special marine|\bhail|orage|tormenta|trovoada|granizo|temporal[ei]|tempestade|gewitter|petir|гроз|رعد/i],
   ['snow', /snow|blizzard|\bic(e|y|ing)\b|sleet|glaze|winter (storm|weather)|freezing (rain|drizzle|spray)/i],
   ['snow', /nev(ad|ic|e\b|ou)|nieve|neige|verglas|schnee|glatteis|снег|метел|голол|ثلوج|ثلج/i],
   ['heat', /\bheat|calor|caldo|canicule|chaleur|hitze|high.temperature|altas temperaturas|жар|panas|حر /i],
@@ -27,7 +27,7 @@ const WORDS: [Hazard, RegExp][] = [
   ['rain', /rain.?flood/i],
   ['flood', /flood|inundaci|inonda|crue|high water|hydrolog|riverine|crecida|alluvion|hochwasser|наводн|павод|banjir|سيول/i],
   ['rain', /rain|lluvia|chuva|pluie|pioggia|regen|precipita|shower|\bwet\b|aguacero|дожд|ливен|осадк|hujan|أمطار|مطر/i],
-  ['wind', /wind|gale|gust|squall|vient|vent[os]?\b|ventos|vendaval|sturm|storm|ветер|ветр|angin|رياح/i],
+  ['wind', /wind|gale|gust|small craft|squall|vient|vent[os]?\b|ventos|vendaval|sturm|storm|ветер|ветр|angin|رياح/i],
   ['road', /traffic|\broads?\b|driving/i],
 ]
 

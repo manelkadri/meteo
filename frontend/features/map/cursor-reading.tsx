@@ -23,7 +23,7 @@ export function CursorReading() {
 }
 
 function Reading() {
-  const { layers, forecast, timeline, warnings } = useWorkspace()
+  const { layers, forecast, timeline, land, warnings } = useWorkspace()
   const { text, formatLayerValue, formatQuantity } = useLanguage()
   const cursor = useCursor()
   if (!cursor?.pixel) return null
@@ -33,7 +33,7 @@ function Reading() {
   function valueOf(id: LayerId): number | null {
     const variable = variableOf(id, layers.windHeight)
     const at = variable && fieldAt(forecast.grids, variable, timeline.time)
-    if (!at || !at.field) return null
+    if (!at || !at.field || (LAYERS[id].seaOnly && land?.(lng, lat))) return null
     const value = sampleField(at.grid, at.field, at.timeIndex, lng, lat)
     return Number.isNaN(value) ? null : value
   }

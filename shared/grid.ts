@@ -1,6 +1,6 @@
 /**
  * Geometry of the weather grid. Every grid is cut out of one fixed lattice, so that two zones
- * that overlap share their points: the server only asks the source for those it does not have.
+ * that overlap share their points: the server only reads those it does not have.
  * Shared because the interface chooses the zone and the API checks it.
  */
 
@@ -32,10 +32,10 @@ const MAX_LAT = 84
 /** About 5 km. Finer would only suggest a precision that the models (1.5 to 2.5 km) do not have here. */
 export const MAX_LEVEL = 8
 
-/** The source counts one call per point: this is the most a new view can cost. */
-const TARGET_CELLS = 220
-/** The whole world at level 0. */
-const MAX_CELLS = 315
+/** More would make an answer too heavy for a phone. */
+const MAX_CELLS = 620
+/** For a source that counts one call for each point. */
+const MAX_COUNTED_CELLS = 220
 /** Kept around the view, to hide the faded edges and to allow small moves. */
 const PADDING = 0.12
 
@@ -74,8 +74,24 @@ export function computeGridArea(view: BBox, timeZone: string): GridArea {
   for (let level = MAX_LEVEL; ; level--) {
     const bounds = cutLattice(view, level)
     const { cols, rows } = gridSize({ bounds, level })
-    if (level === 0 || cols * rows <= TARGET_CELLS) return { bounds, level, timeZone }
+    if (level === 0 || cols * rows <= MAX_CELLS) return { bounds, level, timeZone }
   }
+}
+
+/** The same zone with points further apart, for a source that counts them. */
+export function thinArea(area: GridArea): GridArea {
+  let { bounds, level } = area
+  for (let size = gridSize(area); level > 0 && size.cols * size.rows > MAX_COUNTED_CELLS; size = gridSize({ bounds, level })) {
+    level--
+    const step = gridStep(level)
+    bounds = {
+      west: Math.floor(bounds.west / step.lng) * step.lng,
+      south: Math.floor(bounds.south / step.lat) * step.lat,
+      east: Math.ceil(bounds.east / step.lng) * step.lng,
+      north: Math.ceil(bounds.north / step.lat) * step.lat,
+    }
+  }
+  return { ...area, bounds, level }
 }
 
 /** True when the grid still covers the view and is at most one level too coarse for it. */

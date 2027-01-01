@@ -4,7 +4,7 @@ Une carte météo dans le navigateur, heure par heure sur sept jours. Elle sert 
 
 Jusqu'à l'heure actuelle, les nuages et les éclairs sont les vrais, vus par satellite. L'application est gratuite, sans compte, en français et en anglais.
 
-![Carte 2D de la France à 11 h pendant la tempête Eric : température en couleurs, vent animé, départements en vigilance orange et rouge, bulle de la souris avec 8 degrés et 31 km/h de vent](docs/images/carte.jpg)
+![Carte 2D de la France à 11 h pendant la tempête Eric : température en couleurs, vent animé, départements en vigilance orange et rouge, bulle de la souris avec 11 degrés et 28 km/h de vent](docs/images/carte.jpg)
 
 ## À quoi ça sert
 
@@ -16,21 +16,35 @@ En bas de la liste, « Ailleurs dans le monde » donne les autres pays en alerte
 
 Sur la carte, les zones touchées sont rayées en orange ou en rouge. Elles ont la couleur du jour choisi : une alerte du soir se voit dès le matin, et disparaît une fois finie. L'onglet Environnement d'un lieu ajoute les vigilances jaunes.
 
-![Liste ouverte sous la cloche : tempête Eric et son résumé, pluie et inondation en rouge en Gironde et dans les Landes, vent violent en orange dans 57 départements, et le nombre de pays en alerte ailleurs dans le monde](docs/images/alertes.jpg)
+![Liste ouverte sous la cloche : tempête Eric et son résumé, pluie et inondation en rouge en Gironde et dans les Landes, vent violent en orange dans 47 départements, et le nombre de pays en alerte ailleurs dans le monde](docs/images/alertes.jpg)
 
-En France métropolitaine, les alertes viennent de Météo-France, département par département. Ailleurs, elles viennent des services météo nationaux, réunis par l'Organisation météorologique mondiale (OMM). Environ 140 pays et territoires y participent. D'autres non, comme le Maroc, le Japon ou la Turquie : la cloche dit alors qu'on ne peut pas savoir. L'outre-mer et la haute mer ne sont pas couverts. En cas de danger, le site officiel du pays fait foi.
+En France métropolitaine, les alertes viennent de Météo-France, département par département. Ailleurs, elles viennent des services météo nationaux, réunis par l'Organisation météorologique mondiale (OMM). Environ 140 pays et territoires y participent. D'autres non, comme le Maroc, le Japon ou la Turquie : la cloche dit alors qu'on ne peut pas savoir. L'outre-mer n'est pas couvert, et en mer seuls certains pays partagent leurs alertes. En cas de danger, le site officiel du pays fait foi.
 
 ![Carte de l'Espagne avec les zones en vigilance orange, et la liste de la cloche : vent violent, pluie et inondation, puis les autres pays en alerte](docs/images/monde.jpg)
 
 ### Voir la météo sur une carte
 
-Dix-neuf couches se cochent et s'empilent : vent animé, vent, rafales, éclairs, risque d'orage, pression, altitude du 0 °C, indice UV, pollens, qualité de l'air, vigilance, nuages hauts, moyens et bas, pluie, neige, visibilité, humidité, température. Chacune a son opacité et sa place dans la pile. La barre du bas choisit l'heure, et le bouton de lecture fait défiler les heures.
+Vingt couches se cochent et s'empilent. Elles sont rangées en sept familles, qu'un clic ouvre ou ferme :
+
+- Atmosphère : vent animé, vent, rafales, pression, altitude du 0 °C
+- Mer : vagues
+- Orages : éclairs, risque d'orage
+- Environnement : indice UV, pollens, qualité de l'air, vigilance
+- Nuages et visibilité : nuages hauts, moyens et bas, visibilité
+- Précipitations : pluie, neige
+- Température et humidité : humidité, température
+
+Le chiffre à côté d'une famille dit combien de ses couches sont sur la carte. Chaque couche a son opacité. Glissez une poignée pour déplacer une couche dans sa famille, ou une famille entière : ce qui est plus haut dans la liste passe par-dessus sur la carte. Le navigateur garde cet ordre.
+
+![Panneau des couches : familles ouvertes et fermées avec leur nombre de couches actives, et la famille Température et humidité en cours de déplacement](docs/images/couches.jpg)
+
+La barre du bas choisit l'heure, et le bouton de lecture fait défiler les heures.
 
 Avec une souris, une bulle suit le pointeur et donne en chiffres la température, le vent et les autres couches visibles. Le signe ≈ rappelle que c'est une estimation entre deux points de la prévision. Un clic donne la prévision du lieu.
 
 ### Choisir ses couches en un clic
 
-La liste Suggestions, au-dessus des couches, en affiche plusieurs qui vont bien ensemble : l'essentiel, tempête, orages, pluie et nuages, montagne et neige, sur la route, air et santé. Le (i) dit à quoi sert chacune. On peut ensuite cocher ou décocher ce qu'on veut.
+La liste Suggestions, au-dessus des couches, en affiche plusieurs qui vont bien ensemble : l'essentiel, tempête, orages, pluie et nuages, montagne et neige, bord de mer, sur la route, air et santé. Les familles concernées s'ouvrent et les couches activées sont surlignées un instant. Le (i) dit à quoi sert chaque suggestion. On peut ensuite cocher ou décocher ce qu'on veut.
 
 ![Liste des suggestions ouverte avec l'explication de Montagne et neige : rafales, altitude du 0 degré, neige et température sur la carte](docs/images/suggestions.jpg)
 
@@ -40,6 +54,12 @@ Ces trois couches forment la suggestion Air et santé. La couleur va du vert au 
 
 ![Carte de la qualité de l'air en hexagones verts, jaunes et orange, soleils verts des UV sur l'Italie et l'Espagne, bulle de la souris avec les trois valeurs](docs/images/air.jpg)
 
+### Voir l'état de la mer
+
+La couche Vagues dessine des crêtes tournées vers là où vont les vagues, plus grandes et plus foncées quand la mer grossit. Près de la côte, l'analyse d'un lieu a un onglet Mer : hauteur des vagues, houle, température de l'eau, courant et niveau de la mer. Le calcul se fait tous les 8 km environ. Il ne remplace ni les horaires des marées ni le bulletin marin, et ne sert pas à naviguer.
+
+![Carte des vagues dans l'Atlantique et le golfe de Gascogne, et onglet Mer de Biarritz avec la hauteur des vagues sur sept jours](docs/images/mer.jpg)
+
 ### Comprendre ce qu'on voit
 
 Le (i) à côté d'une couche explique ce qu'elle montre et comment la lire. On le retrouve partout où un mot n'est pas évident.
@@ -48,7 +68,7 @@ Le (i) à côté d'une couche explique ce qu'elle montre et comment la lire. On 
 
 ### Connaître la météo d'un lieu
 
-Tapez un nom dans la recherche ou cliquez sur la carte. Le panneau de droite donne les conditions à l'heure choisie, puis le détail en cinq onglets : heures, nuit, altitude, modèles, environnement (vigilance, qualité de l'air, UV, pollens, pluie cumulée, débit des rivières).
+Tapez un nom dans la recherche ou cliquez sur la carte. Le panneau de droite donne les conditions à l'heure choisie, puis le détail par onglets : heures, nuit, altitude, modèles, mer pour les lieux proches de la côte, environnement (vigilance, qualité de l'air, UV, pollens, pluie cumulée, débit des rivières).
 
 ![Analyse de Lyon : 6,5 degrés, ressenti 0,7, vent, pression, qualité de l'air et courbe de température sur sept jours](docs/images/analyse.jpg)
 
@@ -88,13 +108,13 @@ La vue Globe montre les mêmes nuages de plus haut, avec le soleil et la lune à
 
 Chaque ligne relie les lieux de même pression. Plus les lignes se serrent, plus le vent est fort. Le vent se lit au sol ou en altitude, jusqu'à 9000 m.
 
-![Carte de la France pendant la tempête Eric : lignes de pression de 980 à 1015 hPa, flèches de vent et température](docs/images/pression.jpg)
+![Carte de la France pendant la tempête Eric : lignes de pression de 975 à 1015 hPa, flèches de vent et température](docs/images/pression.jpg)
 
 ### Tracer un profil topographique
 
 Sur le globe, quelques clics posent un tracé. L'application donne l'altitude tout du long, la montée, la descente et les pentes. Le résultat s'exporte en CSV ou en PNG.
 
-![Profil de 192 km du Jura au Valais par la Haute-Savoie : altitude de 315 à 3168 m, montée, descente et pentes](docs/images/profil.jpg)
+![Profil de 192 km du Jura au Valais par la Haute-Savoie : altitude de 306 à 2994 m, montée, descente et pentes](docs/images/profil.jpg)
 
 ### Garder une carte
 
@@ -107,6 +127,10 @@ Le bouton avec la Terre change la langue. Le français est la langue de départ,
 La carte change aussi : en anglais, elle passe sur OpenStreetMap, où Londres devient London. Les noms du plan IGN sont dessinés dans l'image, ils restent donc en français. Sur le globe, OpenStreetMap écrit chaque nom dans la langue de son pays. Dans la cloche, les noms des zones à l'étranger sont ceux du service météo qui a émis l'alerte.
 
 ![Interface et carte en anglais avec le menu des langues ouvert : drapeau français et drapeau britannique, noms London, Germany et Switzerland sur la carte](docs/images/langue.jpg)
+
+### Le fond de carte
+
+Trois fonds au choix : plan IGN, OpenStreetMap et photo aérienne. Le plan IGN n'est détaillé qu'en France : ailleurs, OpenStreetMap prend sa place tout seul dès qu'on zoome.
 
 ### En clair ou en sombre
 
@@ -132,6 +156,7 @@ Elle répond en JSON, sans clé. Avec Node.js 22 ou plus récent, `npm install` 
 | `/api/vigilance` | vigilances jaunes, orange et rouges de Météo-France, par département | aucun |
 | `/api/vigilance/world` | alertes des autres pays, avec le contour des zones | `level` |
 | `/api/air-quality` | polluants, UV, pollens | `lat`, `lng` |
+| `/api/sea` | vagues, houle, eau et courants, ou `null` loin de la mer | `lat`, `lng` |
 | `/api/flood` | débit des rivières | `lat`, `lng` |
 | `/api/places/search` | lieux qui portent un nom | `q`, `language` |
 | `/api/places/name` | nom d'un lieu déjà trouvé, dans une autre langue | `id`, `language` |
@@ -139,7 +164,7 @@ Elle répond en JSON, sans clé. Avec Node.js 22 ou plus récent, `npm install` 
 
 - `model` vaut `best_match` (le meilleur modèle de chaque lieu, par défaut), `meteofrance_seamless`, `icon_seamless`, `ecmwf_ifs025` ou `gfs_seamless`.
 - `language` vaut `fr` (par défaut) ou `en`.
-- `group` vaut `base` (par défaut), `hazards` (rafales, orage, visibilité, 0 °C), `upperWind` (vent en altitude) ou `environment` (qualité de l'air, UV, pollens).
+- `group` vaut `base` (par défaut), `hazards` (rafales, orage, visibilité, 0 °C), `upperWind` (vent en altitude), `environment` (qualité de l'air, UV, pollens) ou `sea` (vagues).
 - `level`, pour les prévisions d'une zone, va de 0 à 8, du plus large au plus fin. Les bords de la zone doivent tomber sur les points du niveau choisi.
 - `level`, pour les alertes du monde, vaut `alerts` (orange et rouge, par défaut) ou `yellow` (jaune).
 
@@ -238,7 +263,8 @@ Tous sont ouverts et sans clé.
 
 | Service | Ce qu'il donne | Licence des données |
 | --- | --- | --- |
-| [Open-Meteo](https://open-meteo.com/) | prévisions, qualité de l'air et pollens (Copernicus CAMS), rivières (Copernicus GloFAS), recherche d'un lieu (GeoNames) | CC BY 4.0 |
+| [Open-Meteo](https://open-meteo.com/) | prévisions, qualité de l'air et pollens (Copernicus CAMS), mer (Copernicus Marine), rivières (Copernicus GloFAS), recherche d'un lieu (GeoNames) | CC BY 4.0 |
+| [Fichiers ouverts d'Open-Meteo](https://github.com/open-meteo/open-data) | les mêmes prévisions de Météo-France et du centre européen (ECMWF), lues sans passer par le service | CC BY 4.0 |
 | [Météo-France](https://www.data.gouv.fr/datasets/vigilance-meteorologique/) | vigilance officielle en France métropolitaine | Licence Ouverte |
 | [OMM](https://severeweather.wmo.int/) | alertes officielles des autres pays, émises par leurs services météo | réutilisation libre en citant ces services |
 | [EUMETSAT](https://view.eumetsat.int/) | nuages et éclairs vus par les satellites Meteosat, images modifiées | CC BY 4.0 |
@@ -248,6 +274,8 @@ Tous sont ouverts et sans clé.
 | [Mapterhorn](https://mapterhorn.com/attribution) | relief | données publiques ouvertes |
 | [geo.api.gouv.fr](https://geo.api.gouv.fr/) | nom des communes françaises | Licence Ouverte |
 
-L'accès gratuit d'Open-Meteo est réservé à un usage non commercial et limité à 600 appels par minute, 5 000 par heure et 10 000 par jour. Chaque point de la carte compte pour un appel : le serveur garde donc les prévisions une heure et les noms de lieux 24 heures. Les contours des départements (IGN, Licence Ouverte) et des pays (Natural Earth, domaine public) sont fournis avec l'application.
+L'accès gratuit d'Open-Meteo est réservé à un usage non commercial et limité à 600 appels par minute, 5 000 par heure et 10 000 par jour. Chaque point de la carte compte pour un appel : le serveur garde donc les prévisions une heure et les noms de lieux 24 heures. Quand la limite est atteinte, il lit les mêmes modèles dans les fichiers ouverts d'Open-Meteo : la carte et les lieux continuent de s'afficher avec les mêmes chiffres. Les modèles ICON et GFS, et la comparaison des modèles, n'ont pas ce relais.
+
+Les contours des départements (IGN, Licence Ouverte) et des pays (Natural Earth, domaine public) sont fournis avec l'application.
 
 Le code est sous [licence MIT](LICENSE).

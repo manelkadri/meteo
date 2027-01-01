@@ -13,8 +13,11 @@ export function latitudeAt({ north, south }: Pick<BBox, 'north' | 'south'>, posi
   return (2 * Math.atan(Math.exp((0.5 - y) * 2 * Math.PI)) - Math.PI / 2) / RADIANS
 }
 
-/** Width of the fade on the four edges, as a fraction of the image: it hides the end of the grid. */
-const EDGE_FADE = 0.07
+/**
+ * Width of the fade on the four edges, as a fraction of the image: it hides the end of the grid.
+ * Narrow, because the view may come close to this end before another grid is loaded.
+ */
+const EDGE_FADE = 0.03
 
 export function fadeAt(position: number): number {
   const t = Math.min(1, Math.min(position, 1 - position) / EDGE_FADE)

@@ -2,6 +2,8 @@
 const nextConfig = {
   // The badge would cover the playback buttons.
   devIndicators: false,
+  // It loads a file of its own, next to its code: bundled, it would not find it.
+  serverExternalPackages: ['@openmeteo/file-reader', '@openmeteo/file-format-wasm'],
   async headers() {
     return [
       {

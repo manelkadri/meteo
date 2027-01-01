@@ -89,7 +89,7 @@ const loadServices = () =>
     return found
   })
 
-/** Warnings on land, without France: Météo-France gives its own by department and by hour. */
+/** Warnings on land and at sea, without France: Météo-France gives its own by department and by hour. */
 function requestFor(levels: WorldLevels, now: Date): string {
   const severity = levels === 'yellow' ? 's = 2' : 's IN (3, 4)'
   const query = new URLSearchParams({
@@ -101,7 +101,6 @@ function requestFor(levels: WorldLevels, now: Date): string {
     propertyName: 'wkb_geometry,capurl,event,s,u,sent,onset,effective,expires,areadesc',
     cql_filter: [
       severity,
-      "marine = '0'",
       "row_type <> 'BOUNDARY'",
       "capurl NOT LIKE 'fr-%'",
       `(expires IS NULL OR expires AFTER ${now.toISOString().slice(0, 19)}Z)`,

@@ -2,14 +2,51 @@ import { ShaderProgram, createTexture } from './shader-program'
 
 export const NOISE_SIZE = 64
 
+/** One term of a pattern: cells across the tile, seed, then weight in the red and in the green. */
+type Term = [period: number, seed: number, red: number, green: number]
+
+/** Added to the place first, along each axis, so that the clouds stretch and curl instead of lining up. */
+const BENDS: [period: number, seed: number, weight: number][] = [
+  [3, 11, 0.16],
+  [3, 12, 0.16],
+  [3, 13, 0.16],
+  [8, 14, 0.05],
+  [8, 15, 0.05],
+  [8, 16, 0.05],
+]
+const GRADIENTS: Term[] = [
+  [2, 1, 0.75, 0],
+  [4, 2, 0.525, 0],
+  [9, 3, 0.3375, 0],
+  [18, 17, 0.1875, 0],
+  [3, 7, 0, 0.5],
+  [7, 8, 0, 0.35],
+  [15, 9, 0, 0.2],
+]
+const CELLS: Term[] = [
+  [4, 4, 0.144, 0],
+  [9, 5, 0.0672, 0],
+  [18, 6, 0.0288, 0],
+  [6, 10, 0, 0.18],
+]
+const START = [0.38, 0.5 - 0.18 * 0.5]
+
 /**
  * Two tileable patterns that give clouds their shape: red for the billows, green for the ragged edges.
  * Each is a sum of round cells and soft gradients, at three sizes.
+ * The ends of the loops are uniforms on purpose. With constants, Windows unrolls them into hundreds of copies, and
+ * takes seconds to prepare the shader.
  */
 const NOISE_SHADER = `#version 300 es
 precision highp float;
 precision highp int;
 uniform float u_slice;
+uniform int u_corners;
+uniform int u_neighbours;
+uniform ivec3 u_counts;
+uniform vec3 u_bends[${BENDS.length}];
+uniform vec4 u_gradients[${GRADIENTS.length}];
+uniform vec4 u_cells[${CELLS.length}];
 in vec2 v_position;
 out vec4 result;
 
@@ -22,58 +59,67 @@ vec3 random(ivec3 cell, int period, uint seed) {
   return vec3(v) / 4294967295.0;
 }
 
-float gradients(vec3 position, int period, uint seed) {
-  vec3 p = position * float(period);
+float gradients(vec3 position, float period, float seed) {
+  vec3 p = position * period;
   ivec3 cell = ivec3(floor(p));
   vec3 f = fract(p);
   vec3 blend = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-  float corners[8];
-  for (int i = 0; i < 8; i++) {
+  float sum = 0.0;
+  for (int i = 0; i < u_corners; i++) {
     ivec3 corner = ivec3(i & 1, (i >> 1) & 1, i >> 2);
-    corners[i] = dot(random(cell + corner, period, seed) * 2.0 - 1.0, f - vec3(corner));
+    vec3 weight = mix(1.0 - blend, blend, vec3(corner));
+    sum += weight.x * weight.y * weight.z
+      * dot(random(cell + corner, int(period), uint(seed)) * 2.0 - 1.0, f - vec3(corner));
   }
-  vec4 x = mix(vec4(corners[0], corners[2], corners[4], corners[6]),
-               vec4(corners[1], corners[3], corners[5], corners[7]), blend.x);
-  vec2 y = mix(x.xz, x.yw, blend.y);
-  return mix(y.x, y.y, blend.z);
+  return sum;
 }
 
-float cells(vec3 position, int period, uint seed) {
-  vec3 p = position * float(period);
+float cells(vec3 position, float period, float seed) {
+  vec3 p = position * period;
   ivec3 cell = ivec3(floor(p));
   vec3 f = fract(p);
   float nearest = 1.0;
-  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-    vec3 offset = vec3(x, y, z) + random(cell + ivec3(x, y, z), period, seed) - f;
+  for (int i = 0; i < u_neighbours; i++) {
+    ivec3 neighbour = ivec3(i % 3, (i / 3) % 3, i / 9) - 1;
+    vec3 offset = vec3(neighbour) + random(cell + neighbour, int(period), uint(seed)) - f;
     nearest = min(nearest, dot(offset, offset));
   }
   return 1.0 - sqrt(nearest);
 }
 
 void main() {
-  vec3 p = vec3(v_position * 0.5 + 0.5, u_slice);
-  // Bent, so that the clouds stretch and curl instead of lining up.
-  p += 0.16 * vec3(gradients(p, 3, 11u), gradients(p, 3, 12u), gradients(p, 3, 13u))
-     + 0.05 * vec3(gradients(p, 8, 14u), gradients(p, 8, 15u), gradients(p, 8, 16u));
-  float soft = gradients(p, 2, 1u) + 0.7 * gradients(p, 4, 2u) + 0.45 * gradients(p, 9, 3u) + 0.25 * gradients(p, 18, 17u);
-  float billows = 0.6 * cells(p, 4, 4u) + 0.28 * cells(p, 9, 5u) + 0.12 * cells(p, 18, 6u);
-  float edges = 0.5 + 0.5 * gradients(p, 3, 7u) + 0.35 * gradients(p, 7, 8u) + 0.2 * gradients(p, 15, 9u) + 0.18 * (cells(p, 6, 10u) - 0.5);
-  result = vec4(0.38 + 0.75 * soft + 0.24 * billows, edges, 0.0, 1.0);
+  vec3 place = vec3(v_position * 0.5 + 0.5, u_slice);
+  vec3 p = place;
+  for (int i = 0; i < u_counts.x; i++) {
+    vec3 bend = u_bends[i];
+    p += bend.z * gradients(place, bend.x, bend.y) * vec3(equal(ivec3(i % 3), ivec3(0, 1, 2)));
+  }
+  vec2 sum = vec2(${START.join(', ')});
+  for (int i = 0; i < u_counts.y; i++) sum += u_gradients[i].zw * gradients(p, u_gradients[i].x, u_gradients[i].y);
+  for (int i = 0; i < u_counts.z; i++) sum += u_cells[i].zw * cells(p, u_cells[i].x, u_cells[i].y);
+  result = vec4(sum, 0.0, 1.0);
 }`
 
 /** Measured on the texture: the layers rely on them so that 60 % of cover hides about 60 % of the ground. */
 export const NOISE_STATISTICS = { mean: [0.497, 0.498], deviation: [0.185, 0.123] }
 
+export const noiseProgram = (gl: WebGL2RenderingContext) => new ShaderProgram(gl, NOISE_SHADER)
+
 /** Computed once by the graphics card, in a few milliseconds. */
-export function createCloudNoise(gl: WebGL2RenderingContext): WebGLTexture {
+export function drawCloudNoise(gl: WebGL2RenderingContext, program: ShaderProgram): WebGLTexture {
   const texture = createTexture(gl, gl.TEXTURE_3D, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT)
   gl.texStorage3D(gl.TEXTURE_3D, 1 + Math.log2(NOISE_SIZE), gl.RG8, NOISE_SIZE, NOISE_SIZE, NOISE_SIZE)
-  const program = new ShaderProgram(gl, NOISE_SHADER)
   const framebuffer = gl.createFramebuffer()
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
   gl.viewport(0, 0, NOISE_SIZE, NOISE_SIZE)
   gl.disable(gl.BLEND)
   program.use()
+  gl.uniform1i(program.at('u_corners'), 8)
+  gl.uniform1i(program.at('u_neighbours'), 27)
+  gl.uniform3i(program.at('u_counts'), BENDS.length, GRADIENTS.length, CELLS.length)
+  gl.uniform3fv(program.at('u_bends'), BENDS.flat())
+  gl.uniform4fv(program.at('u_gradients'), GRADIENTS.flat())
+  gl.uniform4fv(program.at('u_cells'), CELLS.flat())
   for (let slice = 0; slice < NOISE_SIZE; slice++) {
     gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texture, 0, slice)
     gl.uniform1f(program.at('u_slice'), (slice + 0.5) / NOISE_SIZE)

@@ -210,7 +210,7 @@ function useFollow(loaded: LoadedMap | null): Follow | null {
 }
 
 function useWeather(loaded: LoadedMap | null) {
-  const { forecast, timeline, layers, wind, observed, flashes, warnings } = useWorkspace()
+  const { forecast, timeline, layers, wind, observed, flashes, land, warnings } = useWorkspace()
   const { grids } = forecast
   const { zones } = warnings
   const { time } = timeline
@@ -222,8 +222,8 @@ function useWeather(loaded: LoadedMap | null) {
   const visibleKey = items.flatMap((layer) => (layer.visible ? layer.id : [])).join()
   const visible = useMemo(() => new Set(visibleKey.split(',')) as Set<LayerId>, [visibleKey])
   useEffect(() => {
-    if (grids.base) weather?.drawData({ grids, time, wind, flashes: flashes.data, theme }, visible)
-  }, [weather, grids, time, wind, flashes.data, theme, visible])
+    if (grids.base) weather?.drawData({ grids, time, wind, flashes: flashes.data, land, theme }, visible)
+  }, [weather, grids, time, wind, flashes.data, land, theme, visible])
   useEffect(() => weather?.setZones(zones), [weather, zones])
   useEffect(() => weather?.applyStack(items), [weather, items])
   useEffect(() => weather?.setObservedSky(observed.data), [weather, observed.data])

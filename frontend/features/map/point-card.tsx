@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
 import clsx from 'clsx'
-import { useLocality, useRetryFailed } from '@/frontend/api/hooks'
+import { useRetryFailed } from '@/frontend/api/hooks'
 import { computeAstronomy } from '@/frontend/domain/astronomy'
 import type { SelectedPoint } from '@/frontend/domain/saved-view'
 import { fallingAt, skyState } from '@/frontend/domain/sky'
@@ -13,6 +13,7 @@ import { VigilanceLines } from '@/frontend/features/alerts/vigilance-lines'
 import { Failure, Loading } from '@/frontend/ui/feedback'
 import { SkyIcon } from '@/frontend/ui/sky-icon'
 import { usePlaceHours } from '@/frontend/workspace/use-place-hours'
+import { usePlaceName } from '@/frontend/workspace/use-place-name'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
 import type { PointForecast } from '@/shared/forecast'
 
@@ -133,13 +134,9 @@ function Weather({ point, forecast }: { point: SelectedPoint; forecast: PointFor
   const { times, hourly, timeZone } = forecast
   const { text, cardinal, dayTinyLabel, formatQuantity } = useLanguage()
   const { warnings } = useWorkspace()
-  const locality = useLocality(point)
+  const name = usePlaceName(point)
   const { index } = usePlaceHours(times, timeZone)
   const time = times[index]
-  const name =
-    point.name ??
-    locality.data?.name ??
-    (locality.isLoading ? text.analysis.searchingPlace : text.analysis.unnamed)
   const state = skyState(hourly, index)
   const { rain, snow } = fallingAt(hourly, index)
   const felt = hourly.apparent_temperature?.[index]

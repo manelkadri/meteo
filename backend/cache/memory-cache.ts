@@ -42,6 +42,12 @@ export class MemoryCache<T> {
     return Promise.all(values)
   }
 
+  /** True when nothing would have to be loaded, or is being loaded. */
+  hasAll(keys: string[]): boolean {
+    const now = Date.now()
+    return keys.every((key) => (this.entries.get(key)?.expiresAt ?? 0) > now)
+  }
+
   private store(key: string, fresh: Promise<T>) {
     const previous = this.entries.get(key)
     const expiresAt = Date.now() + this.ttlMs

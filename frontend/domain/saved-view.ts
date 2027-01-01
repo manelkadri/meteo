@@ -3,7 +3,7 @@ import type { LanguageId } from '@/shared/language'
 import type { BasemapId } from './basemaps'
 import type { MapView } from './grid'
 import type { ImmersionSettings } from './immersion'
-import { LAYERS, STACK_ORDER, type LayerState, type WindAnimationState, type WindHeight } from './layers'
+import type { LayerState, WindAnimationState, WindHeight } from './layers'
 
 export type ViewMode = '2d' | '3d' | 'immersive'
 
@@ -37,17 +37,4 @@ export interface ViewSettings {
 export interface SavedView extends ViewSettings {
   id: string
   name: string
-}
-
-/** A view can be older than a layer: each missing one is added just above the one that it usually covers. */
-export function completeStack(saved: LayerState[]): LayerState[] {
-  const stack = saved.filter(({ id }) => id in LAYERS)
-  for (const id of STACK_ORDER.toReversed()) {
-    if (stack.some((layer) => layer.id === id)) continue
-    const below = STACK_ORDER[STACK_ORDER.indexOf(id) + 1]
-    const place = stack.findIndex((layer) => layer.id === below)
-    const layer = { id, visible: LAYERS[id].defaultVisible, opacity: LAYERS[id].defaultOpacity }
-    stack.splice(place < 0 ? stack.length : place, 0, layer)
-  }
-  return stack
 }

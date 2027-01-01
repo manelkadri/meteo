@@ -44,18 +44,20 @@ export function useForecastGrid({ timeZone, model, groups }: GridOptions) {
   const base = useGridForecast(area, 'base', model)
   const hazards = useGridForecast(groups.has('hazards') ? area : null, 'hazards', model)
   const upperWind = useGridForecast(groups.has('upperWind') ? area : null, 'upperWind', model)
-  // It has a source of its own, whatever the weather model.
+  // These have a source of their own, whatever the weather model.
   const environment = useGridForecast(groups.has('environment') ? area : null, 'environment', AUTO_MODEL)
+  const sea = useGridForecast(groups.has('sea') ? area : null, 'sea', AUTO_MODEL)
   const grids = useMemo(
     (): WeatherGrids => ({
       base: base.data ?? null,
       hazards: hazards.data ?? null,
       upperWind: upperWind.data ?? null,
       environment: environment.data ?? null,
+      sea: sea.data ?? null,
     }),
-    [base.data, hazards.data, upperWind.data, environment.data],
+    [base.data, hazards.data, upperWind.data, environment.data, sea.data],
   )
-  const all = [base, hazards, upperWind, environment]
+  const all = [base, hazards, upperWind, environment, sea]
 
   return {
     grids,
@@ -69,6 +71,7 @@ export function useForecastGrid({ timeZone, model, groups }: GridOptions) {
       hazards: hazards.isLoading,
       upperWind: upperWind.isLoading,
       environment: environment.isLoading,
+      sea: sea.isLoading,
     } satisfies Record<GridGroup, boolean>,
     retry: useRetryFailed(),
     cover,

@@ -50,6 +50,7 @@ export const usePointForecast = (position: Coordinates | null, model: ModelChoic
   usePointResource(`point ${model}`, position, (place) => api.point(place, model))
 export const useModelsForecast = (position: Coordinates | null) => usePointResource('models', position, api.models)
 export const useAirForecast = (position: Coordinates | null) => usePointResource('air', position, api.airQuality)
+export const useSeaForecast = (position: Coordinates | null) => usePointResource('sea', position, api.sea)
 export const useFloodForecast = (position: Coordinates | null) => usePointResource('flood', position, api.flood)
 
 /** Warnings can change at any time. Coming back to the tab is a good moment to look again. */

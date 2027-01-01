@@ -99,6 +99,7 @@ export const fr = {
     place: 'Chargement des prévisions du point',
     models: 'Interrogation des quatre modèles',
     air: 'Chargement de la qualité de l’air',
+    sea: 'Chargement des prévisions de la mer',
     rivers: 'Chargement du débit des rivières',
     warnings: 'Chargement de la vigilance',
     altitudes: (length: string) => `Lecture des altitudes sur ${length}`,
@@ -121,16 +122,17 @@ export const fr = {
     legend: 'Légende',
     windAt: (height: string) => `Vent à ${height}`,
     clouds: 'Nuages',
-    credits: ({ source, basemap, satelliteYear, air, warnings }: {
+    credits: ({ source, basemap, satelliteYear, air, sea, warnings }: {
       source: string
       /** Null on the globe, which has its own images. */
       basemap: string | null
       satelliteYear: number | null
       air: boolean
+      sea: boolean
       warnings: { france: boolean; world: boolean }
     }) =>
       [
-        `Données Open-Meteo, ${source}${air ? ', Copernicus CAMS' : ''} (CC BY 4.0)`,
+        `Données Open-Meteo, ${source}${air ? ', Copernicus CAMS' : ''}${sea ? ', Copernicus Marine' : ''} (CC BY 4.0)`,
         satelliteYear && `données Meteosat EUMETSAT modifiées ${satelliteYear} (CC BY 4.0)`,
         warnings.france && 'vigilance Météo-France (Licence Ouverte)',
         warnings.world && 'alertes des services météo nationaux via l’OMM',
@@ -168,6 +170,7 @@ export const fr = {
     place: 'Prévisions du point indisponibles',
     models: 'Comparaison indisponible',
     air: 'Qualité de l’air indisponible',
+    sea: 'Prévisions de la mer indisponibles',
     rivers: 'Débit des rivières indisponible',
     warnings: 'Vigilance indisponible',
   },
@@ -221,7 +224,8 @@ export const fr = {
     unshared: (country: string) =>
       `${country} : ce pays ne partage pas ses alertes avec l’Organisation météorologique mondiale. Impossible de savoir s’il y en a : voyez son service météo.`,
     atSea: 'La carte est centrée sur la mer. Amenez-la sur un pays pour voir ses alertes.',
-    noneAtSea: 'Aucune vigilance connue ici. Les alertes pour la haute mer ne sont pas reprises.',
+    noneAtSea:
+      'Aucune alerte connue ici. Tous les pays ne partagent pas leurs alertes en mer, et la France n’en fait pas partie : lisez le bulletin marin officiel.',
     elsewhere: (count: number) => `Ailleurs dans le monde : ${count} pays`,
     unknown: 'Impossible de savoir s’il y a des alertes en ce moment.',
     issued: (time: string, end: string) => `France métropolitaine, bulletin du ${time}, valable jusqu’au ${end}.`,
@@ -272,6 +276,11 @@ export const fr = {
       name: 'Rafales',
       summary:
         'Coup de vent le plus fort de l’heure, à 10 m du sol. À partir de 60 km/h, des branches peuvent casser. Les chevrons grandissent avec lui, de l’orange au violet.',
+    },
+    waves: {
+      name: 'Vagues',
+      summary:
+        'Hauteur des vagues en mer, du creux à la crête. C’est la moyenne des plus hautes : de temps en temps, une vague en fait presque le double. Les crêtes sont tournées vers là où vont les vagues, et grandissent avec elles. Rien sur les lacs.',
     },
     'wind-particles': {
       name: 'Vent animé',
@@ -376,6 +385,10 @@ export const fr = {
         name: 'Montagne et neige',
         summary: 'Neige qui tombe, altitude à partir de laquelle il gèle, rafales et température. À voir avant une sortie.',
       },
+      seaside: {
+        name: 'Bord de mer',
+        summary: 'Vagues, vent, pluie et température. Pour la plage, le surf ou une balade sur la côte. Ce n’est pas un bulletin marin.',
+      },
       road: {
         name: 'Sur la route',
         summary:
@@ -406,7 +419,8 @@ export const fr = {
   models: {
     best_match: {
       name: 'Automatique',
-      origin: 'Le meilleur modèle de chaque lieu. En France, AROME et ARPEGE, puis un modèle mondial après le 4e jour.',
+      origin:
+        'Le plus précis de chaque lieu. En France et autour, AROME de Météo-France (1,5 km) pendant deux jours. Ensuite et ailleurs, le modèle mondial du centre européen (9 km).',
     },
     meteofrance_seamless: { name: 'AROME et ARPEGE', origin: 'Météo-France, 1,5 à 25 km, 4 jours' },
     icon_seamless: { name: 'ICON', origin: 'DWD, Allemagne, 2 à 11 km, 7 jours' },
@@ -418,14 +432,25 @@ export const fr = {
     label: 'Couches et réglages',
     layers: 'Couches',
     layersInfo:
-      'Cochez une couche pour la voir sur la carte. Les chiffres sont ceux du lieu choisi, ou la moyenne de la zone affichée. Une couche cache celles qui sont plus bas : glissez sa poignée pour changer l’ordre. Les suggestions en cochent plusieurs d’un coup.',
+      'Cochez une couche pour la voir sur la carte. Les chiffres sont ceux du lieu choisi, ou la moyenne de la zone affichée. Une couche cache celles qui sont plus bas : glissez la poignée d’une couche ou d’une famille pour changer l’ordre, qui est gardé dans ce navigateur. Les suggestions cochent plusieurs couches d’un coup et ouvrent leurs familles.',
     clouds: 'Nuages',
     globeOnlyClouds: 'Le globe ne dessine que les nuages. Les autres couches se voient en 2D et en relief.',
     chosenPlace: 'Point choisi',
     zoneMean: 'Moyenne de la zone',
     show: (name: string) => `Afficher la couche ${name}`,
     move: (name: string) => `Déplacer la couche ${name} (flèches haut et bas)`,
+    moveFamily: (name: string) => `Déplacer la famille ${name} et ses couches (flèches haut et bas)`,
     moveHint: 'Glisser pour changer l’ordre',
+    families: {
+      atmosphere: 'Atmosphère',
+      sea: 'Mer',
+      storms: 'Orages',
+      environment: 'Environnement',
+      clouds: 'Nuages et visibilité',
+      precipitation: 'Précipitations',
+      temperature: 'Température et humidité',
+    },
+    shownOf: (shown: number, total: number) => `${shown} sur ${total} sur la carte`,
     height: 'Hauteur',
     windHeight: 'Hauteur du vent',
     opacity: 'Opacité',
@@ -439,6 +464,7 @@ export const fr = {
     nothingHere: 'Rien à dessiner à cette heure dans la zone affichée.',
     noAir:
       'Pas de valeur ici à cette heure. La qualité de l’air et l’UV sont prévus cinq jours à l’avance, les pollens quatre, en Europe seulement.',
+    noSea: 'Pas de mer ici, ou pas de prévision de vagues à cette heure.',
     noBulletin: 'Le bulletin va d’aujourd’hui à demain soir : il ne dit rien de cette heure.',
     noZone: 'Aucune zone en orange ou en rouge ici pour cette heure. La cloche dit si le pays partage ses alertes.',
     model: 'Modèle de prévision',
@@ -450,6 +476,7 @@ export const fr = {
     actualHeight: 'Réelle',
     hillshade: 'Ombrage par le soleil',
     basemap: 'Fond de carte',
+    basemapReplaced: 'Le Plan IGN n’est pas détaillé ici : OpenStreetMap le remplace.',
     reset: 'Tout réinitialiser',
   },
 
@@ -575,11 +602,13 @@ export const fr = {
       night: 'Nuit',
       vertical: 'Altitude',
       models: 'Modèles',
+      sea: 'Mer',
       environment: 'Environnement',
     },
     removePlace: 'Retirer ce lieu de la carte',
     searchingPlace: 'Recherche du lieu',
     unnamed: 'Point sans nom',
+    atSea: 'En mer',
     noArea: 'Nom du lieu indisponible',
     outside: 'Hors des communes connues',
     altitude: (value: string) => `altitude ${value}`,
@@ -750,6 +779,40 @@ export const fr = {
       `${wet} modèle${wet > 1 ? 's' : ''} sur ${count} prévoi${wet > 1 ? 'en' : ''}t de la pluie, au plus ${highest}.`,
   },
 
+  /** Analysis of a place at sea or on the coast. */
+  sea: {
+    waves: 'Vagues',
+    wavesInfo:
+      'Hauteur du creux à la crête : la moyenne des vagues les plus hautes. De temps en temps, une vague en fait presque le double. La période est le temps entre deux vagues : plus elle est longue, plus elles ont de force.',
+    /** From the calmest to the worst, on the scale of the World Meteorological Organization. */
+    states: [
+      'Mer calme',
+      'Mer belle',
+      'Mer peu agitée',
+      'Mer agitée',
+      'Mer forte',
+      'Mer très forte',
+      'Mer grosse',
+      'Mer très grosse',
+      'Mer énorme',
+    ],
+    height: 'Hauteur',
+    period: 'Période',
+    from: 'Viennent de',
+    chart: 'Hauteur des vagues',
+    swell: 'Houle',
+    swellInfo:
+      'Vagues nées d’un vent qui souffle au loin. Elles sont longues et régulières, et arrivent même sans vent : ce sont celles du surf.',
+    water: 'Eau et courant',
+    temperature: 'Température',
+    current: (direction: string) => `Courant vers ${direction}`,
+    level: 'Niveau',
+    levelInfo:
+      'Hauteur de la mer par rapport à un niveau moyen mondial, marée comprise. Elle dit si la mer monte ou descend, pas la hauteur d’eau dans un port.',
+    tide: { up: 'La mer monte.', down: 'La mer descend.' },
+    note: 'Calcul tous les 8 km environ : dans un port, une baie ou sur une plage, la mer peut être bien différente. Ne remplace ni les horaires des marées, ni le bulletin marin officiel. Ne vous en servez pas pour naviguer.',
+  },
+
   environment: {
     noData: 'Pas de donnée',
     levels: ['Faible', 'Modéré', 'Élevé', 'Très élevé'],
@@ -837,7 +900,7 @@ export const fr = {
         title: 'Vigilance officielle',
         paragraphs: [
           'La cloche montre les alertes orange et rouge du pays au centre de la carte, puis celles des autres pays. Le chiffre est le nombre d’alertes du pays. La liste s’ouvre toute seule une fois par jour, et de nouveau quand une alerte nouvelle ou plus grave arrive. L’application vérifie toutes les cinq minutes, tant qu’elle est ouverte.',
-          'En France métropolitaine, elles viennent de Météo-France, par département. Ailleurs, elles viennent des services météo nationaux, réunis par l’Organisation météorologique mondiale. Certains pays n’y participent pas : la cloche le dit, et ne dit jamais « aucune alerte » sans le savoir. L’outre-mer et la haute mer ne sont pas couverts.',
+          'En France métropolitaine, elles viennent de Météo-France, par département. Ailleurs, elles viennent des services météo nationaux, réunis par l’Organisation météorologique mondiale. Certains pays n’y participent pas : la cloche le dit, et ne dit jamais « aucune alerte » sans le savoir. L’outre-mer n’est pas couvert. En mer, seuls certains pays partagent leurs alertes, et la France n’en fait pas partie.',
           'La couche Vigilance donne à chaque zone sa couleur du jour choisi, comme la carte officielle française : une alerte du soir se voit dès le matin. Elle disparaît une fois finie. Le jaune n’est pas dessiné : il est dans l’onglet Environnement d’un lieu. Hors de France, orange veut dire danger sévère et rouge danger extrême, et les contours sont simplifiés.',
           'En cas de danger, suivez le site officiel et les consignes des autorités : ils font foi.',
         ],
@@ -845,7 +908,8 @@ export const fr = {
       {
         title: 'Prévisions affichées sur la carte',
         paragraphs: [
-          'Prévisions horaires d’Open-Meteo sur sept jours. En mode automatique, Open-Meteo prend le meilleur modèle de chaque lieu : en France, AROME et ARPEGE de Météo-France pendant quatre jours, puis un modèle mondial. Au-delà de trois ou quatre jours, retenez la tendance, pas l’heure exacte.',
+          'Prévisions horaires d’Open-Meteo sur sept jours. En mode automatique, la carte prend le modèle le plus fin de chaque lieu : en France et autour, AROME de Météo-France pendant deux jours, puis le modèle mondial du centre européen. Au-delà de trois ou quatre jours, retenez la tendance, pas l’heure exacte.',
+          'Le service gratuit d’Open-Meteo a une limite par jour. Quand elle est atteinte, l’application lit les mêmes modèles dans les fichiers ouverts d’Open-Meteo : les chiffres restent les mêmes, seule la première ouverture d’une zone est plus longue. ICON et GFS n’ont pas ce relais : revenez alors au mode automatique.',
           'Le choix du modèle, sous la liste des couches, vaut pour la carte et pour l’analyse d’un lieu. Tous ne donnent pas tout : seuls le mode automatique et GFS ont la visibilité, et ni IFS ni AROME et ARPEGE n’ont l’altitude du 0 °C.',
           'La carte interroge une grille de points qui suit la zone affichée et se resserre avec le zoom. Entre les points, les couleurs sont interpolées : l’image est lissée, elle n’est pas plus précise que le modèle (1,5 à 2,5 km pour AROME).',
         ],
@@ -854,7 +918,8 @@ export const fr = {
         title: 'Couches',
         paragraphs: [
           'Le (i) à côté de chaque couche dit ce qu’elle montre et comment la lire. Le même signe se trouve partout où un mot demande une explication.',
-          'Les suggestions, au-dessus de la liste, cochent trois à cinq couches qui vont bien ensemble. Vous pouvez ensuite en ajouter ou en retirer.',
+          'Les couches sont rangées par familles, qu’un clic ouvre ou ferme. Le chiffre dit combien de couches de la famille sont sur la carte. Glissez une poignée pour déplacer une couche dans sa famille, ou une famille avec toutes ses couches : ce qui est plus haut dans la liste couvre le reste sur la carte. Cet ordre est gardé dans ce navigateur.',
+          'Les suggestions, au-dessus de la liste, cochent trois à cinq couches qui vont bien ensemble, ouvrent leurs familles et les surlignent un instant. Vous pouvez ensuite en ajouter ou en retirer.',
           'Avec une souris, une bulle suit le pointeur et donne la valeur des couches visibles. Le signe ≈ rappelle que la température y est une estimation entre deux points de la prévision, qui ne connaît pas le relief exact. Un clic donne la prévision du lieu.',
           'Le vent se lit à 10 m du sol ou en altitude, de 750 à 9000 m. Ces hauteurs sont arrondies : ce sont des niveaux de pression, qui montent et descendent un peu avec le temps qu’il fait.',
         ],
@@ -901,9 +966,16 @@ export const fr = {
         ],
       },
       {
+        title: 'Mer',
+        paragraphs: [
+          'Vagues, température de l’eau et courants viennent de Copernicus Marine, sur la carte comme dans l’onglet Mer d’un lieu. Cet onglet n’apparaît que près de la mer. Les lacs ne sont pas couverts.',
+          'Le calcul se fait tous les 8 km environ : il ne voit ni les digues, ni les petites baies, ni les bancs de sable. Il ne remplace ni les horaires des marées, ni le bulletin marin officiel, et ne sert pas à naviguer.',
+        ],
+      },
+      {
         title: 'Fonds de carte',
         paragraphs: [
-          'Le Plan IGN n’est détaillé qu’en France. À l’étranger, il devient flou ou blanc quand on zoome : choisissez OpenStreetMap ou la photo aérienne.',
+          'Le Plan IGN n’est détaillé qu’en France. Ailleurs, OpenStreetMap le remplace tout seul dès qu’on zoome, et il revient en France. Pour le garder quand même, recliquez dessus.',
           'Les noms d’OpenStreetMap suivent la langue choisie, en 2D et en relief. Ceux du Plan IGN font partie de l’image : ils restent en français. Sur le globe, OpenStreetMap écrit chaque nom dans la langue de son pays.',
         ],
       },

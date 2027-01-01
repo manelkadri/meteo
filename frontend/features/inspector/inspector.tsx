@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react'
 import { MapPinOff } from 'lucide-react'
-import { useAirForecast, useLocality, useModelsForecast, useRetryFailed } from '@/frontend/api/hooks'
+import { useAirForecast, useLocality, useModelsForecast, useRetryFailed, useSeaForecast } from '@/frontend/api/hooks'
 import { airLevel } from '@/frontend/domain/environment'
 import { NO_VALUE, capitalize } from '@/frontend/domain/format'
 import { clockLabel } from '@/frontend/domain/time'
@@ -19,10 +19,12 @@ import { EnvironmentTab } from './environment-tab'
 import { HourlyChart } from './hourly-chart'
 import { ModelsChart } from './models-chart'
 import { NightTab } from './night-tab'
+import { SeaTab } from './sea-tab'
 import { usePlaceHours } from '@/frontend/workspace/use-place-hours'
+import { usePlaceName } from '@/frontend/workspace/use-place-name'
 import { VerticalSection } from './vertical-section'
 
-const TABS: AnalysisTab[] = ['hourly', 'night', 'vertical', 'models', 'environment']
+const TABS: AnalysisTab[] = ['hourly', 'night', 'vertical', 'models', 'sea', 'environment']
 
 /** Right panel: everything known about the selected point. The toolbar folds it, like the layers on the left. */
 export function Inspector({ point }: { point: SelectedPoint }) {
@@ -32,9 +34,14 @@ export function Inspector({ point }: { point: SelectedPoint }) {
   const locality = useLocality(point)
   const { data: forecast, error } = pointForecast
   const retry = useRetryFailed()
+  const name = usePlaceName(point)
+  const sea = useSeaForecast(point)
   const place = locality.data
   const area = [place?.department, place?.region].filter((name) => name && name !== point.name).join(', ')
-  const unknownArea = locality.error ? words.noArea : locality.isLoading ? null : words.outside
+  const unknownArea = locality.error ? words.noArea : locality.isLoading || sea.data ? null : words.outside
+  // Inland, there is no sea to speak of: the tab goes away, and the first one takes its place.
+  const hasSea = Boolean(sea.data) || (analysisTab === 'sea' && (sea.isLoading || sea.error !== undefined))
+  const tab = analysisTab === 'sea' && !hasSea ? 'hourly' : analysisTab
 
   return (
     <aside
@@ -45,7 +52,7 @@ export function Inspector({ point }: { point: SelectedPoint }) {
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-lg font-semibold">
-              {point.name ?? place?.name ?? (locality.isLoading ? words.searchingPlace : words.unnamed)}
+              {name}
             </h2>
             <p className="min-h-4 truncate text-xs text-ink-2">
               {area || unknownArea}
@@ -75,18 +82,19 @@ export function Inspector({ point }: { point: SelectedPoint }) {
 
         <Segmented
           label={words.tabsLabel}
-          segments={TABS.map((id) => ({ id, label: words.tabs[id] }))}
-          value={analysisTab}
+          segments={TABS.filter((id) => id !== 'sea' || hasSea).map((id) => ({ id, label: words.tabs[id] }))}
+          value={tab}
           onChange={setAnalysisTab}
           stretch
           className="my-4"
         />
 
-        {forecast && analysisTab === 'hourly' && <HourlyChart forecast={forecast} />}
-        {forecast && analysisTab === 'night' && <NightTab forecast={forecast} />}
-        {forecast && analysisTab === 'vertical' && <VerticalSection forecast={forecast} />}
-        {analysisTab === 'models' && <ModelsTab point={point} />}
-        {analysisTab === 'environment' && <EnvironmentTab point={point} forecast={forecast} />}
+        {forecast && tab === 'hourly' && <HourlyChart forecast={forecast} />}
+        {forecast && tab === 'night' && <NightTab forecast={forecast} />}
+        {forecast && tab === 'vertical' && <VerticalSection forecast={forecast} />}
+        {tab === 'models' && <ModelsTab point={point} />}
+        {tab === 'sea' && <SeaPanel point={point} />}
+        {tab === 'environment' && <EnvironmentTab point={point} forecast={forecast} />}
       </div>
     </aside>
   )
@@ -99,6 +107,15 @@ function ModelsTab({ point }: { point: SelectedPoint }) {
   if (data) return <ModelsChart forecast={data} />
   if (error) return <Failure title={text.failures.models} message={describeError(error)} onRetry={retry} />
   return <Loading>{text.loading.models}</Loading>
+}
+
+function SeaPanel({ point }: { point: SelectedPoint }) {
+  const { data, error } = useSeaForecast(point)
+  const { text, describeError } = useLanguage()
+  const retry = useRetryFailed()
+  if (data) return <SeaTab forecast={data} />
+  if (error) return <Failure title={text.failures.sea} message={describeError(error)} onRetry={retry} />
+  return <Loading>{text.loading.sea}</Loading>
 }
 
 function Row({ label, info, children }: { label: string; info?: string; children: ReactNode }) {

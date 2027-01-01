@@ -1,14 +1,13 @@
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap } from 'maplibre-gl'
 import { sampleField, type FieldAtHour, type WeatherGrid } from '@/frontend/domain/grid'
 import { CLOUD_BANDS, CLOUD_LEVELS, HIGHEST_TOP, type CloudLayerId, type ObservedSky } from '@/frontend/domain/satellite'
-import { createCloudNoise } from './cloud-noise'
+import { drawCloudNoise, noiseProgram } from './cloud-noise'
 import { COMPOSE_SHADER, DARK_BRIGHTNESS, FLAT_OPACITY, FORECAST_SHADER, OBSERVED_SHADER, PATTERN_SIZES } from './cloud-shaders'
 import type { BBox } from '@/shared/grid'
 import type { Theme } from '@/shared/theme'
 import { TERRAIN_SOURCE } from './map-style'
 import { fadeAt, latitudeAt, mercatorX, mercatorY } from '@/frontend/domain/projection'
-import { RenderTarget, ShaderProgram, createTexture } from './shader-program'
-
+import { RenderTarget, ShaderProgram, allReady, createTexture } from './shader-program'
 
 interface CloudShape {
   /** Height of the base and thickness, in metres. */
@@ -145,6 +144,15 @@ function invert(source: Float64Array): Float64Array {
   return out
 }
 
+interface CloudTools {
+  forecast: ShaderProgram
+  observed: ShaderProgram
+  compose: ShaderProgram
+  noise: WebGLTexture
+  sky: WebGLTexture
+  tops: WebGLTexture
+}
+
 /** What the three layers of clouds share: the shaders, the light, the images of the satellite, the height of the ground. */
 export class CloudScene {
   light = lightAt(180, 45)
@@ -160,10 +168,11 @@ export class CloudScene {
     forecast: ShaderProgram
     observed: ShaderProgram
     compose: ShaderProgram
-    noise: WebGLTexture
+    pattern: ShaderProgram
     sky: WebGLTexture
     tops: WebGLTexture
   } | null = null
+  private noise: WebGLTexture | null = null
   /** Image held by the graphics card. */
   private uploaded: ObservedSky | null = null
   private ground: { texture: WebGLTexture; supported: boolean; key: string } | null = null
@@ -205,8 +214,8 @@ export class CloudScene {
   }
 
   /** Gives the images of the satellite to the shader. The three levels share them. */
-  useSky(gl: WebGL2RenderingContext, sky: ObservedSky) {
-    const { observed, sky: pixels, tops: heights } = this.toolsFor(gl)
+  useSky(gl: WebGL2RenderingContext, tools: CloudTools, sky: ObservedSky) {
+    const { observed, sky: pixels, tops: heights } = tools
     observed.texture('u_sky', 0, gl.TEXTURE_2D, pixels)
     observed.texture('u_tops', 1, gl.TEXTURE_2D, heights)
     if (this.uploaded === sky) return
@@ -220,14 +229,16 @@ export class CloudScene {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, sky.width, sky.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, sky.pixels)
   }
 
-  toolsFor(gl: WebGL2RenderingContext) {
+  /** Null while the graphics card prepares the shaders. The first call starts it. */
+  toolsFor(gl: WebGL2RenderingContext): CloudTools | null {
     if (this.tools?.gl !== gl) {
+      this.noise = null
       this.tools = {
         gl,
         forecast: new ShaderProgram(gl, FORECAST_SHADER),
         observed: new ShaderProgram(gl, OBSERVED_SHADER),
         compose: new ShaderProgram(gl, COMPOSE_SHADER),
-        noise: createCloudNoise(gl),
+        pattern: noiseProgram(gl),
         sky: createTexture(gl, gl.TEXTURE_2D, gl.LINEAR, gl.CLAMP_TO_EDGE),
         tops: createTexture(gl, gl.TEXTURE_2D, gl.LINEAR_MIPMAP_LINEAR, gl.CLAMP_TO_EDGE),
       }
@@ -238,7 +249,10 @@ export class CloudScene {
       gl.texStorage2D(gl.TEXTURE_2D, 1 + Math.log2(GROUND_SIZE), gl.RGBA16F, GROUND_SIZE, GROUND_SIZE)
       this.ground = { texture, supported, key: '' }
     }
-    return this.tools
+    const { tools } = this
+    if (!allReady([tools.forecast, tools.observed, tools.compose, tools.pattern], this.map)) return null
+    this.noise ??= drawCloudNoise(gl, tools.pattern)
+    return { ...tools, noise: this.noise }
   }
 
   /** Height of the relief over an area, or null on a flat map. The layers of one frame share the drawing. */
@@ -360,11 +374,19 @@ export class CloudLayer implements CustomLayerInterface {
     })
   }
 
+  /** The shaders are prepared while the forecast is on its way. */
+  onAdd(_map: MapLibreMap, gl: WebGL2RenderingContext) {
+    this.scene.toolsFor(gl)
+  }
+
   prerender(gl: WebGL2RenderingContext, input: CustomRenderMethodInput) {
     const { cover, scene } = this
     const { observed } = scene
     const area = observed ?? cover?.grid
-    if (!area) return
+    const tools = area && scene.toolsFor(gl)
+    if (!tools) return
+    // Nothing grows in the images of the satellite.
+    if (observed) this.former = null
     if (this.former) {
       this.drawn = ''
       scene.map.triggerRepaint()
@@ -377,7 +399,6 @@ export class CloudLayer implements CustomLayerInterface {
     if (this.drawn === key) return
     this.drawn = key
 
-    const tools = scene.toolsFor(gl)
     const program = observed ? tools.observed : tools.forecast
     const edges = mapArea(area)
     const ground = scene.groundOver(edges, input.renderTerrainHeightMap, `${camera},${edges}`)
@@ -385,7 +406,7 @@ export class CloudLayer implements CustomLayerInterface {
     // Before the textures of the shader: a new size changes the texture in use.
     this.target.begin(width, height)
     program.use()
-    if (observed) this.useObserved(gl, program, observed)
+    if (observed) this.useObserved(gl, tools, observed)
     else if (cover) this.useForecast(gl, program, cover, tools.noise)
     if (ground) program.texture('u_ground', 2, gl.TEXTURE_2D, ground)
     else gl.uniform1i(program.at('u_ground'), 2)
@@ -404,8 +425,9 @@ export class CloudLayer implements CustomLayerInterface {
     this.target.end()
   }
 
-  private useObserved(gl: WebGL2RenderingContext, program: ShaderProgram, sky: ObservedSky) {
-    this.scene.useSky(gl, sky)
+  private useObserved(gl: WebGL2RenderingContext, tools: CloudTools, sky: ObservedSky) {
+    const program = tools.observed
+    this.scene.useSky(gl, tools, sky)
     const [from, to] = CLOUD_BANDS[this.level]
     const rank = CLOUD_LEVELS.indexOf(this.level)
     gl.uniform3f(program.at('u_level'), Number(rank === 0), Number(rank === 1), Number(rank === 2))
@@ -424,8 +446,8 @@ export class CloudLayer implements CustomLayerInterface {
   }
 
   render(gl: WebGL2RenderingContext) {
-    if (!this.target || !(this.scene.observed ?? this.cover)) return
-    const { compose } = this.scene.toolsFor(gl)
+    const compose = this.scene.toolsFor(gl)?.compose
+    if (!compose || !this.target || !(this.scene.observed ?? this.cover)) return
     compose.use()
     compose.texture('u_clouds', 0, gl.TEXTURE_2D, this.target.texture)
     gl.uniform2f(compose.at('u_texel'), 1 / this.target.width, 1 / this.target.height)
