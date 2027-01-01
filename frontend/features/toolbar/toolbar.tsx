@@ -1,18 +1,17 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Download, Globe, Map, Moon, Mountain, PanelLeft, PanelRight, Sun } from 'lucide-react'
+import { Globe, Map, Mountain, PanelLeft, PanelRight } from 'lucide-react'
 import type { ViewMode } from '@/frontend/domain/saved-view'
 import { AlertsMenu } from '@/frontend/features/alerts/alerts-menu'
-import { HelpDialog } from '@/frontend/features/help/help-dialog'
 import { SearchField } from '@/frontend/features/search/search-field'
 import { useLanguage } from '@/frontend/language/language-context'
-import { useTheme } from '@/frontend/theme/theme-context'
-import { Button, IconButton } from '@/frontend/ui/button'
+import { IconButton } from '@/frontend/ui/button'
 import { Segmented } from '@/frontend/ui/segmented'
 import { useWorkspace } from '@/frontend/workspace/workspace-context'
 import { APP_NAME } from '@/shared/app'
 import { LanguageMenu } from './language-menu'
+import { MoreMenu } from './more-menu'
 import { ViewsMenu } from './views-menu'
 
 const MODES: { id: ViewMode; icon: ReactNode }[] = [
@@ -28,9 +27,8 @@ interface ToolbarProps {
 
 /** Actions on the whole window. What concerns a layer, the hour or a place is next to it, and only there. */
 export function Toolbar({ sidebarOpen, onToggleSidebar }: ToolbarProps) {
-  const { mode, changeMode, exportImage, point, analysisOpen, setAnalysisOpen } = useWorkspace()
+  const { mode, changeMode, point, analysisOpen, setAnalysisOpen } = useWorkspace()
   const { text } = useLanguage()
-  const { theme, toggleTheme } = useTheme()
   const words = text.toolbar
   return (
     // On a phone, the search has a line of its own.
@@ -56,24 +54,16 @@ export function Toolbar({ sidebarOpen, onToggleSidebar }: ToolbarProps) {
         <SearchField />
       </div>
       <ViewsMenu />
-      <Button variant="plain" onClick={() => void exportImage()} title={words.exportTitle} className="max-lg:px-1.5">
-        <Download className="size-4" aria-hidden />
-        <span className="max-lg:sr-only">{words.export}</span>
-      </Button>
       <LanguageMenu />
-      <IconButton
-        label={theme === 'dark' ? words.lightMode : words.darkMode}
-        icon={theme === 'dark' ? <Sun /> : <Moon />}
-        onClick={toggleTheme}
-      />
-      <HelpDialog />
       <AlertsMenu />
-      <IconButton
-        label={analysisOpen ? words.hideAnalysis : words.showAnalysis}
-        icon={<PanelRight />}
-        onClick={() => setAnalysisOpen(!analysisOpen)}
-        disabled={!point}
-      />
+      <MoreMenu />
+      {point && (
+        <IconButton
+          label={analysisOpen ? words.hideAnalysis : words.showAnalysis}
+          icon={<PanelRight />}
+          onClick={() => setAnalysisOpen(!analysisOpen)}
+        />
+      )}
     </header>
   )
 }

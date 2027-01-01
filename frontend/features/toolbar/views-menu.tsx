@@ -44,13 +44,7 @@ export function ViewsMenu() {
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger
-        render={<Button variant="plain" className="max-lg:px-1.5" />}
-        title={words.title}
-      >
-        <Bookmark className="size-4" aria-hidden />
-        <span className="max-lg:sr-only">{words.button}</span>
-      </Popover.Trigger>
+      <Popover.Trigger render={<IconButton label={words.list} icon={<Bookmark aria-hidden />} />} />
       <Popover.Portal>
         <Popover.Positioner align="end" sideOffset={6} className="z-50">
           <Popover.Popup className="w-72 max-w-[94vw] rounded-lg bg-window shadow-menu outline-none">

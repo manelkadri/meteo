@@ -45,8 +45,8 @@ export const en: Texts = {
     hideLayers: 'Hide the layers',
     showAnalysis: 'Show the analysis of the place',
     hideAnalysis: 'Hide the analysis of the place',
-    export: 'Export',
-    exportTitle: 'Save the map as an image',
+    more: 'More actions',
+    export: 'Export the map as an image',
     language: 'Language',
     darkMode: 'Switch to dark mode',
     lightMode: 'Switch to light mode',
@@ -61,8 +61,6 @@ export const en: Texts = {
   },
 
   views: {
-    button: 'Views',
-    title: 'Save this view or open a saved one',
     save: 'Save this view',
     submit: 'Save',
     name: 'Name of the view',
@@ -932,7 +930,7 @@ export const en: Texts = {
       {
         title: 'Saved views',
         paragraphs: [
-          'The Views button keeps the area, the layers, the model, the place and the hour. Everything stays in this browser: clearing its data also clears the views.',
+          'The bookmark keeps the area, the layers, the model, the place and the hour. Everything stays in this browser: clearing its data also clears the views.',
         ],
       },
       {

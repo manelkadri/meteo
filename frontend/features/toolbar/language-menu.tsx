@@ -5,6 +5,7 @@ import { Check, Earth } from 'lucide-react'
 import { useLanguage } from '@/frontend/language/language-context'
 import { LANGUAGES } from '@/frontend/language/languages'
 import { Button } from '@/frontend/ui/button'
+import { MENU_LINE, MenuPopup } from '@/frontend/ui/menu'
 import { LANGUAGE_IDS } from '@/shared/language'
 
 /** Language of the whole interface. The browser remembers it. */
@@ -20,30 +21,20 @@ export function LanguageMenu() {
         <Earth className="size-4" aria-hidden />
         <span className="uppercase max-lg:hidden">{id}</span>
       </Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Positioner align="end" sideOffset={6} className="z-50">
-          <Menu.Popup className="w-44 rounded-lg bg-window p-1 shadow-menu outline-none">
-            <Menu.RadioGroup value={id} onValueChange={setLanguage}>
-              {LANGUAGE_IDS.map((choice) => (
-                <Menu.RadioItem
-                  key={choice}
-                  value={choice}
-                  closeOnClick
-                  lang={choice}
-                  className="flex h-8 cursor-default items-center gap-2.5 rounded-md px-2 outline-none data-highlighted:bg-veil/[0.06]"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element -- local SVG */}
-                  <img src={`/flags/${choice}.svg`} alt="" className="h-3.5 w-[21px] rounded-[2px] shadow-control" />
-                  {LANGUAGES[choice].name}
-                  <Menu.RadioItemIndicator className="ml-auto">
-                    <Check className="size-4 text-link" aria-hidden />
-                  </Menu.RadioItemIndicator>
-                </Menu.RadioItem>
-              ))}
-            </Menu.RadioGroup>
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
+      <MenuPopup className="w-44">
+        <Menu.RadioGroup value={id} onValueChange={setLanguage}>
+          {LANGUAGE_IDS.map((choice) => (
+            <Menu.RadioItem key={choice} value={choice} closeOnClick lang={choice} className={MENU_LINE}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- local SVG */}
+              <img src={`/flags/${choice}.svg`} alt="" className="h-3.5 w-[21px] rounded-[2px] shadow-control" />
+              {LANGUAGES[choice].name}
+              <Menu.RadioItemIndicator className="ml-auto">
+                <Check className="size-4 text-link" aria-hidden />
+              </Menu.RadioItemIndicator>
+            </Menu.RadioItem>
+          ))}
+        </Menu.RadioGroup>
+      </MenuPopup>
     </Menu.Root>
   )
 }

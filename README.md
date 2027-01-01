@@ -118,7 +118,7 @@ Sur le globe, quelques clics posent un tracé. L'application donne l'altitude to
 
 ### Garder une carte
 
-Le bouton Vues enregistre ce qui est à l'écran sous un nom, dans le navigateur. Le bouton Exporter donne une image PNG de la carte.
+Le marque-page enregistre ce qui est à l'écran sous un nom, dans le navigateur. Dans le menu à trois points, Exporter la carte en image donne un fichier PNG.
 
 ### En français ou en anglais
 
@@ -134,7 +134,7 @@ Trois fonds au choix : plan IGN, OpenStreetMap et photo aérienne. Le plan IGN n
 
 ### En clair ou en sombre
 
-Le bouton avec la lune passe l'application en gris foncé, le bouton avec le soleil la remet en clair. Les deux fonds dessinés, le plan IGN et OpenStreetMap, changent aussi de couleur ; la photo aérienne reste la même. Le navigateur retient le choix.
+Le menu à trois points passe l'application en gris foncé, ou la remet en clair. Les deux fonds dessinés, le plan IGN et OpenStreetMap, changent aussi de couleur ; la photo aérienne reste la même. Le navigateur retient le choix.
 
 ![Carte de la France en mode sombre : panneaux gris foncé, fond de carte sombre, traits de vent blancs et départements en vigilance orange et rouge](docs/images/sombre.jpg)
 

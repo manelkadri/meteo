@@ -1,9 +1,9 @@
 'use client'
 
+import type { RefObject } from 'react'
 import { Dialog } from '@base-ui/react/dialog'
-import { CircleHelp, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { useLanguage } from '@/frontend/language/language-context'
-import { Button } from '@/frontend/ui/button'
 
 const LINKS = [
   { label: 'Open-Meteo', href: 'https://open-meteo.com/' },
@@ -15,19 +15,24 @@ const LINKS = [
   { label: 'CesiumJS', href: 'https://cesium.com/platform/cesiumjs/' },
 ]
 
-/** The button and the window it opens. */
-export function HelpDialog() {
+interface HelpDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** Gets the focus back: the line of the menu that opened the window is gone. */
+  opener: RefObject<HTMLElement | null>
+}
+
+export function HelpDialog({ open, onOpenChange, opener }: HelpDialogProps) {
   const { text } = useLanguage()
   const words = text.help
   return (
-    <Dialog.Root>
-      <Dialog.Trigger render={<Button variant="plain" className="max-lg:px-1.5" />} title={words.title}>
-        <CircleHelp className="size-4" aria-hidden />
-        <span className="max-lg:sr-only">{words.button}</span>
-      </Dialog.Trigger>
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/25 dark:bg-black/50" />
-        <Dialog.Popup className="fixed left-1/2 top-1/2 z-50 flex max-h-[84vh] w-[600px] max-w-[94vw] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl bg-window shadow-menu outline-none">
+        <Dialog.Popup
+          finalFocus={opener}
+          className="fixed left-1/2 top-1/2 z-50 flex max-h-[84vh] w-[600px] max-w-[94vw] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl bg-window shadow-menu outline-none"
+        >
           <header className="flex items-center justify-between border-b border-line py-2.5 pl-5 pr-3">
             <Dialog.Title className="text-base font-semibold">{words.title}</Dialog.Title>
             <Dialog.Close

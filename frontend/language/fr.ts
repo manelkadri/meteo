@@ -49,8 +49,8 @@ export const fr = {
     hideLayers: 'Masquer les couches',
     showAnalysis: 'Afficher l’analyse du lieu',
     hideAnalysis: 'Masquer l’analyse du lieu',
-    export: 'Exporter',
-    exportTitle: 'Enregistrer la carte en image',
+    more: 'Autres actions',
+    export: 'Exporter la carte en image',
     language: 'Langue',
     darkMode: 'Passer en mode sombre',
     lightMode: 'Passer en mode clair',
@@ -65,8 +65,6 @@ export const fr = {
   },
 
   views: {
-    button: 'Vues',
-    title: 'Enregistrer cette vue ou en retrouver une',
     save: 'Enregistrer cette vue',
     submit: 'Enregistrer',
     name: 'Nom de la vue',
@@ -956,7 +954,7 @@ export const fr = {
       {
         title: 'Vues enregistrées',
         paragraphs: [
-          'Le bouton Vues garde la zone, les couches, le modèle, le lieu et l’heure. Tout reste dans ce navigateur : effacer ses données efface aussi les vues.',
+          'Le marque-page garde la zone, les couches, le modèle, le lieu et l’heure. Tout reste dans ce navigateur : effacer ses données efface aussi les vues.',
         ],
       },
       {
